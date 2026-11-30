@@ -155,7 +155,7 @@ Finally, verify startup by having me send "生图帮助" in an admin private cha
       2. **引用已有图片**：如果图已经在聊天记录里，直接长按/右键「回复（引用）」那张图片，再输入 `改图 ...` 或 `生图 ...`（群聊记得 `@机器人`）。
     - **微信（`weixin_oc` / `wechat_native` 等个人微信客户端）**：
       - 微信客户端无法在一条消息里同时混发图片和文字，请**分两步操作**：先发出图片（或找到聊天里已有的图），再**长按/右键「引用」那张图片**，在回复框里输入 `改图 ...` 或 `生图 ...`（群聊引用时记得同时 `@机器人`）。
-    - **Telegram / Discord / 飞书 / 钉钉 / 企业微信**：同样支持图文同发或回复引用原图后发指令。
+    - **其他 AstrBot 平台**：按 AstrBot 通用消息接口兼容图文同发或回复引用原图（当前重点在 QQ 与微信环境实测）。
 
 <a id="manual-install"></a>
 
@@ -265,12 +265,12 @@ pip install -r requirements.txt
 
 - **微信（`weixin_oc` / `wechat_native`）**：直接发送未压缩本地原图，不附加多余提及；群聊自动识别真实提及与唤醒。
 - **QQ 官方端（`qq_official`）**：优先发送原图；仅当单图超过 9.5 MB 时自动做高质量保真压缩，避免触发平台大小限制。
-- **其他 AstrBot 平台（OneBot `aiocqhttp`、企业微信 `wecom`、Telegram、Discord、飞书 `lark`、钉钉 `dingtalk` 等）**：私聊直达、群聊需唤醒后触发，直接发送本地成图。
+- **其他 AstrBot 平台**：按 AstrBot 通用消息接口兼容（私聊直达、群聊需唤醒后触发，直接发送本地成图；当前重点在 QQ 与微信环境实测）。
 
 ## 自定义视觉模板与离线测试
 
 - **定制视觉风格**：直接编辑 [`templates.yaml`](templates.yaml) 中的配色、构图规则、关键词与避坑项即可，无需改动 Python 代码。
-- **运行离线单元与安全回归测试（17 项，零 API 消耗、零群发）**：
+- **运行离线单元与安全回归测试（18 项，零 API 消耗、零群发）**：
 
 ```bash
 python -m unittest discover -s tests -p "test_*.py" -v

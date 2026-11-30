@@ -6,10 +6,4 @@ version: 1.3.0
 repo: https://github.com/ominilin-cmyk/astrbot-image-studio
 support_platforms:
   - qq_official
-  - aiocqhttp
   - weixin_oc
-  - wecom
-  - telegram
-  - discord
-  - lark
-  - dingtalk
