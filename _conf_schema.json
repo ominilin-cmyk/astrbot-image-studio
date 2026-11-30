@@ -1,0 +1,114 @@
+{
+  "enabled": {
+    "description": "启用精画工坊（AstrBot Image Studio）插件",
+    "type": "bool",
+    "default": true
+  },
+  "owner_only": {
+    "description": "仅允许管理员使用（推荐初期验收开启，确认效果后再按群白名单放开）",
+    "type": "bool",
+    "default": true
+  },
+  "admin_user_ids": {
+    "description": "额外管理员账号 ID 列表（除 AstrBot 全局管理员外的补充 ID）",
+    "type": "list",
+    "default": []
+  },
+  "allowed_groups": {
+    "description": "允许使用精画的白名单群 ID（owner_only 关闭时生效）",
+    "type": "list",
+    "default": []
+  },
+  "allowed_platforms": {
+    "description": "限定生效的平台名称列表（留空表示兼容所有 AstrBot 平台，例如 [\"qq_official\", \"wechat_native\"]）",
+    "type": "list",
+    "default": []
+  },
+  "api_key": {
+    "description": "Gemini API Key（留空则自动读取环境变量 GEMINI_API_KEY 或下方 env_file_path）",
+    "type": "string",
+    "default": ""
+  },
+  "api_base": {
+    "description": "Gemini API 基础地址（默认官方端点）",
+    "type": "string",
+    "default": "https://generativelanguage.googleapis.com"
+  },
+  "env_file_path": {
+    "description": "可选：存放 GEMINI_API_KEY 的本地 .env 文件路径（留空则不读取外部文件）",
+    "type": "string",
+    "default": ""
+  },
+  "image_model": {
+    "description": "云端生图/改图模型 ID",
+    "type": "string",
+    "default": "gemini-nano-banana-2.1"
+  },
+  "vlm_model": {
+    "description": "分类、规划与质检统一多模态模型 ID（需支持 JSON 输出且无须联网搜索）",
+    "type": "string",
+    "default": "gemini-4-neon"
+  },
+  "vlm_thinking_level": {
+    "description": "规划与质检模型思考档位（none 关闭 / low / medium / high）",
+    "type": "string",
+    "default": "medium",
+    "options": ["none", "low", "medium", "high"]
+  },
+  "default_resolution": {
+    "description": "默认出图分辨率（1K 或 2K）",
+    "type": "string",
+    "default": "1K",
+    "options": ["1K", "2K"]
+  },
+  "enable_critic": {
+    "description": "启用出图后盲转写/特征质检与内容安全复核",
+    "type": "bool",
+    "default": true
+  },
+  "max_refinements": {
+    "description": "质检不通过时最多定点改图轮数（建议 1，防止重复扣费）",
+    "type": "int",
+    "default": 1
+  },
+  "max_concurrency": {
+    "description": "最大并发任务数",
+    "type": "int",
+    "default": 2
+  },
+  "user_cooldown_sec": {
+    "description": "单用户冷却时间（秒，管理员豁免）",
+    "type": "int",
+    "default": 45
+  },
+  "per_user_daily_limit": {
+    "description": "普通成员每人每日限额（管理员豁免）",
+    "type": "int",
+    "default": 5
+  },
+  "per_group_daily_limit": {
+    "description": "单个群聊每日总限额",
+    "type": "int",
+    "default": 20
+  },
+  "global_daily_limit": {
+    "description": "全局每日总预算上限（张数）",
+    "type": "int",
+    "default": 50
+  },
+  "shared_state_db": {
+    "description": "可选：SQLite 状态库路径（留空使用插件数据目录；多实例部署可填同一路径共享并发锁与日预算）",
+    "type": "string",
+    "default": ""
+  },
+  "jobs_root": {
+    "description": "可选：任务隔离与中间产物目录（留空使用插件数据目录下的 jobs）",
+    "type": "string",
+    "default": ""
+  },
+  "proxy": {
+    "description": "可选 HTTP 代理地址（留空则沿用系统环境变量）",
+    "type": "string",
+    "default": ""
+  }
+}

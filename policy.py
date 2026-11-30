@@ -1,0 +1,239 @@
+"""共享 SQLite 并发锁、日预算与熔断状态防线。
+
+统一管理：
+1. 跨进程全局并发租约（含崩溃/超时自动过期回收）；
+2. 单用户冷却 + 三层日预算（每人每日、每群每日、全局每日）；
+3. 连续上游故障自动熔断（保护 API 余额与账号安全）；
+4. 权限准入检查（默认 owner_only=True，可按群白名单放开）。
+"""
+
+from __future__ import annotations
+
+from contextlib import closing
+import sqlite3
+import time
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+
+
+class PolicyDenied(RuntimeError):
+    pass
+
+
+@dataclass(slots=True)
+class PolicyConfig:
+    owner_only: bool = True
+    admin_user_ids: tuple[str, ...] = ()
+    allowed_groups: tuple[str, ...] = ()
+    max_concurrency: int = 2
+    user_cooldown_sec: int = 45
+    per_user_daily_limit: int = 5
+    per_group_daily_limit: int = 20
+    global_daily_limit: int = 50
+    lease_ttl_sec: int = 300
+    circuit_fail_threshold: int = 3
+    circuit_cooldown_sec: int = 300
+
+
+class SharedPolicyStore:
+    def __init__(self, db_path: Path | str):
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._init_db()
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(str(self.db_path), timeout=15.0, isolation_level=None)
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA busy_timeout=10000;")
+        return conn
+
+    def _init_db(self) -> None:
+        with closing(self._connect()) as conn:
+            conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS active_leases (
+                    lease_id TEXT PRIMARY KEY,
+                    platform TEXT NOT NULL,
+                    user_id TEXT NOT NULL,
+                    expires_at REAL NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS daily_usage (
+                    day TEXT NOT NULL,
+                    scope_type TEXT NOT NULL,
+                    scope_id TEXT NOT NULL,
+                    used_count INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY (day, scope_type, scope_id)
+                );
+                CREATE TABLE IF NOT EXISTS user_cooldowns (
+                    user_key TEXT PRIMARY KEY,
+                    until_ts REAL NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS circuit_state (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    consecutive_failures INTEGER NOT NULL DEFAULT 0,
+                    open_until REAL NOT NULL DEFAULT 0
+                );
+                INSERT OR IGNORE INTO circuit_state (id, consecutive_failures, open_until)
+                VALUES (1, 0, 0);
+                """
+            )
+
+    @staticmethod
+    def _today_str(now: float | None = None) -> str:
+        return time.strftime("%Y-%m-%d", time.localtime(now or time.time()))
+
+    def check_permission(
+        self,
+        cfg: PolicyConfig,
+        *,
+        is_admin: bool,
+        user_id: str,
+        group_id: str,
+    ) -> None:
+        effective_admin = is_admin or (user_id and user_id in cfg.admin_user_ids)
+        if effective_admin:
+            return
+        if cfg.owner_only:
+            raise PolicyDenied("当前插件已开启仅管理员模式，暂不对普通成员开放。")
+        if group_id:
+            if cfg.allowed_groups and group_id not in cfg.allowed_groups:
+                raise PolicyDenied("当前群聊尚未加入精画白名单，请联系管理员配置。")
+            if not cfg.allowed_groups:
+                raise PolicyDenied("当前尚未配置允许使用的群白名单。")
+
+    def reserve(
+        self,
+        cfg: PolicyConfig,
+        *,
+        platform: str,
+        user_id: str,
+        group_id: str,
+        is_admin: bool,
+        now: float | None = None,
+    ) -> str:
+        ts = now if now is not None else time.time()
+        day = self._today_str(ts)
+        effective_admin = is_admin or (user_id and user_id in cfg.admin_user_ids)
+        self.check_permission(cfg, is_admin=effective_admin, user_id=user_id, group_id=group_id)
+
+        lease_id = uuid.uuid4().hex
+        user_key = f"{platform}:{user_id}"
+        group_key = f"{platform}:{group_id}" if group_id else ""
+
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                # 1. 熔断检查
+                row = conn.execute(
+                    "SELECT consecutive_failures, open_until FROM circuit_state WHERE id = 1"
+                ).fetchone()
+                if row and row[1] > ts:
+                    wait_sec = max(int(row[1] - ts), 1)
+                    raise PolicyDenied(f"上游生图服务刚刚连续报错，正在自动保护冷却（约 {wait_sec} 秒后恢复）。")
+
+                # 2. 清理过期并发租约并检查并发上限
+                conn.execute("DELETE FROM active_leases WHERE expires_at <= ?", (ts,))
+                active_cnt = conn.execute("SELECT COUNT(*) FROM active_leases").fetchone()[0]
+                if active_cnt >= max(cfg.max_concurrency, 1):
+                    raise PolicyDenied("当前并发精画任务已满，请稍后再试。")
+
+                # 3. 冷却检查（管理员豁免）
+                if not effective_admin and cfg.user_cooldown_sec > 0:
+                    cd = conn.execute(
+                        "SELECT until_ts FROM user_cooldowns WHERE user_key = ?", (user_key,)
+                    ).fetchone()
+                    if cd and cd[0] > ts:
+                        left = max(int(cd[0] - ts), 1)
+                        raise PolicyDenied(f"操作过于频繁，请在 {left} 秒后再试。")
+
+                # 4. 三层日预算检查
+                def _get_used(stype: str, sid: str) -> int:
+                    r = conn.execute(
+                        "SELECT used_count FROM daily_usage WHERE day = ? AND scope_type = ? AND scope_id = ?",
+                        (day, stype, sid),
+                    ).fetchone()
+                    return int(r[0]) if r else 0
+
+                if _get_used("global", "all") >= max(cfg.global_daily_limit, 1):
+                    raise PolicyDenied("今天的全局精画预算已用完，请明天再试。")
+                if not effective_admin:
+                    if _get_used("user", user_key) >= max(cfg.per_user_daily_limit, 1):
+                        raise PolicyDenied("你今天的精画次数已用完，请明天再试。")
+                    if group_key and _get_used("group", group_key) >= max(cfg.per_group_daily_limit, 1):
+                        raise PolicyDenied("当前群聊今天的精画名额已用完，请明天再试。")
+
+                # 5. 原子记账与加锁
+                conn.execute(
+                    "INSERT INTO active_leases (lease_id, platform, user_id, expires_at) VALUES (?, ?, ?, ?)",
+                    (lease_id, platform, user_id, ts + cfg.lease_ttl_sec),
+                )
+                if not effective_admin and cfg.user_cooldown_sec > 0:
+                    conn.execute(
+                        "INSERT INTO user_cooldowns (user_key, until_ts) VALUES (?, ?) "
+                        "ON CONFLICT(user_key) DO UPDATE SET until_ts = excluded.until_ts",
+                        (user_key, ts + cfg.user_cooldown_sec),
+                    )
+                for stype, sid in [("global", "all"), ("user", user_key)] + ([("group", group_key)] if group_key else []):
+                    conn.execute(
+                        "INSERT INTO daily_usage (day, scope_type, scope_id, used_count) VALUES (?, ?, ?, 1) "
+                        "ON CONFLICT(day, scope_type, scope_id) DO UPDATE SET used_count = used_count + 1",
+                        (day, stype, sid),
+                    )
+                conn.execute("COMMIT")
+            except BaseException:
+                conn.execute("ROLLBACK")
+                raise
+        return lease_id
+
+    def release(
+        self,
+        lease_id: str,
+        *,
+        refund: bool = False,
+        platform: str = "",
+        user_id: str = "",
+        group_id: str = "",
+        api_failed: bool = False,
+        cfg: PolicyConfig | None = None,
+        now: float | None = None,
+    ) -> None:
+        ts = now if now is not None else time.time()
+        day = self._today_str(ts)
+        user_key = f"{platform}:{user_id}" if platform and user_id else ""
+        group_key = f"{platform}:{group_id}" if platform and group_id else ""
+
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                conn.execute("DELETE FROM active_leases WHERE lease_id = ?", (lease_id,))
+                if refund:
+                    scopes = [("global", "all")]
+                    if user_key:
+                        scopes.append(("user", user_key))
+                    if group_key:
+                        scopes.append(("group", group_key))
+                    for stype, sid in scopes:
+                        conn.execute(
+                            "UPDATE daily_usage SET used_count = MAX(used_count - 1, 0) "
+                            "WHERE day = ? AND scope_type = ? AND scope_id = ?",
+                            (day, stype, sid),
+                        )
+                if api_failed:
+                    thresh = cfg.circuit_fail_threshold if cfg else 3
+                    cool = cfg.circuit_cooldown_sec if cfg else 300
+                    row = conn.execute("SELECT consecutive_failures FROM circuit_state WHERE id = 1").fetchone()
+                    fails = (int(row[0]) if row else 0) + 1
+                    open_until = ts + cool if fails >= thresh else 0.0
+                    conn.execute(
+                        "UPDATE circuit_state SET consecutive_failures = ?, open_until = ? WHERE id = 1",
+                        (fails, open_until),
+                    )
+                else:
+                    conn.execute(
+                        "UPDATE circuit_state SET consecutive_failures = 0, open_until = 0 WHERE id = 1"
+                    )
+                conn.execute("COMMIT")
+            except BaseException:
+                conn.execute("ROLLBACK")
+                raise

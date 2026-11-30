@@ -1,0 +1,164 @@
+# 通用双场景视觉模板库（海报/信息图 + 二次元/角色插画）
+# 运行时每次任务严格仅按分类注入 1 个命中模板，避免多套规范冲突与上下文膨胀。
+
+version: "1.0"
+
+global_defaults:
+  aesthetic_baseline: >
+    画面干净、简洁、舒适、有高级感；配色克制且有活力，主次视觉层级分明，保持充足留白（35%-55%），
+    绝不堆砌杂乱元素或廉价贴纸；绝不把颜色名称、色号（如 #FFFFFF）或字段标签渲染成画面文字。
+  negative_baseline:
+    - 廉价拼接感与过度堆砌装饰
+    - 乱码、错别字、残缺笔画、无意义伪文字
+    - 多余水印、随机边框、模糊低质纹理
+    - 畸形手指、扭曲五官、不合理肢体比例
+
+templates:
+  # ==================== 海报 / 信息图类 ====================
+  - id: poster_commercial_premium
+    category: poster
+    render_track: poster_native
+    name: 高级感商业/活动主视觉海报
+    keywords: [海报, 商业, 活动, 宣传, 开幕, 主视觉, 品牌, 发布会, 展览, 音乐节, poster, campaign]
+    default_aspect_ratio: "3:4"
+    palette:
+      mood: 干净高级、轻奢活泼、通透舒适
+      primary: 暖米白/奶油浅底搭配克制珊瑚橘、雾霾青或香槟金点缀
+      rule: 全图主色不超过 3 种，高对比留给主标题与核心视觉主体
+    layout_rules:
+      - 单一强视觉锚点占画面 55%-65%，留出明确呼吸留白区（35%-45%）
+      - 严格三级文字层级：H1 主标题最大最醒目、H2 副标题克制辅助、落款/日期最小居中或底角对齐
+      - 标题字体与整体美术风格统一，禁止廉价默认立体艺术字与花哨描边
+      - 画面内仅保留用户明确给出的锁定文案，严禁自行编造额外口号或英文字母乱填
+    pitfalls:
+      - 不要做成杂乱拼贴情绪板（moodboard）
+      - 不要在背景塞满密集小字或无关图标
+
+  - id: poster_typography_editorial
+    category: poster
+    render_track: poster_native
+    name: 字体主导/杂志封面风海报
+    keywords: [封面, 字体, 极简, 杂志, 艺术字, 标题, 文艺, 水墨, 电影, 读书会, cover, typography, minimal]
+    default_aspect_ratio: "3:4"
+    palette:
+      mood: 克制、现代、强留白、编辑感
+      primary: 柔和米白或深墨底 + 单一强强调色（朱红/鎏金/电光蓝）
+      rule: 大面积纯色或细腻渐变底，靠版式与字重拉出高级感
+    layout_rules:
+      - 标题文字本身成为画面核心结构，字形干净利落、笔画完整无黏连
+      - 配图主体与文字形成前后景呼应，绝不互相遮挡导致标题难读
+      - 保留 45%-60% 留白空间
+    pitfalls:
+      - 避免笔画扭曲变形导致中文错字
+      - 避免繁琐背景纹理降低可读性
+
+  - id: poster_community_recruitment
+    category: poster
+    render_track: poster_native
+    name: 社群招募/Q版游戏活动海报
+    keywords: [招募, 招新, 公会, 社团, 招人, 游戏海报, Q版, 活动通知, 战队, 联机, 社群]
+    default_aspect_ratio: "3:4"
+    palette:
+      mood: 明快活泼、色彩舒适有辨识度、清透不刺眼
+      primary: 明亮清透天蓝/暖阳金/活力橘搭配干净浅底或柔和渐变
+      rule: 色彩饱和度适中偏明快，角色与背景拉出清晰明暗分离
+    layout_rules:
+      - 结构舒展不紧凑，留白充分，绝不把文字与图标挤满四角
+      - Q版/游戏角色造型清晰可爱、表情生动，作为视觉重心居于中下或一侧
+      - 顶部或侧边留出整洁醒目的主标题与 2-3 条核心招募亮点标签（胶囊/徽章风格，字短清晰）
+    pitfalls:
+      - 避免字数过多塞成密密麻麻的文字墙
+      - 避免过度暗沉油腻或杂乱特效盖住角色和文字
+
+  - id: poster_infographic_bento
+    category: poster
+    render_track: poster_native
+    name: 信息图/知识卡片/攻略图解
+    keywords: [信息图, 图解, 攻略, 要点, 对比, 流程图, 架构图, 卡片, 清单, 总结, infographic, bento]
+    default_aspect_ratio: "3:4"
+    palette:
+      mood: 清爽可读、模块化、现代编辑风
+      primary: 温暖浅灰白底 + 2-3 组柔和区块色（雾蓝/鼠尾草绿/淡杏色）
+      rule: 靠色块与统一圆角卡片区分层级，图标简洁统一
+    layout_rules:
+      - 采用 Bento Grid（便当盒分块）或清晰自上而下 3-5 个模块，严格限制模块总数防拥挤
+      - 顶部放清晰主标题，每个模块内用「小图标 + 短标题 + 1句要点」呈现，绝不塞入长段落
+      - 模块之间保持一致的边距与留白，用细箭头或序号表达阅读顺序
+    pitfalls:
+      - 避免密密麻麻的小字导致笔画糊成一团
+      - 避免模块数量超过 6 个
+
+  - id: poster_clean_layout_template
+    category: poster
+    render_track: poster_layout
+    name: 图文分离/零错字商业模板海报
+    keywords: [图文分离, 模板海报, 精准排版, 商业海报, 通知海报, 精确文字, 零错字, 公告]
+    default_aspect_ratio: "3:4"
+    palette:
+      mood: 现代高级、商业洁净、配色明亮克制
+      primary: 浅暖白/浅米灰与高质感建筑/氛围摄影或插画底图融合
+      rule: 底图必须彻底无文字，文字由本地 HTML/CSS + 无衬线/衬线中文字体精准排版
+    layout_rules:
+      - 生成的底图严格禁止出现任何中文、英文、数字或伪字母符号
+      - 主视觉集中在画面下半部或中心偏下，画面顶部预留 28%-35% 干净简洁的低噪点安全区用于精准排主副标题
+      - 底部预留 10%-14% 整洁过渡区用于放落款/地址/日期信息
+    pitfalls:
+      - 严禁底图自带任何文字或招牌乱码
+      - 严禁把主体人物头部或核心建筑画入顶部文字安全区
+
+  # ==================== 二次元 / 角色插画类 ====================
+  - id: anime_character_illustration
+    category: anime
+    render_track: anime
+    name: 高完成度日系二次元角色插画
+    keywords: [二次元, 动漫, 动画, 角色, 少女, 少年, 萌, 赛璐璐, 厚涂, 同人, 插画, 头像, 立绘, 壁纸, anime, chibi, illustration]
+    default_aspect_ratio: "3:4"
+    palette:
+      mood: 通透精致、光影柔和有层次、画面干净舒适
+      primary: 根据角色主题色定主色调，辅以通透环境光、轮廓背光（rim light）与自然冷暖对比
+      rule: 皮肤通透自然、色彩干净不脏灰，前景主体与景深背景分离清晰
+    layout_rules:
+      - 明确指定画风（如精致日系动画赛璐璐/通透半厚涂）、景别（特写/半身/全身）、镜头角度与人物动态姿势
+      - 构图遵循三分法或黄金比例，人物视线、动作与背景叙事元素相互呼应，避免呆板正立证件照感
+      - 若提供参考图：最高优先级锁定角色的发色、发型、瞳色、面部气质、标志服饰与配饰，禁止擅自改色或换装（除非用户明确要求换装）
+      - 画面默认不加任何多余文字、对话框、签名或水印
+    pitfalls:
+      - 避免只堆画风词不写构图、动作和环境光
+      - 避免参考图人物换脸、变发色、服装细节走样
+      - 避免多余肢体、扭曲手部和错乱透视
+
+  - id: anime_chibi_qstyle
+    category: anime
+    render_track: anime
+    name: Q版可爱二次元/头像/表情风
+    keywords: [Q版, q版, 萌版, 豆豆眼, 表情包, 头像, 挂件, 贴纸, chibi, cute]
+    default_aspect_ratio: "1:1"
+    palette:
+      mood: 明快治愈、软萌清透、辨识度极高
+      primary: 柔和马卡龙或明亮糖果色，搭配极简浅色背景
+      rule: 线条干净圆润、色块清爽、小图缩略状态下依然清晰可辨
+    layout_rules:
+      - 2-2.5 头身精致 Q 版比例，面部五官集中、表情夸张可爱
+      - 主体居中偏稳、四周留足安全边距（适配圆形头像裁剪）
+      - 若有参考图：保留角色最具识别度的发色、头饰、瞳色与代表色服装，简化繁琐花纹
+    pitfalls:
+      - 避免把 Q 版画成诡异恐怖谷写实五官
+      - 避免背景太花抢走主体辨识度
+
+  - id: anime_scene_cinematic
+    category: anime
+    render_track: anime
+    name: 二次元电影感叙事/战斗/场景插画
+    keywords: [场景, 战斗, 动作, 电影感, 风景, 赛博, 奇幻, 古风动漫, 氛围, 分镜, 16:9, 横屏, 壁纸]
+    default_aspect_ratio: "16:9"
+    palette:
+      mood: 电影级光影、强烈空气透视与情绪氛围
+      primary: 明确主光源方向（逆光/夕阳/霓虹/月光）+ 丁达尔光束或粒子氛围
+      rule: 前中后景层次分明，大面积负空间衬托情绪与速度感
+    layout_rules:
+      - 明确交代「谁在做什么动作、处于什么环境、什么时间与天气、镜头广角/仰拍/俯拍」
+      - 若涉及战斗/动作：攻防姿态、受力方向、武器与衣袂动势必须清晰可读，绝不糊成一团光污染
+      - 有参考图时严格保持角色身份与装备一致性
+    pitfalls:
+      - 避免廉价光效盖住人物脸部和动作轮廓
+      - 避免空洞通用的奇幻背景模板
