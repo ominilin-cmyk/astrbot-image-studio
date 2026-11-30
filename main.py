@@ -3,11 +3,11 @@
 特点：
 - 完全独立，零侵入现有聊天、人格或其他生图插件；
 - 仅拦截 `精画` / `精改` / `精画帮助` 指令，普通聊天不受影响；
-- 同进程运行纯 Python 固定状态机（不依赖本地显卡、Docker 或外部 Agent CLI）；
+- 同进程运行纯 Python 固定状态机（零本地显卡与零 Docker；仅显式选择 `codex_subscription` 时才在只读沙箱调用本机官方 Codex CLI）；
 - 大脑端（规划/质检）与画师端（生图/改图）协议解耦，支持 Gemini、OpenAI（GPT / GPT Image 2.5）、
-  DeepSeek（deepseek-flash 多模态）、阿里百炼（Qwen-VL / Qwen-Image）以及 ChatGPT 订阅 Responses 桥接自由混搭；
-- 内置 SQLite 并发租约、单用户冷却、三层日预算、连续故障熔断与群/私聊双白名单防线；
-- 空白状态下即可直接加载并响应 `精画帮助`，填好任意厂商 API Key 即可开箱使用。
+  DeepSeek（deepseek-flash 多模态）、阿里百炼（Qwen-VL / Qwen-Image）以及 ChatGPT 订阅额度（Codex CLI 生图 + SIWC Responses 桥接）自由混搭；
+- 内置 SQLite 并发租约、单用户冷却、三层日预算、连续故障熔断、群/私聊双白名单与自定义网关密钥严格隔离防线；
+- 空白状态下即可直接加载并响应 `精画帮助`，填好任意厂商 API Key 或登录 Codex CLI 即可开箱使用。
 """
 
 from __future__ import annotations

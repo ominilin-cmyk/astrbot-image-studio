@@ -104,7 +104,7 @@
     "options": ["auto", "low", "medium", "high", "xhigh", "max"]
   },
   "api_key": {
-    "description": "便捷共用 Gemini API Key（向后兼容项；同时走 Gemini 时填此处即可，留空读环境变量）",
+    "description": "便捷共用 Gemini API Key（向后兼容项；仅使用官方默认域名时可留空读环境变量，填写自定义地址时须单独填写）",
     "type": "string",
     "default": ""
   },

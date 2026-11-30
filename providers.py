@@ -9,6 +9,7 @@
 - gemini_native          : Gemini 原生生图/改图（如 gemini-nano-banana-2.1）
 - openai_images          : OpenAI 标准 /images/generations 与 /images/edits（兼容 GPT Image 2.5/2.6/2 与兼容中转站）
 - dashscope_qwen         : 阿里百炼原生 multimodal-generation（兼容 qwen-image-2.0-pro / qwen-image-3.0-pro / qwen-image-edit 等）
+- codex_subscription     : 本机已登录 ChatGPT 订阅的官方 OpenAI Codex CLI 只读受限沙箱生图（免 API Key）
 - openai_responses_image : OpenAI Responses API image_generation 工具（用于支持该工具的 Responses 端点）
 """
 
@@ -1104,9 +1105,9 @@ class UnifiedModelClient:
                 k in msg_l for k in ("unsupported_tool", "image_generation", "不支持此工具")
             ):
                 raise ProviderConfigError(
-                    "当前 Responses/订阅接口不支持 image_generation 图像生成工具（OpenAI SIWC 订阅授权目前仅开放推理/识图）；"
-                    "请将画师端 image_provider 配置为 gemini_native、openai_images 或 dashscope_qwen，"
-                    "同时继续使用订阅接口负责规划与质检。"
+                    "当前 Responses/订阅桥接接口不支持 image_generation 图像生成工具（OpenAI SIWC HTTP 桥接通常仅开放推理/识图）；"
+                    "如需继续用 ChatGPT 订阅额度生图，请将 image_provider 设为 codex_subscription（调用本机已登录的官方 Codex CLI）；"
+                    "或将 image_provider 设为 gemini_native / openai_images / dashscope_qwen 混搭使用。"
                 ) from exc
             raise
 
