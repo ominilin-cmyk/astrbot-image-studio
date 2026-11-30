@@ -144,7 +144,7 @@ class TestMultiPlatformPluginReplay(unittest.TestCase):
                         await plugin.handle_image_harness(ev_no_key)
                         self.assertTrue(ev_no_key.stopped)
                         self.assertEqual(len(ev_no_key.sent), 1)
-                        self.assertIn("GEMINI_API_KEY", str(ev_no_key.sent[0].chain[0].text))
+                        self.assertIn("API Key", str(ev_no_key.sent[0].chain[0].text))
 
         asyncio.run(_run())
 

@@ -26,6 +26,7 @@ class PolicyConfig:
     owner_only: bool = True
     admin_user_ids: tuple[str, ...] = ()
     allowed_groups: tuple[str, ...] = ()
+    allowed_users: tuple[str, ...] = ()
     max_concurrency: int = 2
     user_cooldown_sec: int = 45
     per_user_daily_limit: int = 5
@@ -97,10 +98,16 @@ class SharedPolicyStore:
         if cfg.owner_only:
             raise PolicyDenied("当前插件已开启仅管理员模式，暂不对普通成员开放。")
         if group_id:
-            if cfg.allowed_groups and group_id not in cfg.allowed_groups:
+            if "*" in cfg.allowed_groups or group_id in cfg.allowed_groups:
+                return
+            if cfg.allowed_groups:
                 raise PolicyDenied("当前群聊尚未加入精画白名单，请联系管理员配置。")
-            if not cfg.allowed_groups:
-                raise PolicyDenied("当前尚未配置允许使用的群白名单。")
+            raise PolicyDenied("当前尚未配置允许使用的群白名单。")
+        if "*" in cfg.allowed_users or (user_id and user_id in cfg.allowed_users):
+            return
+        if cfg.allowed_users:
+            raise PolicyDenied("你的账号暂未加入私聊精画白名单，请联系管理员配置。")
+        raise PolicyDenied("当前未开放普通用户私聊精画，请由管理员配置私聊白名单。")
 
     def reserve(
         self,

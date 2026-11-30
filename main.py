@@ -4,8 +4,10 @@
 - 完全独立，零侵入现有聊天、人格或其他生图插件；
 - 仅拦截 `精画` / `精改` / `精画帮助` 指令，普通聊天不受影响；
 - 同进程运行纯 Python 固定状态机（不依赖本地显卡、Docker 或外部 Agent CLI）；
-- 内置 SQLite 并发租约、单用户冷却、三层日预算与连续故障自动熔断，多实例可指向同一数据库共享防线；
-- 空白状态下即可直接加载并响应 `精画帮助`，填好 Gemini API Key 即可开箱使用。
+- 大脑端（规划/质检）与画师端（生图/改图）协议解耦，支持 Gemini、OpenAI（GPT / GPT Image 2.5）、
+  DeepSeek（deepseek-flash 多模态）、阿里百炼（Qwen-VL / Qwen-Image）以及 ChatGPT 订阅 Responses 桥接自由混搭；
+- 内置 SQLite 并发租约、单用户冷却、三层日预算、连续故障熔断与群/私聊双白名单防线；
+- 空白状态下即可直接加载并响应 `精画帮助`，填好任意厂商 API Key 即可开箱使用。
 """
 
 from __future__ import annotations
@@ -21,10 +23,15 @@ from astrbot.api.message_components import At, AtAll, Image as AstrImage, Plain,
 from astrbot.api.star import Context, Star, StarTools, register
 
 from .delivery import HELP_TEXT, send_ack, send_final_image, send_text
-from .gemini_client import GeminiAPIError, GeminiClient, GeminiConfigError, load_gemini_env
 from .harness import HarnessRequest, ImageHarnessEngine
 from .intent import ParsedIntent, parse_intent
 from .policy import PolicyConfig, PolicyDenied, SharedPolicyStore
+from .providers import (
+    ProviderAPIError,
+    ProviderConfigError,
+    UnifiedModelClient,
+    build_unified_config_from_plugin_cfg,
+)
 from .references import ReferenceLoadError, extract_reference_images, has_empty_reply_without_images
 
 PLUGIN_NAME = "astrbot_plugin_image_studio"
@@ -90,8 +97,8 @@ class ImageHarnessFilter(filter.CustomFilter):
 @register(
     PLUGIN_NAME,
     "ominilin-cmyk",
-    "纯 Python 精画生图工作流插件（单模板规划 + 海报盲校/HTML排版 + 二次元特征锁定 + 有限轮精改）",
-    "1.0.0",
+    "多厂商纯 Python 精画生图工作流插件（Gemini / GPT / DeepSeek / Qwen / 订阅桥大脑 + 海报盲校/HTML排版 + 二次元特征锁定 + 双白名单）",
+    "1.1.0",
     PLUGIN_REPO,
 )
 class ImageHarnessPlugin(Star):
@@ -115,6 +122,7 @@ class ImageHarnessPlugin(Star):
             owner_only=bool(self.cfg.get("owner_only", True)),
             admin_user_ids=tuple(str(x).strip() for x in (self.cfg.get("admin_user_ids") or []) if str(x).strip()),
             allowed_groups=tuple(str(x).strip() for x in (self.cfg.get("allowed_groups") or []) if str(x).strip()),
+            allowed_users=tuple(str(x).strip() for x in (self.cfg.get("allowed_users") or []) if str(x).strip()),
             max_concurrency=int(self.cfg.get("max_concurrency", 2)),
             user_cooldown_sec=int(self.cfg.get("user_cooldown_sec", 45)),
             per_user_daily_limit=int(self.cfg.get("per_user_daily_limit", 5)),
@@ -126,27 +134,21 @@ class ImageHarnessPlugin(Star):
         raw = str(self.cfg.get("jobs_root") or "").strip()
         return Path(raw).expanduser() if raw else (self._data_dir / "jobs")
 
-    def _get_engine(self) -> ImageHarnessEngine:
-        sig = (
-            str(self.cfg.get("api_key") or "").strip(),
-            str(self.cfg.get("api_base") or "").strip(),
-            str(self.cfg.get("env_file_path") or "").strip(),
-            str(self.cfg.get("vlm_model") or "").strip(),
-            str(self.cfg.get("vlm_thinking_level") or "").strip(),
-            str(self.cfg.get("image_model") or "").strip(),
-            str(self.cfg.get("proxy") or "").strip(),
-            str(self._resolve_jobs_root()),
+    def _engine_config_signature(self) -> tuple[Any, ...]:
+        keys = (
+            "vlm_provider", "vlm_api_base", "vlm_api_key", "vlm_env_file_path",
+            "vlm_model", "vlm_thinking_level", "vlm_proxy",
+            "image_provider", "image_api_base", "image_api_key", "image_env_file_path",
+            "image_model", "image_quality", "image_proxy",
+            "api_key", "api_base", "env_file_path", "proxy",
         )
+        return (*(str(self.cfg.get(k) or "").strip() for k in keys), str(self._resolve_jobs_root()))
+
+    def _get_engine(self) -> ImageHarnessEngine:
+        sig = self._engine_config_signature()
         if self._engine is None or (self._engine_sig is not None and self._engine_sig != sig):
-            env_cfg = load_gemini_env(
-                sig[2] or None,
-                api_key_override=sig[0],
-                api_base_override=sig[1],
-                vlm_model_override=sig[3],
-                vlm_thinking_level_override=sig[4],
-                image_model_override=sig[5],
-            )
-            client = GeminiClient(env_cfg, proxy=sig[6] or None)
+            unified_cfg = build_unified_config_from_plugin_cfg(self.cfg)
+            client = UnifiedModelClient(unified_cfg)
             self._engine = ImageHarnessEngine(
                 client=client,
                 jobs_root=self._resolve_jobs_root(),
@@ -255,7 +257,7 @@ class ImageHarnessPlugin(Star):
             )
         except ReferenceLoadError as exc:
             await send_text(event, str(exc))
-        except GeminiConfigError as exc:
+        except ProviderConfigError as exc:
             if lease_id:
                 self.policy_store.release(
                     lease_id,
@@ -268,7 +270,7 @@ class ImageHarnessPlugin(Star):
                 )
                 lease_id = None
             await send_text(event, str(exc))
-        except GeminiAPIError as exc:
+        except ProviderAPIError as exc:
             logger.warning("[精画工坊] 上游接口失败：%s", exc)
             if lease_id:
                 self.policy_store.release(

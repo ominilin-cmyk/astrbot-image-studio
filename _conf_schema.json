@@ -5,7 +5,7 @@
     "default": true
   },
   "owner_only": {
-    "description": "仅允许管理员使用（推荐初期验收开启，确认效果后再按群白名单放开）",
+    "description": "仅允许管理员使用（推荐初期验收开启，确认效果后再按群/私聊白名单放开）",
     "type": "bool",
     "default": true
   },
@@ -15,7 +15,12 @@
     "default": []
   },
   "allowed_groups": {
-    "description": "允许使用精画的白名单群 ID（owner_only 关闭时生效）",
+    "description": "允许使用精画的群白名单（owner_only 关闭时生效；留空默认禁止所有群，填 [\"*\"] 表示全部群开放）",
+    "type": "list",
+    "default": []
+  },
+  "allowed_users": {
+    "description": "允许普通用户私聊使用精画的白名单账号 ID（owner_only 关闭时生效；留空默认仅管理员可私聊，填 [\"*\"] 表示全部私聊开放）",
     "type": "list",
     "default": []
   },
@@ -24,28 +29,29 @@
     "type": "list",
     "default": []
   },
-  "api_key": {
-    "description": "Gemini API Key（留空则自动读取环境变量 GEMINI_API_KEY 或下方 env_file_path）",
+  "vlm_provider": {
+    "description": "大脑端（分类/提取特征/规划/盲转写/质检）协议：gemini_native / openai_compat / openai_responses（订阅桥）",
+    "type": "string",
+    "default": "gemini_native",
+    "options": ["gemini_native", "openai_compat", "openai_responses"]
+  },
+  "vlm_api_base": {
+    "description": "大脑端 API 基础地址（留空使用协议默认地址；如 DeepSeek 填 https://api.deepseek.com/v1，百炼填 https://dashscope.aliyuncs.com/compatible-mode/v1，本地订阅桥填 http://127.0.0.1:<PORT>/v1）",
     "type": "string",
     "default": ""
   },
-  "api_base": {
-    "description": "Gemini API 基础地址（默认官方端点）",
-    "type": "string",
-    "default": "https://generativelanguage.googleapis.com"
-  },
-  "env_file_path": {
-    "description": "可选：存放 GEMINI_API_KEY 的本地 .env 文件路径（留空则不读取外部文件）",
+  "vlm_api_key": {
+    "description": "大脑端 API Key（留空按环境变量、下方 api_key 或 env_file_path 读取）",
     "type": "string",
     "default": ""
   },
-  "image_model": {
-    "description": "云端生图/改图模型 ID",
+  "vlm_env_file_path": {
+    "description": "可选：大脑端密钥文件路径（支持 .env 或 JSON 配置文件，留空不读取外部文件）",
     "type": "string",
-    "default": "gemini-nano-banana-2.1"
+    "default": ""
   },
   "vlm_model": {
-    "description": "分类、规划与质检统一多模态模型 ID（需支持 JSON 输出且无须联网搜索）",
+    "description": "分类、规划与质检统一多模态模型 ID（如 gemini-4-neon / deepseek-flash / qwen3-vl-plus / gpt-4o / 订阅桥模型）",
     "type": "string",
     "default": "gemini-4-neon"
   },
@@ -54,6 +60,53 @@
     "type": "string",
     "default": "medium",
     "options": ["none", "low", "medium", "high"]
+  },
+  "image_provider": {
+    "description": "画师端（生图/改图）协议：gemini_native / openai_images / dashscope_qwen / openai_responses_image",
+    "type": "string",
+    "default": "gemini_native",
+    "options": ["gemini_native", "openai_images", "dashscope_qwen", "openai_responses_image"]
+  },
+  "image_api_base": {
+    "description": "画师端 API 基础地址（留空使用对应协议默认地址，如 OpenAI https://api.openai.com/v1 或百炼 https://dashscope.aliyuncs.com）",
+    "type": "string",
+    "default": ""
+  },
+  "image_api_key": {
+    "description": "画师端 API Key（与大脑端同厂商/同域名时留空自动复用）",
+    "type": "string",
+    "default": ""
+  },
+  "image_env_file_path": {
+    "description": "可选：画师端密钥文件路径（留空不读取外部文件）",
+    "type": "string",
+    "default": ""
+  },
+  "image_model": {
+    "description": "云端生图/改图模型 ID（如 gemini-nano-banana-2.1 / gpt-image-2.5-sunburst / gpt-image-2.5-flare / qwen-image-3.0-pro / qwen-image-2.0-pro）",
+    "type": "string",
+    "default": "gemini-nano-banana-2.1"
+  },
+  "image_quality": {
+    "description": "OpenAI 生图质量档位（auto 按分辨率自动选 medium/high，或显式 low/medium/high/xhigh/max）",
+    "type": "string",
+    "default": "auto",
+    "options": ["auto", "low", "medium", "high", "xhigh", "max"]
+  },
+  "api_key": {
+    "description": "便捷共用 Gemini API Key（向后兼容项；同时走 Gemini 时填此处即可，留空读环境变量）",
+    "type": "string",
+    "default": ""
+  },
+  "api_base": {
+    "description": "便捷共用 Gemini API 基础地址（默认官方端点）",
+    "type": "string",
+    "default": "https://generativelanguage.googleapis.com"
+  },
+  "env_file_path": {
+    "description": "可选：本地 .env 文件路径（留空则不读取外部文件）",
+    "type": "string",
+    "default": ""
   },
   "default_resolution": {
     "description": "默认出图分辨率（1K 或 2K）",
@@ -107,7 +160,7 @@
     "default": ""
   },
   "proxy": {
-    "description": "可选 HTTP 代理地址（留空则沿用系统环境变量）",
+    "description": "可选 HTTP 代理地址（留空则沿用系统环境变量；本地 127.0.0.1 地址自动直连）",
     "type": "string",
     "default": ""
   }

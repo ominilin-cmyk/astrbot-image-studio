@@ -121,7 +121,7 @@ class ImageHarnessEngine:
     def __init__(
         self,
         *,
-        client: GeminiClient | None = None,
+        client: Any = None,
         env_config: GeminiEnvConfig | None = None,
         jobs_root: Path | str | None = None,
         registry: TemplateRegistry | None = None,

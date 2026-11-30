@@ -45,6 +45,15 @@ from astrbot_plugin_image_studio.harness import (  # noqa: E402
 from astrbot_plugin_image_studio.intent import parse_intent  # noqa: E402
 from astrbot_plugin_image_studio.layout_renderer import PosterLayoutFields, render_poster_layout  # noqa: E402
 from astrbot_plugin_image_studio.policy import PolicyConfig, PolicyDenied, SharedPolicyStore  # noqa: E402
+from astrbot_plugin_image_studio.providers import (  # noqa: E402
+    ImageProviderConfig,
+    ProviderAPIError,
+    ProviderConfigError,
+    UnifiedClientConfig,
+    UnifiedModelClient,
+    VLMProviderConfig,
+    build_unified_config_from_plugin_cfg,
+)
 from astrbot_plugin_image_studio.template_registry import TemplateRegistry  # noqa: E402
 
 
@@ -241,11 +250,16 @@ class TestImageStudioSuite(unittest.TestCase):
     def test_blank_schema_contains_no_secrets_or_local_paths(self):
         schema = json.loads((PLUGIN_ROOT / "_conf_schema.json").read_text(encoding="utf-8"))
         self.assertEqual(schema["api_key"]["default"], "")
+        self.assertEqual(schema["vlm_api_key"]["default"], "")
+        self.assertEqual(schema["image_api_key"]["default"], "")
         self.assertEqual(schema["env_file_path"]["default"], "")
+        self.assertEqual(schema["vlm_env_file_path"]["default"], "")
+        self.assertEqual(schema["image_env_file_path"]["default"], "")
         self.assertEqual(schema["shared_state_db"]["default"], "")
         self.assertEqual(schema["jobs_root"]["default"], "")
         self.assertEqual(schema["admin_user_ids"]["default"], [])
         self.assertEqual(schema["allowed_groups"]["default"], [])
+        self.assertEqual(schema["allowed_users"]["default"], [])
         self.assertTrue(schema["owner_only"]["default"])
 
     def test_load_gemini_env_requires_explicit_key_when_blank(self):
@@ -477,6 +491,125 @@ class TestImageStudioSuite(unittest.TestCase):
                 self.assertTrue(engine.startswith(("headless_html:", "pillow_fallback")))
                 with PILImage.open(path) as img:
                     self.assertEqual(img.size, (1200, 1600))
+
+        asyncio.run(_run())
+
+    def test_private_and_group_allowlists_with_wildcards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = SharedPolicyStore(Path(tmp) / "acl.db")
+
+            cfg_group_only = PolicyConfig(owner_only=False, allowed_groups=("G1",), allowed_users=())
+            with self.assertRaises(PolicyDenied):
+                store.check_permission(cfg_group_only, is_admin=False, user_id="stranger", group_id="")
+            store.check_permission(cfg_group_only, is_admin=False, user_id="member", group_id="G1")
+            with self.assertRaises(PolicyDenied):
+                store.check_permission(cfg_group_only, is_admin=False, user_id="member", group_id="G2")
+
+            cfg_private = PolicyConfig(owner_only=False, allowed_groups=(), allowed_users=("U_VIP",))
+            store.check_permission(cfg_private, is_admin=False, user_id="U_VIP", group_id="")
+            with self.assertRaises(PolicyDenied):
+                store.check_permission(cfg_private, is_admin=False, user_id="U_OTHER", group_id="")
+
+            cfg_wild = PolicyConfig(owner_only=False, allowed_groups=("*",), allowed_users=("*",))
+            store.check_permission(cfg_wild, is_admin=False, user_id="anyone", group_id="")
+            store.check_permission(cfg_wild, is_admin=False, user_id="anyone", group_id="any_group")
+
+    def test_multi_provider_protocols_and_subscription_guard(self):
+        import base64
+
+        async def _run():
+            cfg_ds = UnifiedClientConfig(
+                vlm=VLMProviderConfig(
+                    provider="openai_compat",
+                    api_key="dummy-ds",
+                    api_base="https://api.deepseek.com",
+                    model="deepseek-flash",
+                ),
+                image=ImageProviderConfig(
+                    provider="dashscope_qwen",
+                    api_key="dummy-qwen",
+                    api_base="https://dashscope.aliyuncs.com",
+                    model="qwen-image-2.0-pro",
+                ),
+            )
+            client_ds = UnifiedModelClient(cfg_ds)
+            seen_urls = []
+            seen_payloads = []
+
+            async def fake_post_json(url, *, headers, payload, secret, proxy, timeout_sec):
+                seen_urls.append(url)
+                seen_payloads.append(payload)
+                if len(seen_payloads) == 1 and "response_format" in payload:
+                    raise ProviderAPIError("HTTP 400: response_format unsupported", status=400)
+                if "chat/completions" in url:
+                    return {"choices": [{"message": {"content": '{"category":"poster","ok":true}'}}]}
+                b64 = base64.b64encode(_make_png_bytes((200, 120, 80), (128, 128))).decode("ascii")
+                return {
+                    "output": {
+                        "choices": [
+                            {"message": {"content": [{"image": f"data:image/png;base64,{b64}"}]}}
+                        ]
+                    }
+                }
+
+            client_ds._post_json = fake_post_json  # type: ignore[method-assign]
+            jres = await client_ds.generate_json(system_prompt="sys", user_prompt="usr")
+            self.assertTrue(jres.data["ok"])
+            self.assertEqual(seen_urls[0], "https://api.deepseek.com/v1/chat/completions")
+            self.assertGreaterEqual(seen_payloads[0]["max_tokens"], 4096)
+
+            ires = await client_ds.generate_image(prompt="draw a cat", aspect_ratio="3:4", resolution="1K")
+            self.assertTrue(len(ires.image_bytes) > 100)
+            self.assertTrue(seen_urls[-1].endswith("/api/v1/services/aigc/multimodal-generation/generation"))
+            self.assertEqual(seen_payloads[-1]["parameters"]["size"], "960*1280")
+
+            cfg_sub = UnifiedClientConfig(
+                vlm=VLMProviderConfig(
+                    provider="openai_responses",
+                    api_key="bridge-key",
+                    api_base="http://127.0.0.1:18080/v1",
+                    model="gpt-6.2-astra",
+                    thinking_level="low",
+                ),
+                image=ImageProviderConfig(
+                    provider="openai_responses_image",
+                    api_key="bridge-key",
+                    api_base="http://127.0.0.1:18080/v1",
+                    model="gpt-6.2-astra",
+                ),
+            )
+            client_sub = UnifiedModelClient(cfg_sub)
+
+            async def fake_sub_post(url, *, headers, payload, secret, proxy, timeout_sec):
+                if payload.get("tools"):
+                    raise ProviderAPIError("HTTP 400: unsupported_tool: image_generation", status=400)
+                return {
+                    "output": [
+                        {
+                            "type": "message",
+                            "content": [{"type": "output_text", "text": '{"passed":true}'}],
+                        }
+                    ]
+                }
+
+            client_sub._post_json = fake_sub_post  # type: ignore[method-assign]
+            sres = await client_sub.generate_json(system_prompt="sys", user_prompt="usr")
+            self.assertTrue(sres.data["passed"])
+            with self.assertRaises(ProviderConfigError):
+                await client_sub.generate_image(prompt="draw")
+
+            built = build_unified_config_from_plugin_cfg(
+                {
+                    "vlm_provider": "openai_compat",
+                    "vlm_api_base": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+                    "vlm_api_key": "shared-qwen-key",
+                    "vlm_model": "qwen3-vl-plus",
+                    "image_provider": "dashscope_qwen",
+                    "image_model": "qwen-image-3.0-pro",
+                }
+            )
+            self.assertEqual(built.image.api_key, "shared-qwen-key")
+            self.assertEqual(built.image.model, "qwen-image-3.0-pro")
 
         asyncio.run(_run())
 

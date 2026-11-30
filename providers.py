@@ -1,0 +1,960 @@
+"""多厂商统一模型与生图协议适配层。
+
+支持的大脑端（分类 / 角色特征提取 / 规划 / 盲转写 / 视觉质检）协议：
+- gemini_native    : Google Gemini 官方原生 :generateContent（支持思考档位与截断重试）
+- openai_compat    : 标准 OpenAI Chat Completions 视觉接口（兼容 GPT、DeepSeek deepseek-flash、阿里百炼 Qwen-VL、中转站、Ollama 等）
+- openai_responses : OpenAI Responses API（兼容官方 /v1/responses 与支持 ChatGPT 订阅授权的本地 SIWC Responses 桥接）
+
+支持的画师端（文生图 / 带参考图精改）协议：
+- gemini_native          : Gemini 原生生图/改图（如 gemini-nano-banana-2.1）
+- openai_images          : OpenAI 标准 /images/generations 与 /images/edits（兼容 GPT Image 2.5/2.6/2 与兼容中转站）
+- dashscope_qwen         : 阿里百炼原生 multimodal-generation（兼容 qwen-image-2.0-pro / qwen-image-3.0-pro / qwen-image-edit 等）
+- openai_responses_image : OpenAI Responses API image_generation 工具（用于支持该工具的 Responses 端点）
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import io
+import json
+import os
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import aiohttp
+from PIL import Image
+
+from .gemini_client import (
+    DEFAULT_API_BASE as GEMINI_DEFAULT_API_BASE,
+    DEFAULT_IMAGE_MODEL as GEMINI_DEFAULT_IMAGE_MODEL,
+    DEFAULT_VLM_MODEL as GEMINI_DEFAULT_VLM_MODEL,
+    DEFAULT_VLM_THINKING_LEVEL,
+    GeminiAPIError,
+    GeminiClient,
+    GeminiConfigError,
+    GeminiEnvConfig,
+    ImageGenResult,
+    JsonGenResult,
+    RETRYABLE_STATUS,
+    _extract_json_object,
+    _redact,
+)
+
+ProviderAPIError = GeminiAPIError
+ProviderConfigError = GeminiConfigError
+
+VALID_VLM_PROVIDERS = {"gemini_native", "openai_compat", "openai_responses"}
+VALID_IMAGE_PROVIDERS = {"gemini_native", "openai_images", "dashscope_qwen", "openai_responses_image"}
+VALID_THINKING_LEVELS = {"low", "medium", "high"}
+
+DEFAULT_BASES: dict[str, str] = {
+    "gemini_native": GEMINI_DEFAULT_API_BASE,
+    "openai_compat": "https://api.openai.com/v1",
+    "openai_responses": "https://api.openai.com/v1",
+    "openai_images": "https://api.openai.com/v1",
+    "openai_responses_image": "https://api.openai.com/v1",
+    "dashscope_qwen": "https://dashscope.aliyuncs.com",
+}
+
+OPENAI_IMAGE_SIZES: dict[str, str] = {
+    "1:1": "1024x1024",
+    "3:4": "1024x1536",
+    "9:16": "1024x1536",
+    "4:3": "1536x1024",
+    "16:9": "1536x1024",
+}
+
+DASHSCOPE_SIZES_1K: dict[str, str] = {
+    "1:1": "1024*1024",
+    "3:4": "960*1280",
+    "4:3": "1280*960",
+    "9:16": "720*1280",
+    "16:9": "1280*720",
+}
+
+DASHSCOPE_SIZES_2K: dict[str, str] = {
+    "1:1": "1536*1536",
+    "3:4": "1200*1600",
+    "4:3": "1600*1200",
+    "9:16": "1080*1920",
+    "16:9": "1920*1080",
+}
+
+
+@dataclass(slots=True)
+class VLMProviderConfig:
+    provider: str = "gemini_native"
+    api_key: str = ""
+    api_base: str = GEMINI_DEFAULT_API_BASE
+    model: str = GEMINI_DEFAULT_VLM_MODEL
+    thinking_level: str = DEFAULT_VLM_THINKING_LEVEL
+    proxy: str | None = None
+
+
+@dataclass(slots=True)
+class ImageProviderConfig:
+    provider: str = "gemini_native"
+    api_key: str = ""
+    api_base: str = GEMINI_DEFAULT_API_BASE
+    model: str = GEMINI_DEFAULT_IMAGE_MODEL
+    quality: str = "auto"
+    proxy: str | None = None
+
+
+@dataclass(slots=True)
+class UnifiedClientConfig:
+    vlm: VLMProviderConfig
+    image: ImageProviderConfig
+
+    @property
+    def vlm_model(self) -> str:
+        return self.vlm.model
+
+    @property
+    def vlm_thinking_level(self) -> str:
+        return self.vlm.thinking_level
+
+    @property
+    def image_model(self) -> str:
+        return self.image.model
+
+
+def _parse_key_file(path_str: str | Path | None) -> dict[str, str]:
+    if not path_str or not str(path_str).strip():
+        return {}
+    p = Path(path_str).expanduser()
+    if not p.is_file():
+        return {}
+    text = p.read_text(encoding="utf-8-sig").strip()
+    if not text:
+        return {}
+    if p.suffix.lower() == ".json" or text.startswith("{"):
+        try:
+            obj = json.loads(text)
+            if isinstance(obj, dict):
+                return {str(k): str(v) for k, v in obj.items() if isinstance(v, (str, int, float))}
+        except json.JSONDecodeError:
+            pass
+    parsed: dict[str, str] = {}
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        parsed[k.strip()] = v.strip().strip('"').strip("'")
+    return parsed
+
+
+def _env_var_candidates(provider: str, api_base: str) -> tuple[str, ...]:
+    base_l = (api_base or "").lower()
+    if provider == "gemini_native":
+        return ("GEMINI_API_KEY",)
+    if provider == "dashscope_qwen" or "dashscope" in base_l or "aliyuncs.com" in base_l:
+        return ("DASHSCOPE_API_KEY", "QWEN_API_KEY", "OPENAI_API_KEY")
+    if "deepseek" in base_l:
+        return ("DEEPSEEK_API_KEY", "OPENAI_API_KEY")
+    return ("OPENAI_API_KEY", "DEEPSEEK_API_KEY", "DASHSCOPE_API_KEY")
+
+
+def _resolve_api_key(
+    *,
+    explicit_key: str,
+    env_file: str | Path | None,
+    provider: str,
+    api_base: str,
+    fallback_key: str = "",
+) -> str:
+    if explicit_key and explicit_key.strip():
+        return explicit_key.strip()
+    candidates = _env_var_candidates(provider, api_base)
+    parsed = _parse_key_file(env_file)
+    for var_name in candidates:
+        val = os.environ.get(var_name, "").strip()
+        if val:
+            return val
+    for var_name in (*candidates, "api_key", "API_KEY"):
+        val = parsed.get(var_name, "").strip()
+        if val:
+            return val
+    if fallback_key and fallback_key.strip():
+        return fallback_key.strip()
+    return ""
+
+
+def _normalize_openai_v1_base(api_base: str) -> str:
+    base = (api_base or "https://api.openai.com/v1").strip().rstrip("/")
+    for suffix in ("/chat/completions", "/responses", "/images/generations", "/images/edits"):
+        if base.endswith(suffix):
+            base = base[: -len(suffix)]
+    if base.endswith("/v1") or "/compatible-mode/v1" in base:
+        return base
+    if base.count("/") == 2:
+        return f"{base}/v1"
+    return base
+
+
+def _normalize_dashscope_url(api_base: str) -> str:
+    base = (api_base or "https://dashscope.aliyuncs.com").strip().rstrip("/")
+    if "/services/aigc/multimodal-generation/generation" in base:
+        return base
+    if base.endswith("/compatible-mode/v1"):
+        base = base[: -len("/compatible-mode/v1")]
+    if base.endswith("/api/v1"):
+        return f"{base}/services/aigc/multimodal-generation/generation"
+    return f"{base}/api/v1/services/aigc/multimodal-generation/generation"
+
+
+def _encode_image_data_uri(image_path: Path | str, *, max_side: int = 1536) -> tuple[str, bytes, str]:
+    path = Path(image_path)
+    with Image.open(path) as img:
+        if img.mode not in ("RGB", "RGBA"):
+            img = img.convert("RGB")
+        if max(img.size) > max_side:
+            img = img.copy()
+            img.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        if img.mode == "RGBA":
+            img.save(buf, format="PNG", optimize=True)
+            mime = "image/png"
+        else:
+            img.save(buf, format="JPEG", quality=92, optimize=True)
+            mime = "image/jpeg"
+        raw_bytes = buf.getvalue()
+    b64 = base64.b64encode(raw_bytes).decode("ascii")
+    return f"data:{mime};base64,{b64}", raw_bytes, mime
+
+
+def _guess_mime_from_bytes(raw: bytes, fallback: str = "image/png") -> str:
+    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if raw.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if raw.startswith(b"RIFF") and raw[8:12] == b"WEBP":
+        return "image/webp"
+    return fallback
+
+
+def _is_same_vendor_family(p1: str, b1: str, p2: str, b2: str) -> bool:
+    if p1 == p2:
+        return True
+    if {p1, p2} <= {"openai_compat", "openai_responses", "openai_images", "openai_responses_image"}:
+        h1 = (b1 or "").split("//")[-1].split("/")[0].lower()
+        h2 = (b2 or "").split("//")[-1].split("/")[0].lower()
+        return bool(h1 and h1 == h2)
+    if "dashscope" in (b1 or "").lower() and p2 == "dashscope_qwen":
+        return True
+    if p1 == "dashscope_qwen" and "dashscope" in (b2 or "").lower():
+        return True
+    return False
+
+
+def build_unified_config_from_plugin_cfg(
+    cfg: dict[str, Any],
+    *,
+    default_env_path: str = "",
+) -> UnifiedClientConfig:
+    """将 AstrBot 插件配置字典解析为大脑端 + 画师端统一配置（空白默认不读取任何硬编码路径）。"""
+    vlm_provider = str(cfg.get("vlm_provider") or "gemini_native").strip().lower()
+    if vlm_provider not in VALID_VLM_PROVIDERS:
+        raise ProviderConfigError(f"不支持的规划/质检协议 vlm_provider={vlm_provider}")
+
+    image_provider = str(cfg.get("image_provider") or "gemini_native").strip().lower()
+    if image_provider not in VALID_IMAGE_PROVIDERS:
+        raise ProviderConfigError(f"不支持的生图协议 image_provider={image_provider}")
+
+    shared_proxy = str(cfg.get("proxy") or "").strip() or None
+    legacy_env_file = str(cfg.get("env_file_path") or "").strip()
+    if not legacy_env_file and vlm_provider == "gemini_native" and image_provider == "gemini_native":
+        legacy_env_file = default_env_path
+    legacy_api_key = str(cfg.get("api_key") or "").strip()
+    legacy_api_base = str(cfg.get("api_base") or "").strip()
+
+    # 1. 大脑端（VLM）
+    vlm_env_file = str(cfg.get("vlm_env_file_path") or "").strip() or (
+        legacy_env_file if vlm_provider == "gemini_native" else ""
+    )
+    vlm_parsed = _parse_key_file(vlm_env_file)
+    vlm_base = (
+        str(cfg.get("vlm_api_base") or "").strip()
+        or (legacy_api_base if vlm_provider == "gemini_native" else "")
+        or (vlm_parsed.get("GEMINI_API_BASE", "").strip() if vlm_provider == "gemini_native" else "")
+        or DEFAULT_BASES[vlm_provider]
+    ).rstrip("/")
+
+    vlm_key = _resolve_api_key(
+        explicit_key=str(cfg.get("vlm_api_key") or "").strip() or (legacy_api_key if vlm_provider == "gemini_native" else ""),
+        env_file=vlm_env_file,
+        provider=vlm_provider,
+        api_base=vlm_base,
+    )
+    if not vlm_key:
+        raise ProviderConfigError(
+            f"尚未配置规划/质检模型（{vlm_provider}）的 API Key：请在 AstrBot 插件设置填写 vlm_api_key（或 api_key），或配置对应环境变量。"
+        )
+
+    vlm_model = (
+        str(cfg.get("vlm_model") or "").strip()
+        or (vlm_parsed.get("GEMINI_DEFAULT_VLM_MODEL", "").strip() if vlm_provider == "gemini_native" else "")
+        or GEMINI_DEFAULT_VLM_MODEL
+    )
+    vlm_thinking = (
+        str(cfg.get("vlm_thinking_level") or "").strip().lower()
+        or (vlm_parsed.get("GEMINI_DEFAULT_VLM_THINKING_LEVEL", "").strip().lower() if vlm_provider == "gemini_native" else "")
+        or DEFAULT_VLM_THINKING_LEVEL
+    )
+    vlm_proxy = str(cfg.get("vlm_proxy") or "").strip() or (None if "127.0.0.1" in vlm_base or "localhost" in vlm_base else shared_proxy)
+
+    # 2. 画师端（Image）
+    img_env_file = str(cfg.get("image_env_file_path") or "").strip() or (
+        legacy_env_file if image_provider == "gemini_native" else ""
+    )
+    img_parsed = _parse_key_file(img_env_file)
+    img_base = (
+        str(cfg.get("image_api_base") or "").strip()
+        or (legacy_api_base if image_provider == "gemini_native" else "")
+        or (img_parsed.get("GEMINI_API_BASE", "").strip() if image_provider == "gemini_native" else "")
+        or DEFAULT_BASES[image_provider]
+    ).rstrip("/")
+
+    reuse_vlm_key = vlm_key if _is_same_vendor_family(vlm_provider, vlm_base, image_provider, img_base) else ""
+    img_key = _resolve_api_key(
+        explicit_key=str(cfg.get("image_api_key") or "").strip() or (legacy_api_key if image_provider == "gemini_native" else ""),
+        env_file=img_env_file,
+        provider=image_provider,
+        api_base=img_base,
+        fallback_key=reuse_vlm_key,
+    )
+    if not img_key:
+        raise ProviderConfigError(
+            f"尚未配置生图模型（{image_provider}）的 API Key：请在 AstrBot 插件设置填写 image_api_key，或配置对应环境变量。"
+        )
+
+    img_model = (
+        str(cfg.get("image_model") or "").strip()
+        or (img_parsed.get("GEMINI_DEFAULT_IMAGE_MODEL", "").strip() if image_provider == "gemini_native" else "")
+        or GEMINI_DEFAULT_IMAGE_MODEL
+    )
+    img_quality = str(cfg.get("image_quality") or "auto").strip().lower() or "auto"
+    img_proxy = str(cfg.get("image_proxy") or "").strip() or (None if "127.0.0.1" in img_base or "localhost" in img_base else shared_proxy)
+
+    return UnifiedClientConfig(
+        vlm=VLMProviderConfig(
+            provider=vlm_provider,
+            api_key=vlm_key,
+            api_base=vlm_base,
+            model=vlm_model,
+            thinking_level=vlm_thinking,
+            proxy=vlm_proxy,
+        ),
+        image=ImageProviderConfig(
+            provider=image_provider,
+            api_key=img_key,
+            api_base=img_base,
+            model=img_model,
+            quality=img_quality,
+            proxy=img_proxy,
+        ),
+    )
+
+
+class UnifiedModelClient:
+    """跨厂商统一异步模型客户端：大脑端与画师端协议完全解耦，可任意混搭。"""
+
+    def __init__(
+        self,
+        config: UnifiedClientConfig,
+        *,
+        timeout_sec: float = 120.0,
+        max_retries: int = 2,
+    ):
+        self.config = config
+        self.timeout_sec = timeout_sec
+        self.max_retries = max_retries
+        self._gemini_vlm: GeminiClient | None = None
+        self._gemini_img: GeminiClient | None = None
+
+        if config.vlm.provider == "gemini_native":
+            self._gemini_vlm = GeminiClient(
+                GeminiEnvConfig(
+                    api_key=config.vlm.api_key,
+                    api_base=config.vlm.api_base,
+                    vlm_model=config.vlm.model,
+                    vlm_thinking_level=config.vlm.thinking_level,
+                    image_model=config.image.model,
+                ),
+                timeout_sec=timeout_sec,
+                max_retries=max_retries,
+                proxy=config.vlm.proxy,
+            )
+        if config.image.provider == "gemini_native":
+            self._gemini_img = GeminiClient(
+                GeminiEnvConfig(
+                    api_key=config.image.api_key,
+                    api_base=config.image.api_base,
+                    vlm_model=config.vlm.model,
+                    vlm_thinking_level=config.vlm.thinking_level,
+                    image_model=config.image.model,
+                ),
+                timeout_sec=timeout_sec,
+                max_retries=max_retries,
+                proxy=config.image.proxy,
+            )
+
+    async def _post_json(
+        self,
+        url: str,
+        *,
+        headers: dict[str, str],
+        payload: dict[str, Any],
+        secret: str,
+        proxy: str | None,
+        timeout_sec: float,
+    ) -> dict[str, Any]:
+        delay = 1.5
+        last_err: Exception | None = None
+        is_local = "127.0.0.1" in url or "localhost" in url
+        timeout = aiohttp.ClientTimeout(total=timeout_sec)
+        async with aiohttp.ClientSession(timeout=timeout, trust_env=not is_local) as session:
+            for attempt in range(self.max_retries + 1):
+                try:
+                    async with session.post(url, headers=headers, json=payload, proxy=proxy) as resp:
+                        raw = await resp.text()
+                        if resp.status in RETRYABLE_STATUS:
+                            err_msg = _redact(raw[:300], secret)
+                            last_err = ProviderAPIError(
+                                f"HTTP {resp.status}: {err_msg}", status=resp.status, retryable=True
+                            )
+                            if attempt < self.max_retries:
+                                await asyncio.sleep(delay)
+                                delay *= 2
+                                continue
+                            raise last_err
+                        if resp.status >= 400:
+                            err_msg = _redact(raw[:400], secret)
+                            raise ProviderAPIError(
+                                f"HTTP {resp.status}: {err_msg}", status=resp.status, retryable=False
+                            )
+                        return json.loads(raw)
+                except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
+                    last_err = ProviderAPIError(
+                        f"网络或超时错误: {type(exc).__name__}: {_redact(str(exc)[:200], secret)}",
+                        retryable=True,
+                    )
+                    if attempt < self.max_retries:
+                        await asyncio.sleep(delay)
+                        delay *= 2
+                        continue
+                    raise last_err from exc
+        raise last_err or ProviderAPIError("上游接口调用失败")
+
+    async def _download_bytes(self, url: str, *, proxy: str | None, timeout_sec: float = 60.0) -> tuple[bytes, str]:
+        timeout = aiohttp.ClientTimeout(total=timeout_sec)
+        async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
+            async with session.get(url, proxy=proxy) as resp:
+                if resp.status >= 400:
+                    raise ProviderAPIError(f"下载生成图片失败（HTTP {resp.status}）", status=resp.status)
+                raw = await resp.read()
+                ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip()
+                return raw, _guess_mime_from_bytes(raw, ctype or "image/png")
+
+    async def generate_json(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        images: list[Path | str] | None = None,
+        model: str | None = None,
+        temperature: float = 0.2,
+        max_output_tokens: int = 8192,
+        thinking_level: str | None = "auto",
+        timeout_sec: float = 60.0,
+    ) -> JsonGenResult:
+        prov = self.config.vlm.provider
+        if prov == "gemini_native":
+            assert self._gemini_vlm is not None
+            return await self._gemini_vlm.generate_json(
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                images=images,
+                model=model,
+                temperature=temperature,
+                max_output_tokens=max_output_tokens,
+                thinking_level=thinking_level,
+                timeout_sec=timeout_sec,
+            )
+        if prov == "openai_compat":
+            return await self._generate_json_openai_compat(
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                images=images,
+                model=model or self.config.vlm.model,
+                temperature=temperature,
+                max_output_tokens=max_output_tokens,
+                timeout_sec=max(timeout_sec, 90.0),
+            )
+        if prov == "openai_responses":
+            return await self._generate_json_openai_responses(
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                images=images,
+                model=model or self.config.vlm.model,
+                thinking_level=thinking_level,
+                timeout_sec=max(timeout_sec, 120.0),
+            )
+        raise ProviderConfigError(f"未知规划/质检协议：{prov}")
+
+    async def _generate_json_openai_compat(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        images: list[Path | str] | None,
+        model: str,
+        temperature: float,
+        max_output_tokens: int,
+        timeout_sec: float,
+    ) -> JsonGenResult:
+        base = _normalize_openai_v1_base(self.config.vlm.api_base)
+        url = f"{base}/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {self.config.vlm.api_key}",
+            "Content-Type": "application/json",
+        }
+
+        user_content: list[dict[str, Any]] | str
+        if images:
+            content_parts: list[dict[str, Any]] = []
+            for img_path in images:
+                data_uri, _, _ = await asyncio.to_thread(_encode_image_data_uri, img_path)
+                content_parts.append({"type": "image_url", "image_url": {"url": data_uri}})
+            content_parts.append({"type": "text", "text": user_prompt})
+            user_content = content_parts
+        else:
+            user_content = user_prompt
+
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_content},
+        ]
+
+        tok_floor = max(max_output_tokens, 4096)
+        attempts = [
+            (tok_floor, True),
+            (max(tok_floor * 2, 8192), False),
+        ]
+
+        t0 = time.perf_counter()
+        last_err: Exception | None = None
+        for idx, (tok_limit, use_json_mode) in enumerate(attempts):
+            payload: dict[str, Any] = {
+                "model": model,
+                "messages": messages,
+                "temperature": temperature,
+                "max_tokens": tok_limit,
+            }
+            if use_json_mode:
+                payload["response_format"] = {"type": "json_object"}
+            try:
+                resp = await self._post_json(
+                    url,
+                    headers=headers,
+                    payload=payload,
+                    secret=self.config.vlm.api_key,
+                    proxy=self.config.vlm.proxy,
+                    timeout_sec=timeout_sec,
+                )
+            except ProviderAPIError as exc:
+                if use_json_mode and exc.status == 400 and idx + 1 < len(attempts):
+                    last_err = exc
+                    continue
+                raise
+
+            choices = resp.get("choices") or []
+            if not choices:
+                last_err = ProviderAPIError("OpenAI 兼容接口未返回 choices", retryable=True)
+                if idx + 1 < len(attempts):
+                    continue
+                raise last_err
+
+            msg = choices[0].get("message") or {}
+            raw_content = msg.get("content")
+            if isinstance(raw_content, list):
+                raw_text = "\n".join(
+                    str(p.get("text") or "") for p in raw_content if isinstance(p, dict)
+                ).strip()
+            else:
+                raw_text = str(raw_content or "").strip()
+
+            if not raw_text:
+                finish = choices[0].get("finish_reason")
+                last_err = ProviderAPIError(f"模型返回空内容（finish_reason={finish}）", retryable=True)
+                if idx + 1 < len(attempts):
+                    continue
+                raise last_err
+            try:
+                data = _extract_json_object(raw_text)
+                return JsonGenResult(
+                    data=data,
+                    elapsed_sec=round(time.perf_counter() - t0, 2),
+                    model=model,
+                    usage=resp.get("usage") or {},
+                )
+            except ProviderAPIError as exc:
+                last_err = exc
+                if idx + 1 < len(attempts):
+                    continue
+                raise
+        raise last_err or ProviderAPIError("OpenAI 兼容接口未能输出合法 JSON")
+
+    async def _generate_json_openai_responses(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        images: list[Path | str] | None,
+        model: str,
+        thinking_level: str | None,
+        timeout_sec: float,
+    ) -> JsonGenResult:
+        base = _normalize_openai_v1_base(self.config.vlm.api_base)
+        url = f"{base}/responses"
+        headers = {
+            "Authorization": f"Bearer {self.config.vlm.api_key}",
+            "Content-Type": "application/json",
+        }
+
+        content_parts: list[dict[str, Any]] = []
+        for img_path in images or []:
+            data_uri, _, _ = await asyncio.to_thread(_encode_image_data_uri, img_path)
+            content_parts.append({"type": "input_image", "image_url": data_uri})
+        content_parts.append({"type": "input_text", "text": user_prompt})
+
+        cfg_thinking = (self.config.vlm.thinking_level or "").strip().lower()
+        if cfg_thinking == "none":
+            effort = None
+        elif thinking_level == "auto":
+            effort = cfg_thinking if cfg_thinking in VALID_THINKING_LEVELS else "medium"
+        else:
+            lvl = (thinking_level or "").strip().lower()
+            effort = lvl if lvl in VALID_THINKING_LEVELS else None
+
+        payload: dict[str, Any] = {
+            "model": model,
+            "instructions": system_prompt + "\n\n重要：严格只输出一个合法 JSON 对象，不要包含额外解释文字。",
+            "input": [{"role": "user", "content": content_parts}],
+            "store": False,
+            "stream": False,
+        }
+        if effort:
+            payload["reasoning"] = {"effort": effort}
+
+        t0 = time.perf_counter()
+        resp = await self._post_json(
+            url,
+            headers=headers,
+            payload=payload,
+            secret=self.config.vlm.api_key,
+            proxy=self.config.vlm.proxy,
+            timeout_sec=timeout_sec,
+        )
+
+        text_chunks: list[str] = []
+        if isinstance(resp.get("output_text"), str) and resp["output_text"].strip():
+            text_chunks.append(resp["output_text"].strip())
+        else:
+            for item in resp.get("output") or []:
+                if not isinstance(item, dict) or item.get("type") != "message":
+                    continue
+                for part in item.get("content") or []:
+                    if isinstance(part, dict) and part.get("type") == "output_text" and isinstance(part.get("text"), str):
+                        text_chunks.append(part["text"])
+        raw_text = "\n".join(text_chunks).strip()
+        if not raw_text:
+            raise ProviderAPIError("Responses 接口未返回文本内容", retryable=True)
+
+        data = _extract_json_object(raw_text)
+        return JsonGenResult(
+            data=data,
+            elapsed_sec=round(time.perf_counter() - t0, 2),
+            model=model,
+            usage=resp.get("usage") or {},
+        )
+
+    async def generate_image(
+        self,
+        *,
+        prompt: str,
+        reference_images: list[Path | str] | None = None,
+        aspect_ratio: str = "3:4",
+        resolution: str = "1K",
+        model: str | None = None,
+        timeout_sec: float = 120.0,
+    ) -> ImageGenResult:
+        prov = self.config.image.provider
+        if prov == "gemini_native":
+            assert self._gemini_img is not None
+            return await self._gemini_img.generate_image(
+                prompt=prompt,
+                reference_images=reference_images,
+                aspect_ratio=aspect_ratio,
+                resolution=resolution,
+                model=model,
+                timeout_sec=timeout_sec,
+            )
+        if prov == "openai_images":
+            return await self._generate_image_openai(
+                prompt=prompt,
+                reference_images=reference_images,
+                aspect_ratio=aspect_ratio,
+                resolution=resolution,
+                model=model or self.config.image.model,
+                timeout_sec=max(timeout_sec, 120.0),
+            )
+        if prov == "dashscope_qwen":
+            return await self._generate_image_dashscope(
+                prompt=prompt,
+                reference_images=reference_images,
+                aspect_ratio=aspect_ratio,
+                resolution=resolution,
+                model=model or self.config.image.model,
+                timeout_sec=max(timeout_sec, 150.0),
+            )
+        if prov == "openai_responses_image":
+            return await self._generate_image_openai_responses(
+                prompt=prompt,
+                reference_images=reference_images,
+                aspect_ratio=aspect_ratio,
+                resolution=resolution,
+                model=model or self.config.image.model,
+                timeout_sec=max(timeout_sec, 150.0),
+            )
+        raise ProviderConfigError(f"未知生图协议：{prov}")
+
+    def _resolve_openai_quality(self, resolution: str) -> str:
+        q = (self.config.image.quality or "auto").strip().lower()
+        if q in {"low", "medium", "high", "xhigh", "max"}:
+            return q
+        return "high" if (resolution or "").upper() == "2K" else "medium"
+
+    async def _generate_image_openai(
+        self,
+        *,
+        prompt: str,
+        reference_images: list[Path | str] | None,
+        aspect_ratio: str,
+        resolution: str,
+        model: str,
+        timeout_sec: float,
+    ) -> ImageGenResult:
+        base = _normalize_openai_v1_base(self.config.image.api_base)
+        size = OPENAI_IMAGE_SIZES.get(aspect_ratio or "3:4", "1024x1536")
+        quality = self._resolve_openai_quality(resolution)
+        t0 = time.perf_counter()
+
+        if reference_images:
+            url = f"{base}/images/edits"
+            form = aiohttp.FormData()
+            form.add_field("model", model)
+            form.add_field("prompt", prompt)
+            form.add_field("size", size)
+            form.add_field("quality", quality)
+            for idx, img_path in enumerate(reference_images):
+                _, raw_bytes, mime = await asyncio.to_thread(_encode_image_data_uri, img_path, max_side=2048)
+                ext = "png" if mime == "image/png" else "jpg"
+                field_name = "image[]" if len(reference_images) > 1 or "gpt-image" in model.lower() else "image"
+                form.add_field(field_name, raw_bytes, filename=f"ref_{idx + 1}.{ext}", content_type=mime)
+
+            headers = {"Authorization": f"Bearer {self.config.image.api_key}"}
+            timeout = aiohttp.ClientTimeout(total=timeout_sec)
+            async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
+                async with session.post(url, headers=headers, data=form, proxy=self.config.image.proxy) as resp:
+                    raw = await resp.text()
+                    if resp.status >= 400:
+                        raise ProviderAPIError(
+                            f"OpenAI Images Edit HTTP {resp.status}: {_redact(raw[:400], self.config.image.api_key)}",
+                            status=resp.status,
+                            retryable=resp.status in RETRYABLE_STATUS,
+                        )
+                    data = json.loads(raw)
+        else:
+            url = f"{base}/images/generations"
+            headers = {
+                "Authorization": f"Bearer {self.config.image.api_key}",
+                "Content-Type": "application/json",
+            }
+            payload: dict[str, Any] = {
+                "model": model,
+                "prompt": prompt,
+                "n": 1,
+                "size": size,
+                "quality": quality,
+            }
+            data = await self._post_json(
+                url,
+                headers=headers,
+                payload=payload,
+                secret=self.config.image.api_key,
+                proxy=self.config.image.proxy,
+                timeout_sec=timeout_sec,
+            )
+
+        items = data.get("data") or []
+        if not items or not isinstance(items[0], dict):
+            raise ProviderAPIError("OpenAI 生图接口未返回图像数据")
+
+        first = items[0]
+        if first.get("b64_json"):
+            img_bytes = base64.b64decode(first["b64_json"])
+            mime = _guess_mime_from_bytes(img_bytes, "image/png")
+        elif first.get("url"):
+            img_bytes, mime = await self._download_bytes(str(first["url"]), proxy=self.config.image.proxy)
+        else:
+            raise ProviderAPIError("OpenAI 生图响应缺少 b64_json 或 url")
+
+        return ImageGenResult(
+            image_bytes=img_bytes,
+            mime_type=mime,
+            elapsed_sec=round(time.perf_counter() - t0, 2),
+            model=model,
+            usage=data.get("usage") or {},
+        )
+
+    async def _generate_image_dashscope(
+        self,
+        *,
+        prompt: str,
+        reference_images: list[Path | str] | None,
+        aspect_ratio: str,
+        resolution: str,
+        model: str,
+        timeout_sec: float,
+    ) -> ImageGenResult:
+        url = _normalize_dashscope_url(self.config.image.api_base)
+        headers = {
+            "Authorization": f"Bearer {self.config.image.api_key}",
+            "Content-Type": "application/json",
+        }
+        size_map = DASHSCOPE_SIZES_2K if (resolution or "").upper() == "2K" else DASHSCOPE_SIZES_1K
+        size = size_map.get(aspect_ratio or "3:4", "960*1280")
+
+        content_parts: list[dict[str, Any]] = []
+        for img_path in reference_images or []:
+            data_uri, _, _ = await asyncio.to_thread(_encode_image_data_uri, img_path, max_side=2048)
+            content_parts.append({"image": data_uri})
+        content_parts.append({"text": prompt})
+
+        payload: dict[str, Any] = {
+            "model": model,
+            "input": {"messages": [{"role": "user", "content": content_parts}]},
+            "parameters": {
+                "n": 1,
+                "size": size,
+                "watermark": False,
+            },
+        }
+        t0 = time.perf_counter()
+        resp = await self._post_json(
+            url,
+            headers=headers,
+            payload=payload,
+            secret=self.config.image.api_key,
+            proxy=self.config.image.proxy,
+            timeout_sec=timeout_sec,
+        )
+
+        choices = (resp.get("output") or {}).get("choices") or []
+        img_url = ""
+        for choice in choices:
+            for item in ((choice.get("message") or {}).get("content") or []):
+                if isinstance(item, dict) and isinstance(item.get("image"), str) and item["image"].strip():
+                    img_url = item["image"].strip()
+                    break
+            if img_url:
+                break
+        if not img_url:
+            raise ProviderAPIError(f"百炼生图接口未返回图片地址：{str(resp)[:260]}")
+
+        if img_url.startswith("data:image/") and ";base64," in img_url:
+            _, _, b64 = img_url.partition(";base64,")
+            img_bytes = base64.b64decode(b64)
+            mime = _guess_mime_from_bytes(img_bytes, "image/png")
+        else:
+            img_bytes, mime = await self._download_bytes(img_url, proxy=self.config.image.proxy)
+
+        return ImageGenResult(
+            image_bytes=img_bytes,
+            mime_type=mime,
+            elapsed_sec=round(time.perf_counter() - t0, 2),
+            model=model,
+            usage=resp.get("usage") or {},
+        )
+
+    async def _generate_image_openai_responses(
+        self,
+        *,
+        prompt: str,
+        reference_images: list[Path | str] | None,
+        aspect_ratio: str,
+        resolution: str,
+        model: str,
+        timeout_sec: float,
+    ) -> ImageGenResult:
+        base = _normalize_openai_v1_base(self.config.image.api_base)
+        url = f"{base}/responses"
+        headers = {
+            "Authorization": f"Bearer {self.config.image.api_key}",
+            "Content-Type": "application/json",
+        }
+        size = OPENAI_IMAGE_SIZES.get(aspect_ratio or "3:4", "1024x1536")
+        quality = self._resolve_openai_quality(resolution)
+
+        content_parts: list[dict[str, Any]] = []
+        for img_path in reference_images or []:
+            data_uri, _, _ = await asyncio.to_thread(_encode_image_data_uri, img_path, max_side=2048)
+            content_parts.append({"type": "input_image", "image_url": data_uri})
+        content_parts.append({"type": "input_text", "text": prompt})
+
+        payload: dict[str, Any] = {
+            "model": model,
+            "input": [{"role": "user", "content": content_parts}],
+            "tools": [{"type": "image_generation", "size": size, "quality": quality}],
+            "store": False,
+            "stream": False,
+        }
+        t0 = time.perf_counter()
+        try:
+            resp = await self._post_json(
+                url,
+                headers=headers,
+                payload=payload,
+                secret=self.config.image.api_key,
+                proxy=self.config.image.proxy,
+                timeout_sec=timeout_sec,
+            )
+        except ProviderAPIError as exc:
+            msg_l = str(exc).lower()
+            if exc.status in (400, 403, 404) and any(
+                k in msg_l for k in ("unsupported_tool", "image_generation", "不支持此工具")
+            ):
+                raise ProviderConfigError(
+                    "当前 Responses/订阅接口不支持 image_generation 图像生成工具（OpenAI SIWC 订阅授权目前仅开放推理/识图）；"
+                    "请将画师端 image_provider 配置为 gemini_native、openai_images 或 dashscope_qwen，"
+                    "同时继续使用订阅接口负责规划与质检。"
+                ) from exc
+            raise
+
+        for item in resp.get("output") or []:
+            if isinstance(item, dict) and item.get("type") == "image_generation_call" and item.get("result"):
+                img_bytes = base64.b64decode(item["result"])
+                mime = _guess_mime_from_bytes(img_bytes, "image/png")
+                return ImageGenResult(
+                    image_bytes=img_bytes,
+                    mime_type=mime,
+                    elapsed_sec=round(time.perf_counter() - t0, 2),
+                    model=model,
+                    usage=resp.get("usage") or {},
+                )
+        raise ProviderAPIError("Responses 接口未返回 image_generation_call 图像结果")
