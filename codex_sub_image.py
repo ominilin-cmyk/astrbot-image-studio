@@ -48,7 +48,10 @@ def resolve_codex_cli(codex_path: str = "") -> Path:
     if explicit:
         p = Path(explicit).expanduser()
         if not p.is_file():
-            raise ProviderConfigError(f"配置的 Codex CLI 路径不存在：{p}")
+            raise ProviderConfigError(
+                "配置的 codex_path 文件不存在，请检查插件设置中的 Codex CLI 路径。",
+                log_detail=f"配置的 codex_path 不存在：{p}",
+            )
         return p
     if os.name == "nt":
         installed = Path(os.environ.get("LOCALAPPDATA", "")) / "OpenAI" / "Codex" / "bin"

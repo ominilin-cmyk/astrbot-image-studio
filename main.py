@@ -181,15 +181,27 @@ class ImageHarnessPlugin(Star):
             return
 
         event.stop_event()
-        if parsed.kind == "help":
-            custom_help = str(self.cfg.get("help_text") or "").strip()
-            await send_text(event, custom_help or HELP_TEXT)
-            return
-
         user_id = str(event.get_sender_id() or "")
         group_id = str(event.get_group_id() or "")
         is_admin = bool(getattr(event, "is_admin", lambda: False)())
         policy_cfg = self._policy_config()
+        effective_admin = is_admin or bool(user_id and user_id in policy_cfg.admin_user_ids)
+
+        try:
+            self.policy_store.check_permission(
+                policy_cfg,
+                is_admin=effective_admin,
+                user_id=user_id,
+                group_id=group_id,
+            )
+        except PolicyDenied as exc:
+            await send_text(event, str(exc))
+            return
+
+        if parsed.kind == "help":
+            custom_help = str(self.cfg.get("help_text") or "").strip()
+            await send_text(event, custom_help or HELP_TEXT)
+            return
 
         staging_dir = Path(tempfile.mkdtemp(prefix="harness_stage_"))
         lease_id: str | None = None
@@ -281,6 +293,7 @@ class ImageHarnessPlugin(Star):
         except ReferenceLoadError as exc:
             await send_text(event, str(exc))
         except ProviderConfigError as exc:
+            logger.warning("[精画工坊] 配置异常：%s", getattr(exc, "log_detail", None) or exc)
             if lease_id:
                 self.policy_store.release(
                     lease_id,
@@ -292,7 +305,13 @@ class ImageHarnessPlugin(Star):
                     cfg=policy_cfg,
                 )
                 lease_id = None
-            await send_text(event, str(exc))
+            if effective_admin and not group_id:
+                await send_text(event, str(exc))
+            else:
+                await send_text(
+                    event,
+                    "生图服务当前配置异常，本次不扣除次数，请联系管理员检查插件设置与后台日志。",
+                )
         except ProviderAPIError as exc:
             logger.warning("[精画工坊] 上游接口失败：%s", exc)
             if lease_id:

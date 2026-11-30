@@ -271,6 +271,165 @@ class TestMultiPlatformPluginReplay(unittest.TestCase):
 
         asyncio.run(_run())
 
+    def test_help_permission_gate_and_config_error_redaction(self):
+        async def _run():
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp_path = Path(tmp)
+                flt = ImageHarnessFilter()
+                secret_help = "内部自定义帮助说明-SECRET-9988"
+
+                # 1. owner_only=True 时，普通用户发「生图帮助」与「改图」均在验权阶段被拦截，不回发 help_text 也不提前提取参考图
+                plugin_owner = ImageHarnessPlugin(
+                    SimpleNamespace(),
+                    config={
+                        "enabled": True,
+                        "owner_only": True,
+                        "help_text": secret_help,
+                        "shared_state_db": str(tmp_path / "owner.db"),
+                        "jobs_root": str(tmp_path / "jobs"),
+                    },
+                )
+                ev_help_denied = FakeEvent(
+                    platform="qq_official",
+                    text="生图帮助",
+                    sender_id="normal_u1",
+                    group_id="G1",
+                    is_admin=False,
+                    at_wake=True,
+                )
+                self.assertTrue(flt.filter(ev_help_denied, {}))
+                await plugin_owner.handle_image_harness(ev_help_denied)
+                self.assertTrue(ev_help_denied.stopped)
+                denied_txt = str(ev_help_denied.sent[0].chain[0].text)
+                self.assertIn("管理员", denied_txt)
+                self.assertNotIn(secret_help, denied_txt)
+
+                with patch("astrbot_plugin_image_studio.main.extract_reference_images") as mock_extract:
+                    ev_edit_denied = FakeEvent(
+                        platform="qq_official",
+                        text="改图 把天空变蓝",
+                        sender_id="normal_u1",
+                        group_id="G1",
+                        is_admin=False,
+                        at_wake=True,
+                    )
+                    self.assertTrue(flt.filter(ev_edit_denied, {}))
+                    await plugin_owner.handle_image_harness(ev_edit_denied)
+                    mock_extract.assert_not_called()
+                    self.assertIn("管理员", str(ev_edit_denied.sent[0].chain[0].text))
+
+                # 2. 白名单模式下：未入白名单的群/私聊均看不到 help_text；入白名单的可正常查看
+                plugin_acl = ImageHarnessPlugin(
+                    SimpleNamespace(),
+                    config={
+                        "enabled": True,
+                        "owner_only": False,
+                        "admin_user_ids": ["extra_admin"],
+                        "allowed_groups": ["G_OK"],
+                        "allowed_users": ["U_OK"],
+                        "help_text": secret_help,
+                        "vlm_provider": "openai_compat",
+                        "vlm_api_base": "https://private-relay.internal.example/v1",
+                        "image_provider": "codex_subscription",
+                        "codex_path": str(tmp_path / "secret_dir" / "missing_codex.exe"),
+                        "shared_state_db": str(tmp_path / "acl.db"),
+                        "jobs_root": str(tmp_path / "jobs"),
+                    },
+                )
+                for ev_bad in (
+                    FakeEvent(platform="qq_official", text="生图帮助", sender_id="u1", group_id="G_NO", is_admin=False, at_wake=True),
+                    FakeEvent(platform="qq_official", text="生图帮助", sender_id="U_NO", group_id="", is_admin=False),
+                ):
+                    self.assertTrue(flt.filter(ev_bad, {}))
+                    await plugin_acl.handle_image_harness(ev_bad)
+                    self.assertNotIn(secret_help, str(ev_bad.sent[0].chain[0].text))
+
+                for ev_ok in (
+                    FakeEvent(platform="qq_official", text="生图帮助", sender_id="u1", group_id="G_OK", is_admin=False, at_wake=True),
+                    FakeEvent(platform="qq_official", text="生图帮助", sender_id="U_OK", group_id="", is_admin=False),
+                ):
+                    self.assertTrue(flt.filter(ev_ok, {}))
+                    await plugin_acl.handle_image_harness(ev_ok)
+                    self.assertEqual(str(ev_ok.sent[0].chain[0].text), secret_help)
+
+                # 3. 自定义网关缺少 Key 时：群聊（含管理员在群里）和普通私聊一律只收通用提示，不泄露网关域名/配置字段；
+                #    仅管理员私聊（含 admin_user_ids）收到字段级排障提示，但仍不回显私人网关域名，完整主机名仅进后台日志
+                with patch.dict(os.environ, {}, clear=True), patch("astrbot_plugin_image_studio.main.logger") as mock_log:
+                    for ev_masked in (
+                        FakeEvent(platform="qq_official", text="生图 咖啡海报", sender_id="u1", group_id="G_OK", is_admin=False, at_wake=True),
+                        FakeEvent(platform="qq_official", text="生图 咖啡海报", sender_id="owner_1", group_id="G_OK", is_admin=True, at_wake=True),
+                        FakeEvent(platform="qq_official", text="生图 咖啡海报", sender_id="U_OK", group_id="", is_admin=False),
+                    ):
+                        self.assertTrue(flt.filter(ev_masked, {}))
+                        await plugin_acl.handle_image_harness(ev_masked)
+                        reply_txt = str(ev_masked.sent[0].chain[0].text)
+                        self.assertIn("配置异常", reply_txt)
+                        self.assertNotIn("private-relay.internal.example", reply_txt)
+                        self.assertNotIn("vlm_api_key", reply_txt)
+
+                    ev_admin_dm = FakeEvent(
+                        platform="qq_official",
+                        text="生图 咖啡海报",
+                        sender_id="extra_admin",
+                        group_id="",
+                        is_admin=False,
+                    )
+                    self.assertTrue(flt.filter(ev_admin_dm, {}))
+                    await plugin_acl.handle_image_harness(ev_admin_dm)
+                    dm_txt = str(ev_admin_dm.sent[0].chain[0].text)
+                    self.assertIn("vlm_api_key", dm_txt)
+                    self.assertNotIn("private-relay.internal.example", dm_txt)
+                    self.assertTrue(
+                        any("private-relay.internal.example" in str(call.args) for call in mock_log.warning.call_args_list)
+                    )
+
+                # 4. Codex 路径错误时：群聊只收通用提示，管理员私聊收到 codex_path 提示但不泄露绝对路径，路径仅记后台日志
+                from astrbot_plugin_image_studio.codex_sub_image import resolve_codex_cli
+
+                class _FakeCodexPathClient(FakeGeminiClient):
+                    async def generate_image(self, **kwargs):
+                        resolve_codex_cli(str(tmp_path / "secret_dir" / "missing_codex.exe"))
+
+                plugin_acl._engine = ImageHarnessEngine(
+                    client=_FakeCodexPathClient(scenario="pass_first"),
+                    jobs_root=tmp_path / "jobs",
+                )
+                plugin_acl._engine_sig = plugin_acl._engine_config_signature()
+                with patch("astrbot_plugin_image_studio.main.logger") as mock_log:
+                    ev_grp_codex = FakeEvent(
+                        platform="qq_official",
+                        text="生图 动漫 夕阳海滨少女",
+                        sender_id="u2",
+                        group_id="G_OK",
+                        is_admin=False,
+                        at_wake=True,
+                    )
+                    self.assertTrue(flt.filter(ev_grp_codex, {}))
+                    await plugin_acl.handle_image_harness(ev_grp_codex)
+                    grp_err = str(ev_grp_codex.sent[-1].chain[0].text)
+                    self.assertIn("配置异常", grp_err)
+                    self.assertNotIn("secret_dir", grp_err)
+                    self.assertNotIn("codex_path", grp_err)
+
+                    ev_dm_codex = FakeEvent(
+                        platform="qq_official",
+                        text="生图 动漫 夕阳海滨少女",
+                        sender_id="owner_1",
+                        group_id="",
+                        is_admin=True,
+                    )
+                    self.assertTrue(flt.filter(ev_dm_codex, {}))
+                    await plugin_acl.handle_image_harness(ev_dm_codex)
+                    dm_err = str(ev_dm_codex.sent[-1].chain[0].text)
+                    self.assertIn("codex_path", dm_err)
+                    self.assertNotIn("secret_dir", dm_err)
+                    self.assertNotIn("missing_codex.exe", dm_err)
+                    self.assertTrue(
+                        any("missing_codex.exe" in str(call.args) for call in mock_log.warning.call_args_list)
+                    )
+
+        asyncio.run(_run())
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

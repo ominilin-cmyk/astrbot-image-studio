@@ -192,6 +192,18 @@ def _parse_origin(url: str) -> tuple[str, str, int] | None:
     return scheme, host, port
 
 
+def _safe_host_for_log(url: str) -> str:
+    parts = urlsplit((url or "").strip())
+    host = (parts.hostname or "").rstrip(".").lower()
+    if not host:
+        return "<invalid-url>"
+    try:
+        port = parts.port
+    except ValueError:
+        return "<invalid-url>"
+    return f"{host}:{port}" if port else host
+
+
 def _is_loopback_url(url: str) -> bool:
     origin = _parse_origin(url)
     return bool(origin and origin[1] in {"127.0.0.1", "localhost", "::1"})
@@ -381,10 +393,11 @@ def build_unified_config_from_plugin_cfg(
     )
     if not vlm_key:
         if not vlm_is_official:
-            host = (urlsplit(vlm_base).hostname or vlm_base)
+            host = _safe_host_for_log(vlm_base)
             raise ProviderConfigError(
-                f"检测到规划/质检端使用自定义网关（{host}）：出于安全考虑，禁止自动复用环境变量或默认厂商密钥。"
-                "请在插件设置中为该网关单独填写 vlm_api_key（或 vlm_env_file_path）。"
+                "检测到规划/质检端（vlm_api_base）使用自定义网关：出于安全考虑，禁止自动复用环境变量或默认厂商密钥。"
+                "请在插件设置中为该网关单独填写 vlm_api_key（或 vlm_env_file_path）。",
+                log_detail=f"规划/质检端自定义网关（{host}）缺少独立密钥，已拒绝自动复用环境变量或默认厂商密钥。",
             )
         raise ProviderConfigError(
             f"尚未配置规划/质检模型（{vlm_provider}）的 API Key：请在 AstrBot 插件设置填写 vlm_api_key（或 api_key），或配置对应环境变量。"
@@ -444,10 +457,11 @@ def build_unified_config_from_plugin_cfg(
         )
         if not img_key:
             if not img_is_official:
-                host = (urlsplit(img_base).hostname or img_base)
+                host = _safe_host_for_log(img_base)
                 raise ProviderConfigError(
-                    f"检测到生图端使用自定义网关（{host}）：出于安全考虑，禁止自动复用环境变量或默认厂商密钥。"
-                    "请在插件设置中为该网关单独填写 image_api_key（或 image_env_file_path）。"
+                    "检测到生图端（image_api_base）使用自定义网关：出于安全考虑，禁止自动复用环境变量或默认厂商密钥。"
+                    "请在插件设置中为该网关单独填写 image_api_key（或 image_env_file_path）。",
+                    log_detail=f"生图端自定义网关（{host}）缺少独立密钥，已拒绝自动复用环境变量或默认厂商密钥。",
                 )
             raise ProviderConfigError(
                 f"尚未配置生图模型（{image_provider}）的 API Key：请在 AstrBot 插件设置填写 image_api_key，或配置对应环境变量。"

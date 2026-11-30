@@ -40,6 +40,18 @@ def _is_official_gemini_base(api_base: str) -> bool:
     return host == "generativelanguage.googleapis.com" and port == 443
 
 
+def _safe_host_for_log(url: str) -> str:
+    parts = urlsplit((url or "").strip())
+    host = (parts.hostname or "").rstrip(".").lower()
+    if not host:
+        return "<invalid-url>"
+    try:
+        port = parts.port
+    except ValueError:
+        return "<invalid-url>"
+    return f"{host}:{port}" if port else host
+
+
 class GeminiAPIError(RuntimeError):
     def __init__(self, message: str, *, status: int | None = None, retryable: bool = False):
         self.status = status
@@ -49,6 +61,10 @@ class GeminiAPIError(RuntimeError):
 
 class GeminiConfigError(GeminiAPIError):
     """本地配置缺失（例如尚未填写 GEMINI_API_KEY），不应触发上游故障熔断。"""
+
+    def __init__(self, message: str, *, log_detail: str = ""):
+        self.log_detail = log_detail or message
+        super().__init__(message)
 
 
 @dataclass(slots=True)
@@ -110,9 +126,10 @@ def load_gemini_env(
 
     if not api_key:
         if not is_official:
-            host = urlsplit(api_base).hostname or api_base
+            host = _safe_host_for_log(api_base)
             raise GeminiConfigError(
-                f"检测到自定义 Gemini 网关（{host}）：出于安全考虑，禁止自动复用环境变量或默认厂商密钥，请为其单独填写 api_key。"
+                "检测到自定义 Gemini 网关（api_base）：出于安全考虑，禁止自动复用环境变量或默认厂商密钥，请为其单独填写 api_key。",
+                log_detail=f"自定义 Gemini 网关（{host}）缺少独立密钥，已拒绝自动复用环境变量或默认厂商密钥。",
             )
         raise GeminiConfigError(
             "尚未配置 GEMINI_API_KEY：请在 AstrBot 插件设置填写 api_key，或配置环境变量 GEMINI_API_KEY。"

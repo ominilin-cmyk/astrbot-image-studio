@@ -694,6 +694,11 @@ class TestImageStudioSuite(unittest.TestCase):
                                 }
                             )
                         self.assertIn("自定义网关", str(ctx.exception))
+                        self.assertNotIn("relay.example.com", str(ctx.exception))
+                        self.assertNotIn("evil.example", str(ctx.exception))
+                        self.assertNotIn("127.0.0.1", str(ctx.exception))
+                        self.assertNotIn("gemini-proxy.example.com", str(ctx.exception))
+                        self.assertTrue(getattr(ctx.exception, "log_detail", ""))
 
                 # 2. 画师端使用自定义网关时，严禁借用环境变量或复用大脑官方端点密钥
                 with self.assertRaises(ProviderConfigError):
@@ -738,8 +743,21 @@ class TestImageStudioSuite(unittest.TestCase):
                         },
                         default_env_path=str(default_env),
                     )
-                with self.assertRaises(GeminiConfigError):
+                with self.assertRaises(GeminiConfigError) as gem_ctx:
                     load_gemini_env(default_env, api_base_override="https://gemini-proxy.example.com")
+                self.assertNotIn("gemini-proxy.example.com", str(gem_ctx.exception))
+                self.assertIn("gemini-proxy.example.com", gem_ctx.exception.log_detail)
+
+            # 4.5. 不存在的 codex_path 不把本机绝对路径暴露在对外异常文本中，仅保留在 log_detail
+            from astrbot_plugin_image_studio.codex_sub_image import resolve_codex_cli
+
+            missing_codex = str(Path(tmp) / "private_dir" / "missing_codex.exe")
+            with self.assertRaises(ProviderConfigError) as codex_ctx:
+                resolve_codex_cli(missing_codex)
+            self.assertIn("codex_path", str(codex_ctx.exception))
+            self.assertNotIn("private_dir", str(codex_ctx.exception))
+            self.assertNotIn("missing_codex.exe", str(codex_ctx.exception))
+            self.assertIn("missing_codex.exe", codex_ctx.exception.log_detail)
 
             # 5. 官方端点绝不跨厂商串用环境变量（如 OpenAI 官方不读 DEEPSEEK_API_KEY）
             with patch.dict(os.environ, {"DEEPSEEK_API_KEY": "ds-only", "DASHSCOPE_API_KEY": "qwen-only"}, clear=True):
