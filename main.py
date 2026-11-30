@@ -97,8 +97,8 @@ class ImageHarnessFilter(filter.CustomFilter):
 @register(
     PLUGIN_NAME,
     "ominilin-cmyk",
-    "多厂商纯 Python 精画生图工作流插件（Gemini / GPT / DeepSeek / Qwen / 订阅桥大脑 + 海报盲校/HTML排版 + 二次元特征锁定 + 双白名单）",
-    "1.1.0",
+    "多厂商纯 Python 精画生图工作流插件（Gemini / GPT / DeepSeek / Qwen / ChatGPT 订阅生图与桥接 + 海报盲校/HTML排版 + 二次元特征锁定 + 双白名单）",
+    "1.2.0",
     PLUGIN_REPO,
 )
 class ImageHarnessPlugin(Star):
@@ -139,7 +139,7 @@ class ImageHarnessPlugin(Star):
             "vlm_provider", "vlm_api_base", "vlm_api_key", "vlm_env_file_path",
             "vlm_model", "vlm_thinking_level", "vlm_proxy",
             "image_provider", "image_api_base", "image_api_key", "image_env_file_path",
-            "image_model", "image_quality", "image_proxy",
+            "image_model", "image_quality", "image_proxy", "codex_path", "codex_home",
             "api_key", "api_base", "env_file_path", "proxy",
         )
         return (*(str(self.cfg.get(k) or "").strip() for k in keys), str(self._resolve_jobs_root()))

@@ -2,9 +2,9 @@
 
 AstrBot Image Studio is a standalone, pure-Python image creation and editing plugin for [AstrBot](https://github.com/AstrBotDevs/AstrBot). Instead of sending raw user prompts straight to an image model, it runs a deterministic workflow: single-template visual planning, structured specification generation, image rendering, automated quality inspection, and at most one targeted edit-to-fix pass that keeps whichever version scores higher.
 
-The planning/inspection brain and the image renderer are fully decoupled and can be mixed across providers: Google Gemini (`gemini_native`), OpenAI-compatible vision endpoints including GPT, DeepSeek multimodal (`deepseek-flash`), and Alibaba Cloud DashScope Qwen-VL (`openai_compat`), ChatGPT Sign-in-with-ChatGPT (SIWC) Responses bridges (`openai_responses`), OpenAI Image API including GPT Image 2.5 (`openai_images`), and Alibaba DashScope Qwen-Image (`dashscope_qwen`). It requires no local GPU, no Docker, and no ComfyUI, and ships with SQLite concurrency leases, cooldowns, daily budgets, circuit-breaker protection, and separate group/private allowlists.
+The planning/inspection brain and the image renderer are fully decoupled and can be mixed across providers: Google Gemini (`gemini_native`), OpenAI-compatible vision endpoints including GPT, DeepSeek multimodal (`deepseek-flash`), and Alibaba Cloud DashScope Qwen-VL (`openai_compat`), ChatGPT Sign-in-with-ChatGPT (SIWC) Responses bridges (`openai_responses`), OpenAI Image API including GPT Image 2.5 (`openai_images`), Alibaba DashScope Qwen-Image (`dashscope_qwen`), and ChatGPT subscription image generation via the official local Codex CLI (`codex_subscription`). It requires no local GPU, no Docker, and no ComfyUI, and ships with SQLite concurrency leases, cooldowns, daily budgets, circuit-breaker protection, and separate group/private allowlists.
 
-**当前版本 1.1.0** · **中文译名：AstrBot 精画工坊** · [开源协议 MIT](LICENSE) · [多厂商混搭配置](#providers) · [手动安装](#manual-install) · [致谢与设计参考](#acknowledgements)
+**当前版本 1.2.0** · **中文译名：AstrBot 精画工坊** · [开源协议 MIT](LICENSE) · [多厂商混搭配置](#providers) · [手动安装](#manual-install) · [致谢与设计参考](#acknowledgements)
 
 <a id="install-with-ai"></a>
 
@@ -46,7 +46,7 @@ Never print or upload my API keys.
 
 **精画工坊**把一次生图拆成稳定可控的纯 Python 流程，直接运行在 AstrBot 进程里：
 
-1. **装完就能跑，不用额外开桌面软件**：平时只需 AstrBot 正常在线即可，不依赖本机显卡、不装 Docker、不装 ComfyUI，也不拉起外部命令行代理。
+1. **轻量化部署，零本地显卡与零 Docker**：平时只需 AstrBot 正常在线即可，不依赖本机显卡、不装 Docker、不装 ComfyUI；走各厂商 API 时全程同进程纯 Python 执行（仅显式选择 `codex_subscription` 订阅生图模式时，才在只读受限沙箱中调用本机官方 Codex CLI）。
 2. **发消息后谁在干活（大脑 + 画师解耦）**：
    - **大脑端（规划与质检）**：用多模态视觉模型完成场景分类、提取参考图人物不可变特征、按命中的**单一视觉模板**生成结构化规划 `spec.json`，并在出图后做盲转写 OCR、特征表逐项核验和内容安全复核。
    - **画师端（生图与精改）**：用图像模型绘制初图 `v0`；如果大脑质检发现硬伤（如写错标题字或底图混入多余文字），自动发起**最多 1 轮定点改图**生成 `v1`，并在 `v0` 与 `v1` 之间按客观得分择优返回，避免越改越差，也防止无限重试耗费余额。
@@ -72,9 +72,13 @@ Never print or upload my API keys.
 | `gemini_native` | Google Gemini 生图模型 | 如 `gemini-nano-banana-2.1`，原生支持文生图与多图参考精改 |
 | `openai_images` | OpenAI Image API 及兼容中转站 | 走 `/v1/images/generations` 与 `/v1/images/edits`，支持 `gpt-image-2.5-sunburst`、`gpt-image-2.5-flare`、`gpt-image-2.6-*`、`gpt-image-2` 等 |
 | `dashscope_qwen` | 阿里云百炼通义千问原生生图 | 走 `/api/v1/services/aigc/multimodal-generation/generation`，支持 `qwen-image-3.0-pro`、`qwen-image-2.0-pro`、`qwen-image-edit-plus` 等，兼容 `sk-` 与业务空间 `sk-ws-` 密钥，同时支持文生图与 Base64 参考图改图 |
-| `openai_responses_image` | 支持 `image_generation` 工具的 Responses 端点 | 走 `/v1/responses` 调用 `image_generation` 工具（说明见下方订阅限制提示） |
+| `codex_subscription` | ChatGPT 订阅额度生图（官方 Codex CLI） | 无需任何 API Key：调用本机已登录 ChatGPT 订阅的官方 `codex` CLI（强制只读沙箱 `-s read-only`、禁用 shell/浏览器/插件等全部非生图工具，仅开启 `--enable image_generation`），直接消耗 ChatGPT 订阅额度完成约 1K 文生图与最多 4 张参考图精改 |
+| `openai_responses_image` | 支持 `image_generation` 工具的 Responses 端点 | 走 `/v1/responses` 调用 `image_generation` 工具 |
 
-> **关于 ChatGPT 订阅额度的说明**：OpenAI 官方 Sign in with ChatGPT（SIWC）订阅授权目前仅开放推理与识图能力，服务端尚未开放图像生成工具（`image_generation`）或 `/v1/images/generations`。因此推荐将**大脑端（`vlm_provider: openai_responses`）**接入本地订阅桥承担规划、提特征、盲转写和视觉质检，将**画师端（`image_provider`）**配置为 `gemini_native`、`openai_images` 或 `dashscope_qwen`；若将 `openai_responses_image` 指向不支持生图的订阅桥，插件会给出明确提示、自动退还额度且不会触发故障熔断。
+> **如何用 ChatGPT 订阅额度跑完整条链路**：
+> - **生图/改图（画师端）**：宿主机安装官方 OpenAI Codex CLI 并完成 `codex login`（ChatGPT 订阅登录），将 `image_provider` 设为 `codex_subscription`、`image_model` 设为 `gpt-6.2-sol`（或 `gpt-6.2-astra`），即可免 API Key 消耗订阅额度生图。
+> - **规划/质检（大脑端）**：如果宿主机同时运行了合法的 Sign in with ChatGPT（SIWC）本地 Responses 桥接，可将 `vlm_provider` 设为 `openai_responses`，从而实现**规划 + 生图 + 视觉质检 100% 走 ChatGPT 订阅额度**；也可混搭 Gemini / DeepSeek / 百炼 Qwen-VL 做大脑。
+> - 若误将不支持生图工具的 SIWC HTTP 桥接填到 `openai_responses_image`，插件会直接给出友好指引、自动退还配额且不触发故障熔断。
 
 ### 常见搭配速查
 
@@ -83,8 +87,8 @@ Never print or upload my API keys.
 | **全套 Gemini** | `gemini_native` / 留空 / `gemini-4-neon` | `gemini_native` / 留空 / `gemini-nano-banana-2.1` |
 | **全套阿里云百炼** | `openai_compat` / `https://dashscope.aliyuncs.com/compatible-mode/v1` / `qwen3-vl-plus` | `dashscope_qwen` / `https://dashscope.aliyuncs.com` / `qwen-image-2.0-pro`（或 `qwen-image-3.0-pro`；留空 `image_api_key` 自动复用大脑 Key） |
 | **DeepSeek 看图 + 百炼出图** | `openai_compat` / `https://api.deepseek.com/v1` / `deepseek-flash` | `dashscope_qwen` / `https://dashscope.aliyuncs.com` / `qwen-image-2.0-pro` |
-| **全套 OpenAI** | `openai_compat` / `https://api.openai.com/v1` / `gpt-4o` | `openai_images` / `https://api.openai.com/v1` / `gpt-image-2.5-sunburst`（或 `gpt-image-2.5-flare`；留空 `image_api_key` 自动复用） |
-| **ChatGPT 订阅桥大脑 + OpenAI/Gemini/百炼画师** | `openai_responses` / `http://127.0.0.1:<PORT>/v1` / 订阅模型名 | 任选 `openai_images`、`gemini_native` 或 `dashscope_qwen` 并填写对应画师 Key |
+| **全套 OpenAI API** | `openai_compat` / `https://api.openai.com/v1` / `gpt-4o` | `openai_images` / `https://api.openai.com/v1` / `gpt-image-2.5-sunburst`（或 `gpt-image-2.5-flare`；留空 `image_api_key` 自动复用） |
+| **全套 ChatGPT 订阅额度（零 API Key 费）** | `openai_responses` / `http://127.0.0.1:<PORT>/v1` / `gpt-6.2-astra` | `codex_subscription` / 留空 / `gpt-6.2-sol`（调用本机已登录的官方 Codex CLI） |
 
 ## 三条视觉轨道
 
@@ -179,11 +183,13 @@ pip install -r requirements.txt
 | `vlm_env_file_path` | `""` | 可选：大脑端密钥文件路径（支持 `.env` 或 JSON 配置中的 `api_key`） |
 | `vlm_model` | `gemini-4-neon` | 分类、规划与质检模型 ID |
 | `vlm_thinking_level` | `medium` | 思考档位：`none` / `low` / `medium` / `high` |
-| `image_provider` | `gemini_native` | 画师端协议：`gemini_native` / `openai_images` / `dashscope_qwen` / `openai_responses_image` |
-| `image_api_base` | `""` | 画师端 API 地址（留空按协议填默认官方地址） |
-| `image_api_key` | `""` | 画师端 API Key（同厂商/同域名时留空自动复用大脑 Key） |
+| `image_provider` | `gemini_native` | 画师端协议：`gemini_native` / `openai_images` / `dashscope_qwen` / `codex_subscription` / `openai_responses_image` |
+| `image_api_base` | `""` | 画师端 API 地址（留空按协议填默认官方地址；`codex_subscription` 无需填写） |
+| `image_api_key` | `""` | 画师端 API Key（同厂商/同域名时留空自动复用大脑 Key；`codex_subscription` 无需填写） |
 | `image_env_file_path` | `""` | 可选：画师端密钥文件路径 |
-| `image_model` | `gemini-nano-banana-2.1` | 生图与改图模型 ID |
+| `image_model` | `gemini-nano-banana-2.1` | 生图与改图模型 ID（`codex_subscription` 模式如 `gpt-6.2-sol` / `gpt-6.2-astra`） |
+| `codex_path` | `""` | 可选：官方 Codex CLI 路径（仅 `codex_subscription` 模式生效，留空自动查找） |
+| `codex_home` | `""` | 可选：Codex 登录目录 `CODEX_HOME`（仅 `codex_subscription` 模式生效，留空默认 `~/.codex`） |
 | `image_quality` | `auto` | OpenAI 生图质量档位：`auto` / `low` / `medium` / `high` / `xhigh` / `max` |
 | `api_key` / `api_base` / `env_file_path` | `""` / 官方地址 / `""` | 全套 Gemini 时的便捷共用配置项 |
 | `default_resolution` | `1K` | 默认输出分辨率：`1K` 或 `2K` |

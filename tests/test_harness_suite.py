@@ -257,6 +257,8 @@ class TestImageStudioSuite(unittest.TestCase):
         self.assertEqual(schema["image_env_file_path"]["default"], "")
         self.assertEqual(schema["shared_state_db"]["default"], "")
         self.assertEqual(schema["jobs_root"]["default"], "")
+        self.assertEqual(schema["codex_path"]["default"], "")
+        self.assertEqual(schema["codex_home"]["default"], "")
         self.assertEqual(schema["admin_user_ids"]["default"], [])
         self.assertEqual(schema["allowed_groups"]["default"], [])
         self.assertEqual(schema["allowed_users"]["default"], [])
@@ -610,6 +612,20 @@ class TestImageStudioSuite(unittest.TestCase):
             )
             self.assertEqual(built.image.api_key, "shared-qwen-key")
             self.assertEqual(built.image.model, "qwen-image-3.0-pro")
+
+            built_codex = build_unified_config_from_plugin_cfg(
+                {
+                    "vlm_provider": "openai_responses",
+                    "vlm_api_base": "http://127.0.0.1:18080/v1",
+                    "vlm_api_key": "local-bridge-token",
+                    "vlm_model": "gpt-6.2-astra",
+                    "image_provider": "codex_subscription",
+                    "image_model": "gemini-nano-banana-2.1",
+                }
+            )
+            self.assertEqual(built_codex.image.provider, "codex_subscription")
+            self.assertEqual(built_codex.image.api_key, "")
+            self.assertEqual(built_codex.image.model, "gpt-6.2-sol")
 
         asyncio.run(_run())
 

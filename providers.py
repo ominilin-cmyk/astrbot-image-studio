@@ -47,7 +47,13 @@ ProviderAPIError = GeminiAPIError
 ProviderConfigError = GeminiConfigError
 
 VALID_VLM_PROVIDERS = {"gemini_native", "openai_compat", "openai_responses"}
-VALID_IMAGE_PROVIDERS = {"gemini_native", "openai_images", "dashscope_qwen", "openai_responses_image"}
+VALID_IMAGE_PROVIDERS = {
+    "gemini_native",
+    "openai_images",
+    "dashscope_qwen",
+    "codex_subscription",
+    "openai_responses_image",
+}
 VALID_THINKING_LEVELS = {"low", "medium", "high"}
 
 DEFAULT_BASES: dict[str, str] = {
@@ -57,6 +63,7 @@ DEFAULT_BASES: dict[str, str] = {
     "openai_images": "https://api.openai.com/v1",
     "openai_responses_image": "https://api.openai.com/v1",
     "dashscope_qwen": "https://dashscope.aliyuncs.com",
+    "codex_subscription": "",
 }
 
 OPENAI_IMAGE_SIZES: dict[str, str] = {
@@ -102,6 +109,8 @@ class ImageProviderConfig:
     model: str = GEMINI_DEFAULT_IMAGE_MODEL
     quality: str = "auto"
     proxy: str | None = None
+    codex_path: str = ""
+    codex_home: str = ""
 
 
 @dataclass(slots=True)
@@ -319,24 +328,30 @@ def build_unified_config_from_plugin_cfg(
         or DEFAULT_BASES[image_provider]
     ).rstrip("/")
 
-    reuse_vlm_key = vlm_key if _is_same_vendor_family(vlm_provider, vlm_base, image_provider, img_base) else ""
-    img_key = _resolve_api_key(
-        explicit_key=str(cfg.get("image_api_key") or "").strip() or (legacy_api_key if image_provider == "gemini_native" else ""),
-        env_file=img_env_file,
-        provider=image_provider,
-        api_base=img_base,
-        fallback_key=reuse_vlm_key,
-    )
-    if not img_key:
-        raise ProviderConfigError(
-            f"尚未配置生图模型（{image_provider}）的 API Key：请在 AstrBot 插件设置填写 image_api_key，或配置对应环境变量。"
+    if image_provider == "codex_subscription":
+        img_key = ""
+    else:
+        reuse_vlm_key = vlm_key if _is_same_vendor_family(vlm_provider, vlm_base, image_provider, img_base) else ""
+        img_key = _resolve_api_key(
+            explicit_key=str(cfg.get("image_api_key") or "").strip() or (legacy_api_key if image_provider == "gemini_native" else ""),
+            env_file=img_env_file,
+            provider=image_provider,
+            api_base=img_base,
+            fallback_key=reuse_vlm_key,
         )
+        if not img_key:
+            raise ProviderConfigError(
+                f"尚未配置生图模型（{image_provider}）的 API Key：请在 AstrBot 插件设置填写 image_api_key，或配置对应环境变量。"
+            )
 
-    img_model = (
+    raw_img_model = (
         str(cfg.get("image_model") or "").strip()
         or (img_parsed.get("GEMINI_DEFAULT_IMAGE_MODEL", "").strip() if image_provider == "gemini_native" else "")
-        or GEMINI_DEFAULT_IMAGE_MODEL
     )
+    if image_provider == "codex_subscription":
+        img_model = raw_img_model if (raw_img_model and not raw_img_model.lower().startswith("gemini")) else "gpt-6.2-sol"
+    else:
+        img_model = raw_img_model or GEMINI_DEFAULT_IMAGE_MODEL
     img_quality = str(cfg.get("image_quality") or "auto").strip().lower() or "auto"
     img_proxy = str(cfg.get("image_proxy") or "").strip() or (None if "127.0.0.1" in img_base or "localhost" in img_base else shared_proxy)
 
@@ -356,6 +371,8 @@ def build_unified_config_from_plugin_cfg(
             model=img_model,
             quality=img_quality,
             proxy=img_proxy,
+            codex_path=str(cfg.get("codex_path") or "").strip(),
+            codex_home=str(cfg.get("codex_home") or "").strip(),
         ),
     )
 
@@ -721,6 +738,20 @@ class UnifiedModelClient:
                 resolution=resolution,
                 model=model or self.config.image.model,
                 timeout_sec=max(timeout_sec, 150.0),
+            )
+        if prov == "codex_subscription":
+            from .codex_sub_image import generate_image_via_codex_subscription
+
+            return await generate_image_via_codex_subscription(
+                prompt=prompt,
+                model=model or self.config.image.model,
+                reference_images=reference_images,
+                aspect_ratio=aspect_ratio,
+                quality=self.config.image.quality,
+                codex_path=self.config.image.codex_path,
+                codex_home=self.config.image.codex_home,
+                proxy=self.config.image.proxy,
+                timeout_sec=max(timeout_sec, 300.0),
             )
         if prov == "openai_responses_image":
             return await self._generate_image_openai_responses(

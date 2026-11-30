@@ -62,18 +62,18 @@
     "options": ["none", "low", "medium", "high"]
   },
   "image_provider": {
-    "description": "画师端（生图/改图）协议：gemini_native / openai_images / dashscope_qwen / openai_responses_image",
+    "description": "画师端（生图/改图）协议：gemini_native / openai_images / dashscope_qwen / codex_subscription（Codex CLI 订阅额度生图） / openai_responses_image",
     "type": "string",
     "default": "gemini_native",
-    "options": ["gemini_native", "openai_images", "dashscope_qwen", "openai_responses_image"]
+    "options": ["gemini_native", "openai_images", "dashscope_qwen", "codex_subscription", "openai_responses_image"]
   },
   "image_api_base": {
-    "description": "画师端 API 基础地址（留空使用对应协议默认地址，如 OpenAI https://api.openai.com/v1 或百炼 https://dashscope.aliyuncs.com）",
+    "description": "画师端 API 基础地址（留空使用对应协议默认地址，如 OpenAI https://api.openai.com/v1 或百炼 https://dashscope.aliyuncs.com；codex_subscription 无需填写）",
     "type": "string",
     "default": ""
   },
   "image_api_key": {
-    "description": "画师端 API Key（与大脑端同厂商/同域名时留空自动复用）",
+    "description": "画师端 API Key（与大脑端同厂商/同域名时留空自动复用；codex_subscription 无需填写）",
     "type": "string",
     "default": ""
   },
@@ -83,9 +83,19 @@
     "default": ""
   },
   "image_model": {
-    "description": "云端生图/改图模型 ID（如 gemini-nano-banana-2.1 / gpt-image-2.5-sunburst / gpt-image-2.5-flare / qwen-image-3.0-pro / qwen-image-2.0-pro）",
+    "description": "云端生图/改图模型 ID（如 gemini-nano-banana-2.1 / gpt-image-2.5-sunburst / gpt-image-2.5-flare / qwen-image-3.0-pro / qwen-image-2.0-pro / 订阅模式 gpt-6.2-sol 或 gpt-6.2-astra）",
     "type": "string",
     "default": "gemini-nano-banana-2.1"
+  },
+  "codex_path": {
+    "description": "可选：官方 Codex CLI 路径（仅 image_provider=codex_subscription 时生效，留空自动探测本机 codex.exe / codex）",
+    "type": "string",
+    "default": ""
+  },
+  "codex_home": {
+    "description": "可选：Codex 登录目录 CODEX_HOME（仅 image_provider=codex_subscription 时生效，留空使用当前用户 ~/.codex）",
+    "type": "string",
+    "default": ""
   },
   "image_quality": {
     "description": "OpenAI 生图质量档位（auto 按分辨率自动选 medium/high，或显式 low/medium/high/xhigh/max）",
