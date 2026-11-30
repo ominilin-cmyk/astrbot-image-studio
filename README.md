@@ -1,10 +1,10 @@
 # AstrBot Image Studio
 
-AstrBot Image Studio is a standalone, pure-Python image creation and editing plugin for [AstrBot](https://github.com/AstrBotDevs/AstrBot). Instead of sending raw user prompts straight to an image model, it runs a deterministic multi-stage workflow: single-template visual planning, structured specification generation, image rendering, automated quality inspection (blind OCR or visual trait checks + content safety review), and at most one targeted edit-to-fix pass that keeps whichever version scores higher.
+AstrBot Image Studio turns [AstrBot](https://github.com/AstrBotDevs/AstrBot) into a **design-grade AI visual creation studio** — built to eliminate the classic frustrations of raw text-to-image prompting: garbled Chinese poster characters, cluttered collage layouts, and anime characters losing their face or outfit across scenes. Instead of blind gacha generation, it runs a disciplined pure-Python workflow: single-template art direction (clean hierarchy, restrained palette, generous whitespace), structured layout planning, high-resolution rendering, blind-OCR or visual trait inspection, and at most one surgical edit-to-fix pass that keeps whichever version scores higher. From commercial posters with zero-typo headless HTML/CSS typography and crisp Bento infographics to cinematic anime illustrations with strict reference-image character locking, it delivers studio-grade visuals straight inside group and private chats.
 
-Its planning/inspection brain (`vlm_provider`) and image artist (`image_provider`) are fully decoupled and can be mixed freely across providers: Google Gemini (`gemini_native`), OpenAI-compatible vision endpoints including GPT, DeepSeek multimodal (`deepseek-flash`), and Alibaba Cloud DashScope Qwen-VL (`openai_compat`), OpenAI Responses / local Sign-in-with-ChatGPT (SIWC) bridges (`openai_responses`), OpenAI Image API including GPT Image 2.5 (`openai_images`), Alibaba DashScope Qwen-Image (`dashscope_qwen`), and native ChatGPT subscription image generation via the official local Codex CLI (`codex_subscription`). It requires no local GPU, no Docker, and no ComfyUI, and ships with SQLite concurrency leases, cooldowns, three-tier daily budgets, circuit-breaker protection, separate group/private allowlists, and strict custom-gateway credential isolation (forbidding environment-variable fallback or 3xx redirects on custom API gateways).
+It is also one of the very few AstrBot plugins with **native ChatGPT subscription image generation** via the official local [Codex CLI](https://github.com/openai/codex) (running inside a read-only sandbox with zero extra image API billing, optionally paired with a local SIWC Responses bridge for end-to-end subscription execution). Its planning brain and image artist are fully decoupled so you can freely mix Chinese-user favorites like **DeepSeek** (`deepseek-flash` native vision), **Google Gemini**, and **Alibaba DashScope Qwen** — plus OpenAI API or compatible relays — with no local GPU, no Docker, dual group/private allowlists, and strict custom-gateway key isolation. Visual guidelines and workflow ideas were gratefully inspired by [baoyu-skills](https://github.com/JimLiu/baoyu-skills), [awesome-gpt-image-2](https://github.com/freestylefly/awesome-gpt-image-2), and [PaperBanana](https://github.com/dwzhu-pku/PaperBanana) (all source code and templates are written from scratch; see [致谢与设计参考](#acknowledgements)).
 
-**当前版本 1.2.0** · **中文译名：AstrBot 精画工坊** · [开源协议 MIT](LICENSE) · [多厂商混搭配置](#providers) · [手动安装与环境前提](#manual-install) · [安全与密钥隔离](#security) · [致谢与设计参考](#acknowledgements)
+**当前版本 1.2.0** · **中文译名：AstrBot 精画工坊** · [开源协议 MIT](LICENSE) · [画面硬实力](#visual-quality) · [ChatGPT 订阅生图与混搭](#providers) · [手动安装](#manual-install) · [致谢与设计参考](#acknowledgements)
 
 <a id="install-with-ai"></a>
 
@@ -12,7 +12,7 @@ Its planning/inspection brain (`vlm_provider`) and image artist (`image_provider
 
 Give either prompt to an AI assistant that can run commands on your computer.
 
-把下面任意一段复制给能在你电脑上执行命令的 AI 助手。[手动安装](#manual-install) · [多厂商配置](#providers) · [配置项总表](#config)
+把下面任意一段复制给能在你电脑上执行命令的 AI 助手。[手动安装](#manual-install) · [订阅与 API 混搭](#providers) · [配置项总表](#config)
 
 **English**
 
@@ -23,9 +23,9 @@ and install this plugin into the AstrBot plugins folder without modifying any ot
 Install the packages in requirements.txt into AstrBot's Python environment.
 Keep owner_only enabled by default and leave all API keys, group allowlists, and private-chat allowlists blank
 unless I provide them locally. Run the plugin's offline unit tests to verify everything loads cleanly.
-Then guide me through choosing my VLM brain and image artist setup in AstrBot WebUI:
-- API key routes: Gemini, OpenAI (GPT / GPT Image 2.5), DeepSeek (deepseek-flash), Alibaba DashScope (Qwen-VL / Qwen-Image), or a custom relay;
-- ChatGPT subscription routes: local official Codex CLI (codex_subscription) for image generation, optionally paired with a local SIWC Responses bridge (openai_responses) for planning/inspection.
+Then guide me through setting up my preferred combination in AstrBot WebUI:
+- ChatGPT subscription image generation via local official Codex CLI (codex_subscription, no image API key needed), optionally paired with DeepSeek / Gemini / Qwen or a local SIWC bridge for planning;
+- Or direct API keys (Gemini, DeepSeek deepseek-flash, DashScope Qwen, OpenAI, or custom relays).
 Important security rule: if I configure any custom API relay/gateway or local bridge URL, remind me to enter a dedicated key for that endpoint in vlm_api_key / image_api_key (the plugin intentionally refuses to fall back to host vendor environment variables on non-official endpoints).
 Finally, verify startup by having me send "精画帮助" in an admin private chat. Never print or upload my API keys.
 ```
@@ -38,104 +38,106 @@ Finally, verify startup by having me send "精画帮助" in an admin private cha
 把该插件安装到 AstrBot 插件目录，并把 requirements.txt 中的依赖装到对应 Python 环境中。
 安装过程不要改动我现有的其他插件、人格或聊天配置；默认保持 owner_only 开启，不要擅自填写密钥、群白名单或私聊白名单。
 安装后请运行插件自带的离线单元测试确认加载与逻辑全部通过。
-然后引导我在 AstrBot 管理面板配置自己想用的大脑端与画师端方案：
-- API 路线：Gemini、OpenAI（GPT / GPT Image 2.5）、DeepSeek（deepseek-flash 看图）、阿里云百炼（Qwen-VL / Qwen-Image）或兼容中转站；
-- ChatGPT 订阅路线：用本机已登录的官方 Codex CLI（codex_subscription）消耗订阅额度生图，可选搭配本地 SIWC Responses 桥接（openai_responses）承担规划与质检。
+然后引导我在 AstrBot 管理面板选配自己想用的方案：
+- ChatGPT 订阅直出路线：用本机已登录的官方 Codex CLI（codex_subscription）免生图 API 费直接画图，可搭配 DeepSeek / Gemini / 百炼 Qwen 或本地 SIWC 桥接做大脑；
+- 或纯 API 路线：DeepSeek（deepseek-flash 看图）、Gemini、阿里云百炼通义千问（Qwen）、OpenAI 或兼容中转站自由混搭。
 安全提醒：如果我填写了任何第三方中转网关或本地桥接地址，请提醒我在 vlm_api_key / image_api_key 里单独填写该网关自己的密钥（本插件对非官方域名默认禁止借用系统环境变量）。
 最后指导我在管理员私聊里发送「精画帮助」完成首次试运行。全程不要输出或上传我的 API 密钥。
 ```
 
-## 它解决什么问题，平时怎么干活
+<a id="visual-quality"></a>
 
-直接把口语需求扔给生图模型，经常会出现三个痛点：中文海报缺笔画错字、每次构图画风随机乱飘、带参考图换场景时人物换脸或变装。
+## 它能做出什么级别的画面？（告别直出抽卡翻车）
 
-**精画工坊**把一次出图变成一条稳定、可控、零本地显卡门槛的纯 Python 流程，直接跑在 AstrBot 进程里：
+普通生图插件只是把你随口说的一句话原样丢给生图接口，结果全看运气：中文海报动不动缺笔画乱码、画面像廉价贴纸大杂烩、带参考图换个场景人物直接换脸换衣服。
 
-1. **安装期与平时运行期边界清晰**：
-   - **只走各家官方/中转 API 时**：装好本插件和 3 个 Python 基础库（`aiohttp`、`Pillow`、`PyYAML`）即可。平时**只需要 AstrBot 在线**，不需要显卡、不需要 Docker、不需要 ComfyUI，也不需要额外常驻桌面软件。
-   - **想用 ChatGPT 订阅额度免 API 费生图时**：仅需在宿主机安装官方 OpenAI Codex CLI 并登录一次（`codex login`）；发消息触发 `codex_subscription` 时，插件会按需临时拉起一个只读受限的 `codex` 子进程完成画图并立刻退出，无需一直开着终端窗口。
-2. **发一条消息后，实际是谁在干活（大脑 + 画师解耦）**：
-   - **输入清洗与参考图预处理**：自动剥离用户输入里的提示词注入前缀、链接和代码块；附带参考图时先用 Pillow 重编码并剥离 EXIF 隐私元数据。
-   - **大脑端（规划与质检）**：先识别场景大类（海报原生出字 / 海报图文分离 / 二次元角色插画），按分类**只注入 1 套最匹配的视觉模板**（避免多套规范打架），有参考图时先抽出人物不可变特征表，输出结构化设计稿 `spec.json`；成图后并行做盲转写 OCR 校对（不提前告诉模型预期标题，避免“顺着瞎说通过”）或特征逐项核验，以及内容安全拦截。
-   - **画师端（出图与有限轮精改）**：按规划生成初图 `v0`；如果质检发现明显硬伤（如标题错字、图文分离底图混入乱码字、人物发色服饰走样），自动发起**最多 1 轮定点改图**生成 `v1`，并在 `v0` 与 `v1` 之间按客观得分择优返回——既避免越改越差，也防止无限重试烧干余额。
-   - **跨厂商自由混搭**：大脑端与画师端完全独立，既可以全家桶用同一家，也可以按性价比自由拼装（比如 DeepSeek 看图做大脑 + 阿里云百炼出图，或者 Gemini 做大脑 + ChatGPT 订阅额度出图）。
-3. **零侵入现有机器人**：仅监听 `精画`、`精改`、`精画帮助` 三个指令，不修改既有聊天插件、人格设定或其他快通道生图插件。
+**精画工坊**把设计师的工作流搬进了聊天机器人——发一条指令，就能在 QQ / 微信里直接产出**能直接发群、发朋友圈、做封面甚至做活动物料的成品级画面**：
 
-## 核心功能与三条视觉轨道
+- **中文海报高级感拉满，彻底告别错别字与土味拼接**
+  - 内置 5 套海报与信息图视觉规范（高级感商业主视觉、杂志编辑风封面、Q 版游戏/社群招新、Bento 便当盒信息图、零错字图文分离海报），严格控制配色不超过 3 种主色、强制预留 35%–55% 呼吸留白，拒绝杂乱贴纸与密密麻麻文字墙。
+  - **海报原生出字模式**：成图后先由视觉大脑做“**不提前告知预期标题的盲转写 OCR**”，再用 Python 忽略标点逐字核对锁定文案；抓出缺字、错字或乱码时自动定点修图 1 轮。
+  - **海报图文分离模式（100% 零错字）**：先让画师生成彻底干净无字、顶部留白通透的纯视觉底图并验图，再用本机 Edge / Chrome / Chromium 无头渲染 HTML5/CSS3 专业中文字体精准叠字——既有电影级插画/摄影质感，又保证每一个标点、日期、标题都像素级锐利零错字（无浏览器时自动降级 Pillow 本地排版）。
+- **二次元与角色插画：光影通透、构图有电影感，参考图死锁人设不崩脸**
+  - 内置日系赛璐璐角色立绘、2–2.5 头身软萌 Q 版头像、16:9 电影感叙事/动作场景 3 套专属动漫模板，强调景别、动态视线、轮廓逆光与攻防动势清晰可读，告别呆板“证件照站桩”。
+  - **带参考图跨场景不换脸**：发参考图换背景或改动作时，大脑先抽出角色的发色、发型、瞳色、标志服饰与配饰做成**不可变特征表**锁进设计稿；出图后再按特征表逐项硬伤核验（拿不准判通过，只拦明显翻车），真走样了自动定点修一轮。
+- **自动视觉质检 + 有限 1 轮择优，只把最好的一张发给你**
+  - 初图 `v0` 质检通过直接出货；发现硬伤才发起**最多 1 轮定点精改**得到 `v1`，最后在 `v0` 与 `v1` 之间按客观得分择优交付——既绝不会“越改越烂”，也不会无限重试把额度烧光。
 
-插件内置 8 套通用视觉模板（见 [`templates.yaml`](templates.yaml)，5 套海报/信息图 + 3 套二次元插画），每次任务仅命中 1 套：
+### 三条视觉轨道一览（[`templates.yaml`](templates.yaml) 内置 8 套模板，单次仅命中 1 套防规范打架）
 
-| 轨道 | 适用场景 | 质检与成品交付方式 |
+| 轨道 | 擅长做出的成图效果 | 质检与出货方式 |
 | --- | --- | --- |
-| **海报原生出字** | 活动主视觉、杂志封面、社群/社团招新、Bento 知识信息图 | 对成图做“不告知预期文案的盲转写 OCR”，再用 Python 忽略中英文标点逐字比对锁定标题；发现漏字/错字时定点精改 1 轮并择优返回。 |
-| **海报图文分离** | 对文字零容错、需要精确排版的通知、展览或商业海报 | 先生成彻底无文字且顶部留白干净的纯视觉底图并验图，再用本机 Edge / Chrome / Chromium 无头渲染 HTML5/CSS3 精准叠字（无浏览器时自动降级 Pillow 本地排版）。 |
-| **二次元与角色插画** | 角色立绘、Q 版头像、电影感叙事/动作场景、带参考图换场景 | 带参考图时先提取发色、发型、瞳色、服饰等不可变特征表锁进规划；成图后逐项做布尔质检（拿不准判通过，只拦明显硬伤）。 |
-
-除此之外，插件内置完整的生产防线：
-- **并发与防刷**：SQLite 并发租约锁、单用户冷却秒数、单人日限额 / 单群日限额 / 全局日预算三层限流（管理员豁免冷却与单人日限额）。
-- **容错与保余额**：连续上游故障自动触发短期熔断保护；缺失 Key、自定义网关未配密钥、或网关不支持工具时**自动退还配额且不触发熔断**。
-- **全过程留档**：每次任务的 `spec.json`、初图 `v0`、精改图 `v1` 与评分报告 `report.json` 均按任务隔离落盘，方便离线复盘。
+| **海报原生出字** | 高级感活动主视觉、极简杂志封面、清透不拥挤的 Q 版社群招新、Bento 知识图解卡片 | 盲转写 OCR + Python 忽略标点逐字比对锁定标题；错字/漏字定点精改 1 轮并择优返回。 |
+| **海报图文分离** | 对文字零容错的展览、商业通知、品牌海报（干净高级感，标题锐利如专业设计稿） | 先生成彻底无文字且顶部安全区干净的纯视觉底图并验图，再由无头浏览器 HTML5/CSS3 精准叠字（无浏览器自动降级 Pillow）。 |
+| **二次元与角色插画** | 通透日系赛璐璐立绘、高辨识度 Q 版头像、电影级光影战斗/风景横图、参考图换场景 | 带参考图先锁不可变特征表；成图后逐项布尔质检 + 内容安全拦截，明显走样时精改 1 轮择优。 |
 
 <a id="providers"></a>
 
-## 多厂商接口与自由混搭
+## 稀缺亮点：ChatGPT 订阅额度直接生图 + 常用 API 自由混搭
 
-### 1. 大脑端协议（`vlm_provider`：分类 / 特征提取 / 规划 / 盲转写 / 质检）
+### 1. 市面上极少数支持「ChatGPT 订阅额度直出生图」的 AstrBot 插件
 
-| 协议值 | 适用厂商 / 网关 | 说明与常见模型 |
-| --- | --- | --- |
-| `gemini_native` | Google Gemini 官方原生 API | 默认 `gemini-4-neon`，支持 `none`/`low`/`medium`/`high` 思考档位，内置 `MAX_TOKENS` 截断自动放宽重试 |
-| `openai_compat` | OpenAI / DeepSeek / 阿里云百炼 / 兼容中转站 / 本地 Ollama | 标准 `/v1/chat/completions` 多模态视觉接口；实测支持 OpenAI `gpt-4o`/`gpt-5`、DeepSeek 多模态 `deepseek-flash`（原生看图）、阿里云百炼 `qwen3-vl-plus` 等 |
-| `openai_responses` | OpenAI Responses API / 本地 ChatGPT SIWC 订阅桥接 | 走 `/v1/responses`（`input_text` + `input_image`，`store=false`），可接入已合法授权的本地 ChatGPT 订阅桥接承担全部规划与质检 |
+大多数 AstrBot 生图插件必须额外充值生图 API 余额。如果你本来就有 **ChatGPT 订阅账号**，本插件直接内置了 `codex_subscription` 生图执行器：
 
-### 2. 画师端协议（`image_provider`：文生图 / 带参考图精改）
+- **免额外生图 API Key**：只需在宿主机装一次官方 [OpenAI Codex CLI](https://github.com/openai/codex) 并执行 `codex login` 登录自己的 ChatGPT 订阅，即可直接消耗订阅额度完成约 1K 文生图与最多 4 张参考图精改。
+- **最小权限只读沙箱**：触发时按需临时拉起官方 `codex` 子进程、出图即退出（平时不需要开终端窗口）；强制 `-s read-only`、`-c forced_login_method="chatgpt"`、`--ephemeral`，彻底禁用 shell / 浏览器 / 插件等全部非生图工具，且绝不向子进程透传其他厂商 API Key。
+- **可与大脑自由组合，甚至 100% 走订阅**：
+  - **省心混搭（推荐）**：大脑用极低成本的 **DeepSeek（`deepseek-flash` 看图）** / **Gemini** / **阿里云百炼 Qwen-VL**，画师选 `codex_subscription` 用 ChatGPT 订阅额度画图。
+  - **100% 订阅闭环**：如果你本机同时部署了合法的 Sign in with ChatGPT（SIWC）本地 Responses 桥接，大脑端选 `openai_responses`、画师端选 `codex_subscription`，整条「规划 → 生图 → 视觉质检 → 定点精改」全程零 API Key 费用（注：`127.0.0.1` 本地桥接属于非官方端点，按安全规则需在 `vlm_api_key` 填入该桥接自己的令牌）。
 
-| 协议值 | 适用厂商 / 模型 | 说明 |
-| --- | --- | --- |
-| `gemini_native` | Google Gemini 生图模型 | 默认 `gemini-nano-banana-2.1`，原生支持文生图与多图参考精改 |
-| `openai_images` | OpenAI Image API 及兼容中转站 | 走 `/v1/images/generations` 与 `/v1/images/edits`，支持 `gpt-image-2.5-sunburst`、`gpt-image-2.5-flare`、`gpt-image-2.6-*`、`gpt-image-2` 等 |
-| `dashscope_qwen` | 阿里云百炼通义千问原生生图 | 走 `/api/v1/services/aigc/multimodal-generation/generation`，支持 `qwen-image-2.0-pro`、`qwen-image-3.0-pro`、`qwen-image-edit-plus` 等，兼容标准 `sk-` 与业务空间 `sk-ws-` 密钥，支持文生图与 Base64 参考图改图 |
-| `codex_subscription` | ChatGPT 订阅额度生图（官方 Codex CLI） | **免 API Key**：调用本机已通过 `codex login` 登录 ChatGPT 订阅的官方 Codex CLI（强制只读沙箱 `-s read-only`、禁用 shell/浏览器/插件等全部非生图工具，仅开启 `--enable image_generation`），直接消耗订阅额度完成约 1K 文生图与最多 4 张参考图精改 |
-| `openai_responses_image` | 支持 `image_generation` 工具的 Responses 端点 | 走 `/v1/responses` 调用 `image_generation` 工具 |
+### 2. 面向中文用户的黄金搭配速查（大脑端与画师端完全解耦）
 
-> **如何用 ChatGPT 订阅额度跑完整条链路（白话版）**
-> - **画师端（生图/改图）**：宿主机安装官方 [OpenAI Codex CLI](https://github.com/openai/codex) 并执行一次 `codex login` 登录你的 ChatGPT 订阅账号；在插件配置中将 `image_provider` 设为 `codex_subscription`、`image_model` 设为 `gpt-6.2-sol`（或 `gpt-6.2-astra`），**无需填写任何 `image_api_key` 或 `image_api_base`**。
-> - **大脑端（规划/质检）**：
->   - 想 **100% 走订阅额度**：如果你本机同时运行了合法的 Sign in with ChatGPT（SIWC）本地 Responses 桥接，可将 `vlm_provider` 设为 `openai_responses`、`vlm_api_base` 填本地桥接地址（如 `http://127.0.0.1:<PORT>/v1`），并在 **`vlm_api_key` 中填入该本地桥接要求的访问令牌**（因为 `127.0.0.1` 属于非官方自定义端点，插件禁止留空读取系统环境变量）。
->   - 想省事不搭本地桥接：完全可以用 Gemini / DeepSeek / 阿里云百炼低成本视觉模型做大脑，画师端单独选 `codex_subscription` 消耗订阅额度出图。
-> - 如果误把不支持生图工具的 SIWC HTTP 桥接填到 `openai_responses_image`，插件会直接给出清晰提示、退还配额且不触发熔断。
+| 推荐方案 | 适合人群 | 大脑端（`vlm_provider` / `vlm_api_base` / `vlm_model`） | 画师端（`image_provider` / `image_api_base` / `image_model`） | 密钥填写要点 |
+| --- | --- | --- | --- | --- |
+| **ChatGPT 订阅 + DeepSeek（超省钱）** | 已有 ChatGPT 订阅、不想花生图 API 费 | `openai_compat` / `https://api.deepseek.com/v1` / `deepseek-flash` | `codex_subscription` / 留空 / `gpt-6.2-sol` | 大脑填 `DEEPSEEK_API_KEY`；画师免 Key（本机已 `codex login` 即可） |
+| **全套 ChatGPT 订阅额度** | 已有订阅 + 本地 SIWC Responses 桥接 | `openai_responses` / `http://127.0.0.1:<PORT>/v1` / `gpt-6.2-astra` | `codex_subscription` / 留空 / `gpt-6.2-sol` | 大脑填本地桥接令牌到 `vlm_api_key`；画师免 Key |
+| **全套 Gemini 官方（开箱最省心）** | 追求中文字形、构图高级感与多图一致性一步到位 | `gemini_native` / 留空 / `gemini-4-neon` | `gemini_native` / 留空 / `gemini-nano-banana-2.1` | 填 `api_key` 或设置环境变量 `GEMINI_API_KEY` |
+| **DeepSeek 看图 + 百炼出图（国内直连）** | 无代理环境、性价比高、国产接口直连 | `openai_compat` / `https://api.deepseek.com/v1` / `deepseek-flash` | `dashscope_qwen` / `https://dashscope.aliyuncs.com` / `qwen-image-2.0-pro` | 分别填 `vlm_api_key` 与 `image_api_key`（或配各自环境变量） |
+| **全套阿里云百炼（一个 Key 搞定）** | 国内直连省事，支持标准 `sk-` 与业务空间 `sk-ws-` | `openai_compat` / `https://dashscope.aliyuncs.com/compatible-mode/v1` / `qwen3-vl-plus` | `dashscope_qwen` / `https://dashscope.aliyuncs.com` / `qwen-image-2.0-pro`（或 `3.0-pro`） | 两端严格同源，填一个 `vlm_api_key` 或 `DASHSCOPE_API_KEY` 自动复用 |
+| **OpenAI API / 兼容中转站** | 已有 OpenAI API Key 或第三方聚合中转 | `openai_compat` / 官方或中转 `/v1` / `gpt-4o` 等 | `openai_images` / 官方或中转 `/v1` / `gpt-image-2.5-sunburst` 等 | 官方用 `OPENAI_API_KEY`；**自定义中转站必须单独填该站 Key**，禁止留空读环境变量 |
 
-### 3. 常见搭配速查
+<details>
+<summary>展开查看完整协议枚举（3 种大脑协议 × 5 种画师协议）</summary>
 
-| 搭配方式 | 大脑端（`vlm_provider` / `vlm_api_base` / `vlm_model`） | 画师端（`image_provider` / `image_api_base` / `image_model`） | 密钥填写要点 |
-| --- | --- | --- | --- |
-| **全套 Gemini 官方** | `gemini_native` / 留空 / `gemini-4-neon` | `gemini_native` / 留空 / `gemini-nano-banana-2.1` | 填 `api_key` 或设置环境变量 `GEMINI_API_KEY` |
-| **全套阿里云百炼官方** | `openai_compat` / `https://dashscope.aliyuncs.com/compatible-mode/v1` / `qwen3-vl-plus` | `dashscope_qwen` / `https://dashscope.aliyuncs.com` / `qwen-image-2.0-pro`（或 `3.0-pro`） | 两端严格同源（同为 `https://dashscope.aliyuncs.com`），填 `vlm_api_key` 或 `DASHSCOPE_API_KEY` 即可自动复用 |
-| **DeepSeek 看图 + 百炼出图** | `openai_compat` / `https://api.deepseek.com/v1` / `deepseek-flash` | `dashscope_qwen` / `https://dashscope.aliyuncs.com` / `qwen-image-2.0-pro` | 跨厂商不同域，分别填写 `vlm_api_key` 与 `image_api_key`（或分别配 `DEEPSEEK_API_KEY` 与 `DASHSCOPE_API_KEY`） |
-| **全套 OpenAI 官方 API** | `openai_compat` / `https://api.openai.com/v1` / `gpt-4o` | `openai_images` / `https://api.openai.com/v1` / `gpt-image-2.5-sunburst`（或 `2.5-flare`） | 两端严格同源，填 `vlm_api_key` 或 `OPENAI_API_KEY` 即可自动复用 |
-| **全套 ChatGPT 订阅额度** | `openai_responses` / `http://127.0.0.1:<PORT>/v1` / `gpt-6.2-astra` | `codex_subscription` / 留空 / `gpt-6.2-sol` | 大脑端填本地桥接令牌到 `vlm_api_key`；画师端免 Key，依赖本机已 `codex login` 的官方 Codex CLI |
-| **第三方中转站 / 自建网关** | `openai_compat` / `https://your-relay.example/v1` / 对应模型 | `openai_images` / `https://your-relay.example/v1` / 对应模型 | **必须**在 `vlm_api_key`（及不同源时的 `image_api_key`）中单独填入该中转站自己的密钥，禁止留空借用环境变量 |
+- **大脑端 `vlm_provider`（分类 / 特征提取 / 规划 / 盲转写 / 质检）**：
+  - `gemini_native`：Google Gemini 官方原生 API（默认 `gemini-4-neon`，支持思考档位与截断自动放宽重试）
+  - `openai_compat`：标准 `/v1/chat/completions` 视觉协议（实测兼容 DeepSeek 多模态 `deepseek-flash`、阿里云百炼 `qwen3-vl-plus`、OpenAI `gpt-4o`/`gpt-5`、第三方中转站、本地 Ollama）
+  - `openai_responses`：OpenAI `/v1/responses`（兼容官方端点与本地 ChatGPT SIWC 订阅桥接）
+- **画师端 `image_provider`（文生图 / 带参考图精改）**：
+  - `codex_subscription`：本机官方 Codex CLI 消耗 ChatGPT 订阅额度生图（免 API Key，支持最多 4 张参考图精改）
+  - `gemini_native`：Gemini 原生生图/多图精改（如 `gemini-nano-banana-2.1`）
+  - `dashscope_qwen`：阿里云百炼通义千问原生生图（如 `qwen-image-2.0-pro`、`qwen-image-3.0-pro`、`qwen-image-edit-plus`）
+  - `openai_images`：OpenAI `/v1/images/generations` 与 `/v1/images/edits`（如 `gpt-image-2.5-sunburst` / `2.5-flare` / `2.6-*`）
+  - `openai_responses_image`：支持 `image_generation` 工具的 Responses 端点（若误配了不支持该工具的 SIWC HTTP 桥接，会自动友好提示改用 `codex_subscription` 并退还配额，不触发熔断）
+
+</details>
+
+## 平时怎么运行、谁在干活
+
+1. **零本地显卡、零 Docker、零 ComfyUI**：纯 Python 固定状态机直接跑在 AstrBot 进程内。平时**只要 AstrBot 正常在线**就能干活，不需常驻任何额外桌面客户端。
+2. **零侵入现有机器人**：仅监听 `精画`、`精改`、`精画帮助` 三个指令，绝不改动或干扰日常闲聊、人格设定或其他快通道生图插件。
+3. **生产级防刷与留档**：内置 SQLite 并发租约锁、单用户冷却、单人/单群/全局三层日预算、连续上游故障熔断，且每次任务的 `spec.json`、`v0`/`v1` 与质检 `report.json` 均按任务目录留档便于复盘。
 
 ## 权限控制：群白名单与私聊白名单
 
-插件默认以**最保守模式**启动，装好后不会擅自对任何陌生群或陌生人开放额度：
+插件默认以**最保守模式**启动，装好后绝不擅自对陌生群或陌生人开放额度：
 
 1. **`owner_only`（默认 `true`）**：总开关。开启时无论群聊还是私聊，**仅管理员可用**。
 2. **`admin_user_ids`**：除 AstrBot 全局管理员外，额外补充的管理员账号 ID（豁免白名单、冷却与单人日限额）。
-3. **`allowed_groups`（群白名单）**：关闭 `owner_only` 后生效。**留空默认禁止所有群**；填入具体群 ID 仅对指定群开放；填入 `["*"]` 开放全部群。
-4. **`allowed_users`（私聊白名单）**：关闭 `owner_only` 后生效。**留空默认禁止普通用户私聊**（避免只开放某个群时被陌生人私聊刷额度）；填入具体用户 ID 精准放行，或填入 `["*"]` 开放全部私聊。
-5. **`allowed_platforms`（平台限定）**：留空兼容全部 AstrBot 平台；如需仅在特定平台生效，可填如 `["qq_official", "wechat_native"]`。
+3. **`allowed_groups`（群白名单）**：关闭 `owner_only` 后生效。**留空默认禁止所有群**；填具体群 ID 精准开放；填 `["*"]` 开放全部群。
+4. **`allowed_users`（私聊白名单）**：关闭 `owner_only` 后生效。**留空默认禁止普通用户私聊**（避免只开某个群时被陌生人私聊刷额度）；填具体用户 ID 精准放行，或填 `["*"]` 开放全部私聊。
+5. **`allowed_platforms`（平台限定）**：留空兼容所有 AstrBot 平台；如需限定，可填如 `["qq_official", "weixin_oc"]`。
 
 ## 指令与用法
 
-在私聊中直接发送指令；在群聊中需 `@机器人` 或满足 AstrBot 唤醒条件后再发送：
+私聊直接发送；群聊中 `@机器人` 或满足 AstrBot 唤醒条件后发送：
 
-- **查看帮助（空白插件无需配置任何密钥即可直接测试）**
+- **查看帮助（空白插件免 Key 即可直接测试）**
   - `精画帮助`
-- **通用精画（自动判断海报或二次元）**
+- **通用精画（自动判断海报或二次元并套用单一最佳模板）**
   - `精画 社区读书会招新海报，主标题「周末共读夜」，副标题「周六晚七点・城市书房」`
   - `精画 银白长发少女剑士站在夕阳海滨天台，精致日系动漫赛璐璐`
-- **可选前缀修饰（可自由组合：场景 `海报`/`图文分离`/`动漫`、分辨率 `1K`/`2K`、画幅 `1:1`/`3:4`/`4:3`/`9:16`/`16:9`）**
+- **自由组合前缀（场景 `海报`/`图文分离`/`动漫` + 分辨率 `1K`/`2K` + 画幅 `1:1`/`3:4`/`4:3`/`9:16`/`16:9`）**
   - `精画 海报 2K 3:4 秋季城市音乐节主视觉，主标题「晚风回响」`
   - `精画 图文分离 春季建筑艺术展海报，主标题「光影建筑艺术季」，副标题「现代空间与自然光的城市对话」`
   - `精画 动漫 16:9 雨夜霓虹街道上的赛博旅行者`
@@ -146,19 +148,15 @@ Finally, verify startup by having me send "精画帮助" in an admin private cha
 
 ## 手动安装与首次试运行
 
-> **安装方式是否有变化？**
-> 核心插件安装步骤**保持不变**（依旧是 AstrBot WebUI 填仓库地址安装，或手动放进 `data/plugins/astrbot_plugin_image_studio` 后安装 `requirements.txt`）。相比初版仅多了两条可选扩展：
-> 1. 仅当你打算使用 `codex_subscription`（ChatGPT 订阅额度生图）时，才需要在宿主机额外安装官方 Codex CLI 并完成 `codex login`；走其他 API 路线完全不需要。
-> 2. 若配置第三方中转网关或本地桥接地址，需为该地址单独填写对应 `vlm_api_key` / `image_api_key`（不再允许留空读取宿主机环境变量）。
+> **安装方式说明**：核心安装步骤就是标准的 AstrBot 插件装法（面板填仓库地址或放入 `data/plugins/astrbot_plugin_image_studio` + 装 `requirements.txt`）。只有当你打算启用 **`codex_subscription`（ChatGPT 订阅额度生图）** 时，才需要在宿主机额外安装一次官方 Codex CLI 并 `codex login`；走 DeepSeek / Gemini / 百炼等 API 路线完全不需要装任何额外工具。
 
-### 1. 运行前提（按你想用的路线准备）
+### 1. 运行前提（按路线准备）
 
 - **必选基础**：已正常部署并运行 **AstrBot**（Python 3.10+）。
 - **模型凭证（三选一）**：
-  - **路线 A（纯 API Key，最省事）**：准备至少一组可用 API Key（Google Gemini / OpenAI / DeepSeek / 阿里云百炼任选或混搭）。未填 Key 时插件仍可空白加载并响应 `精画帮助`。
-  - **路线 B（纯 ChatGPT 订阅额度）**：宿主机安装官方 [OpenAI Codex CLI](https://github.com/openai/codex) 并执行 `codex login`（供画师端 `codex_subscription` 使用），另配一个本地 SIWC Responses 桥接供大脑端 `openai_responses` 使用。
-  - **路线 C（订阅 + API 混搭）**：例如用 DeepSeek / Gemini / 百炼 API 做大脑，配官方 Codex CLI 做订阅生图画师。
-- **可选本地浏览器（仅影响「图文分离」排版画质）**：宿主机装有 Edge、Chrome 或 Chromium 及中文字体（思源黑体/宋体、微软雅黑、Noto Sans CJK）时，可渲染毛玻璃与精细梯度排版；未安装浏览器时自动降级为 Pillow 排版，不会报错。
+  - **路线 A（推荐：ChatGPT 订阅 + 便宜大脑 API 混搭）**：宿主机安装官方 [OpenAI Codex CLI](https://github.com/openai/codex) 并执行 `codex login` 登录 ChatGPT 订阅（免生图 API Key），再配一个 DeepSeek / Gemini / 百炼 Key（或本地 SIWC 桥接）给大脑做规划和质检。
+  - **路线 B（纯 API Key，零额外工具）**：准备 Gemini / DeepSeek / 阿里云百炼 / OpenAI 中任意一组或多组 API Key。未填 Key 时插件仍可空白加载并响应 `精画帮助`。
+- **可选浏览器（仅增强「图文分离」排版画质）**：宿主机装有 Edge、Chrome 或 Chromium 及中文字体（思源黑体/宋体、微软雅黑、Noto Sans CJK）时，可呈现毛玻璃与精细梯度排版；未安装浏览器时自动降级 Pillow 排版，不会报错。
 
 ### 2. 安装插件
 
@@ -183,13 +181,13 @@ pip install -r requirements.txt
 
 插件默认以**完全空白**状态发布，不含任何预置密钥、管理员 ID、白名单、本机路径或个人测试文案：
 
-1. 重载插件后，先在管理员私聊发送 `精画帮助`。收到使用说明即证明插件加载与指令过滤通畅。
-2. 打开 AstrBot 管理面板 → 本插件配置，按 [多厂商接口与自由混搭](#providers) 选择 `vlm_provider` 与 `image_provider`：
-   - **使用官方默认域名**：可直接填写面板里的 `vlm_api_key` / `image_api_key`（全套 Gemini 也可填 `api_key`），或留空并在宿主机配置对应的单一厂商环境变量（`GEMINI_API_KEY` / `OPENAI_API_KEY` / `DEEPSEEK_API_KEY` / `DASHSCOPE_API_KEY`）。
-   - **使用第三方中转站、反向代理或本地桥接**：必须在对应 `vlm_api_key` / `image_api_key`（或专属 `*_env_file_path`）里单独填入该网关自己的密钥。
-   - **画师端使用 `codex_subscription`**：`image_api_base` 与 `image_api_key` 保持留空，确认宿主机已安装 Codex CLI 并登录 ChatGPT 订阅即可。
-3. 保持 `owner_only: true`，在管理员私聊发送 `精画 社区读书会招新海报，主标题「周末共读夜」` 跑通首次全链路验收。
-4. 验收满意后，如需向群聊或特定好友开放，再关闭 `owner_only` 并分别配置 `allowed_groups` 与 `allowed_users`。
+1. 重载插件后，先在管理员私聊发送 `精画帮助`。收到使用说明即证明加载与事件过滤通畅。
+2. 打开 AstrBot 管理面板 → 本插件配置，按 [订阅生图与 API 混搭](#providers) 选好 `vlm_provider` 与 `image_provider`：
+   - **官方默认域名**：填 `vlm_api_key` / `image_api_key`（全套 Gemini 也可填 `api_key`），或留空并在宿主机配置对应单一环境变量（`GEMINI_API_KEY` / `DEEPSEEK_API_KEY` / `DASHSCOPE_API_KEY` / `OPENAI_API_KEY`）。
+   - **第三方中转站、反向代理或本地桥接**：必须在 `vlm_api_key` / `image_api_key`（或专属 `*_env_file_path`）里单独填写该网关自己的密钥。
+   - **画师端选 `codex_subscription`**：`image_api_base` 与 `image_api_key` 留空即可，确认本机已装 Codex CLI 并完成 `codex login`。
+3. 保持 `owner_only: true`，在管理员私聊发送 `精画 社区读书会招新海报，主标题「周末共读夜」` 完成首次全链路验收。
+4. 确认满意后，再按需关闭 `owner_only` 并填写 `allowed_groups` / `allowed_users`。
 
 <a id="config"></a>
 
@@ -211,9 +209,9 @@ pip install -r requirements.txt
 | `vlm_env_file_path` | `""` | 可选：大脑端专属密钥文件路径（支持 `.env` 或 JSON 中的 `api_key`） |
 | `vlm_model` | `gemini-4-neon` | 分类、特征提取、规划与质检统一多模态模型 ID |
 | `vlm_thinking_level` | `medium` | 思考档位：`none` / `low` / `medium` / `high` |
-| `image_provider` | `gemini_native` | 画师端协议：`gemini_native` / `openai_images` / `dashscope_qwen` / `codex_subscription` / `openai_responses_image` |
+| `image_provider` | `gemini_native` | 画师端协议：`gemini_native` / `codex_subscription` / `dashscope_qwen` / `openai_images` / `openai_responses_image` |
 | `image_api_base` | `""` | 画师端 API 基础地址（留空使用协议默认官方地址；`codex_subscription` 无需填写） |
-| `image_api_key` | `""` | 画师端 API Key（仅当与 `vlm_api_base` **严格同源**即协议+域名+端口一致时可留空复用大脑 Key，或官方域名可读对应单一厂商环境变量；自定义第三方网关必须单独填写；`codex_subscription` 无需填写） |
+| `image_api_key` | `""` | 画师端 API Key（仅当与 `vlm_api_base` **严格同源**时可留空复用大脑 Key，或官方域名可读对应单一环境变量；自定义第三方网关必须单独填写；`codex_subscription` 无需填写） |
 | `image_env_file_path` | `""` | 可选：画师端专属密钥文件路径 |
 | `image_model` | `gemini-nano-banana-2.1` | 生图与改图模型 ID（`codex_subscription` 如 `gpt-6.2-sol` / `gpt-6.2-astra`） |
 | `codex_path` | `""` | 可选：官方 Codex CLI 路径（仅 `codex_subscription` 生效，留空自动探测本机 `codex` / `codex.exe`） |
@@ -237,19 +235,19 @@ pip install -r requirements.txt
 ## 安全与隐私边界
 
 - **自定义网关密钥严格隔离（防误把厂商官方 Key 交给第三方）**：
-  - 只有经过严格 `scheme + host + port` 校验的官方 HTTPS 端点（`generativelanguage.googleapis.com`、`api.openai.com`、`api.deepseek.com`、`dashscope.aliyuncs.com` / `dashscope-intl.aliyuncs.com` / `dashscope-us.aliyuncs.com` 及阿里云百炼官方 `*.maas.aliyuncs.com` 业务空间域名）才允许在配置留空时读取各自对应的**单一**厂商环境变量。
-  - 填写任何自定义中转网关、反向代理或本地桥接地址时，插件严禁借用宿主机环境变量或默认 `.env` 中的官方厂商 Key，强制要求单独配置该网关的 `vlm_api_key` / `image_api_key`（或专属密钥文件）。
+  - 只有经过严格 `scheme + host + port` 校验的官方 HTTPS 端点（`generativelanguage.googleapis.com`、`api.openai.com`、`api.deepseek.com`、`dashscope*.aliyuncs.com` 及阿里云百炼官方 `*.maas.aliyuncs.com` 业务空间域名）才允许留空读取各自对应的**单一**厂商环境变量。
+  - 填写任何自定义中转网关、反向代理或本地桥接地址时，插件严禁借用宿主机环境变量或默认 `.env` 中的官方厂商 Key，强制要求单独填写该网关的 `vlm_api_key` / `image_api_key`（或专属密钥文件）。
   - 画师端 `image_api_key` 留空复用大脑 Key 仅在两端**严格同源**（协议、主机名、端口完全一致）时成立，杜绝跨域名串联泄露。
-  - 所有携带认证头或密钥参数的 POST 请求均强制 `allow_redirects=False`，拒绝跟随可能带出凭证的 HTTP 3xx 重定向。
-- **Codex CLI 最小权限沙箱**：`codex_subscription` 模式下仅透传最小系统白名单环境变量（绝不向子进程透传任何厂商 API Key），强制 `-s read-only`、`-c forced_login_method="chatgpt"`、`--ephemeral`，并禁用 shell/浏览器/插件等全部非生图工具。
-- **输入清洗与参考图脱敏**：自动过滤提示词注入前缀、代码块与链接；所有入站参考图均经 Pillow 重编码并剥离 EXIF 信息。
-- **内容安全与日志脱敏**：质检内置硬性内容安全拦截；错误日志自动打码脱敏所有 API Key；缺 Key 或配置错误时自动退还配额且不触发故障熔断。
+  - 所有携带凭证的 POST 请求均强制 `allow_redirects=False`，拒绝跟随可能带出密钥的 HTTP 3xx 重定向。
+- **Codex CLI 最小权限沙箱**：`codex_subscription` 模式下仅透传最小系统白名单环境变量（绝不把其他厂商 API Key 透传进子进程），强制 `-s read-only`、`-c forced_login_method="chatgpt"`、`--ephemeral`，并禁用 shell / 浏览器 / 插件等全部非生图工具。
+- **输入清洗与参考图脱敏**：自动剥离提示词注入前缀、代码块与链接；所有入站参考图均经 Pillow 重编码并剥离 EXIF 信息。
+- **内容安全与日志脱敏**：质检内置硬性内容安全拦截；错误日志自动脱敏所有 API Key；缺 Key 或配置错误时自动退还配额且不触发故障熔断。
 
 ## 多平台兼容与交付策略
 
-- **微信（`wechat_native`）**：直接发送未压缩本地原图，不附加多余提及；群聊自动识别真实提及与唤醒。
+- **微信（`weixin_oc` / `wechat_native`）**：直接发送未压缩本地原图，不附加多余提及；群聊自动识别真实提及与唤醒。
 - **QQ 官方端（`qq_official`）**：优先发送原图；仅当单图超过 9.5 MB 时自动做高质量保真压缩，避免触发平台大小限制。
-- **其他 AstrBot 平台（如 OneBot / `aiocqhttp` 等）**：私聊直达、群聊需唤醒后触发，直接发送本地成图。
+- **其他 AstrBot 平台（OneBot `aiocqhttp`、企业微信 `wecom`、Telegram、Discord、飞书 `lark`、钉钉 `dingtalk` 等）**：私聊直达、群聊需唤醒后触发，直接发送本地成图。
 
 ## 自定义视觉模板与离线测试
 
@@ -261,7 +259,7 @@ python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
 - **离线真模型对比评估脚本（`cli_eval.py`）**：
-  - 当前 `cli_eval.py` 默认用于评估 **Gemini 原生路线**（需要设置 `GEMINI_API_KEY` 或通过 `--env-file` 指定专属 `.env` 文件），用于横向对比「裸 API 直出 vs 精画工坊工作流」：
+  - 当前 `cli_eval.py` 默认用于评估 **Gemini 原生路线**（需设置 `GEMINI_API_KEY` 或通过 `--env-file` 指定专属 `.env` 文件），用于横向对比「裸 API 直出 vs 精画工坊工作流」：
 
 ```bash
 python cli_eval.py --out ./eval_output --resolution 1K
@@ -271,20 +269,20 @@ python cli_eval.py --out ./eval_output --resolution 1K
 
 ## 致谢与设计参考
 
-本仓库的全部 Python 源码与 [`templates.yaml`](templates.yaml) 中文视觉模板均为独立原创编写，**未复制或搬运第三方仓库源码**。下面区分列出本项目的直接运行依赖、可选宿主工具，以及在设计阶段给予灵感的公开项目与研究：
+本仓库的全部 Python 源码与 [`templates.yaml`](templates.yaml) 中文视觉模板均为独立原创编写，**未复制或搬运第三方仓库源码**。衷心感谢以下开源项目、工具生态与学术研究给予的依赖支持和设计灵感：
+
+### 架构与视觉规范设计参考（零源码复制）
+
+- **[JimLiu/baoyu-skills](https://github.com/JimLiu/baoyu-skills)**：参考了其静态海报视觉规范中的三级文字层级、信息图 Bento 模块化分块与配色留白克制原则（未引入或复制其任何脚本代码）。
+- **[freestylefly/awesome-gpt-image-2](https://github.com/freestylefly/awesome-gpt-image-2)**：参考了其按视觉大类归纳场景风格、单次命中单一模板以及分块锁定主体/构图/文字/避坑项的提示词结构化组织思路（未复制其源码或数据文件）。
+- **[dwzhu-pku/PaperBanana](https://github.com/dwzhu-pku/PaperBanana)**（[arXiv:2601.23265](https://arxiv.org/abs/2601.23265)）：参考了「规划（Planner）→ 绘图（Visualizer）→ 视觉评审（Critic）→ 定向修正」的多阶段闭环工作流理念，并面向聊天机器人延迟与成本场景独立重构为轻量、有限轮（最多 1 轮精改）的纯 Python 状态机。
 
 ### 直接运行依赖与可选宿主工具
 
 - **[AstrBotDevs/AstrBot](https://github.com/AstrBotDevs/AstrBot)**：插件宿主框架、跨平台消息事件模型与插件配置体系（核心运行环境）。
-- **Python 开源基础库**：[`aiohttp`](https://github.com/aio-libs/aiohttp)（异步 HTTP 请求）、[`Pillow`](https://github.com/python-pillow/Pillow)（图像预处理、EXIF 剥离与保真降级排版）、[`PyYAML`](https://github.com/yaml/pyyaml)（视觉模板加载）。
 - **[openai/codex](https://github.com/openai/codex)**（可选）：仅当用户显式选择 `image_provider: codex_subscription` 时调用本机已登录的官方 OpenAI Codex CLI 消耗 ChatGPT 订阅额度生图；走其他 API 路线时无需安装。
+- **Python 开源基础库**：[`aiohttp`](https://github.com/aio-libs/aiohttp)（异步 HTTP）、[`Pillow`](https://github.com/python-pillow/Pillow)（图像预处理、EXIF 剥离与保真降级排版）、[`PyYAML`](https://github.com/yaml/pyyaml)（视觉模板加载）。
 - **Edge / Chrome / Chromium（可选）**：仅在「海报图文分离」模式下用于无头渲染 HTML5/CSS3 精准叠字；未安装时自动降级 Pillow 排版。
-
-### 架构与视觉规范设计参考（零源码复制）
-
-- **[JimLiu/baoyu-skills](https://github.com/JimLiu/baoyu-skills)**：参考了其静态海报视觉规范中的三级文字层级、信息图 Bento 模块化布局与配色留白克制原则（未引入或复制其任何脚本代码）。
-- **[freestylefly/awesome-gpt-image-2](https://github.com/freestylefly/awesome-gpt-image-2)**：参考了其按视觉大类归纳场景风格、单次命中单一模板以及分块明确主体/构图/文字锁定/避坑项的提示词结构化组织思路（未复制其源码或数据文件）。
-- **[dwzhu-pku/PaperBanana](https://github.com/dwzhu-pku/PaperBanana)**（[arXiv:2601.23265](https://arxiv.org/abs/2601.23265)）：参考了「先规划（Planner）→ 绘图（Visualizer）→ 视觉评审（Critic）→ 定向修正」的多阶段闭环工作流理念，并面向聊天机器人延迟与成本场景独立重构为轻量、有限轮（最多 1 轮精改）的纯 Python 状态机。
 
 ## 开源协议
 

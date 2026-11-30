@@ -1,6 +1,6 @@
 name: astrbot_plugin_image_studio
 display_name: 精画工坊 (Image Studio)
-desc: 面向 AstrBot 的独立多厂商生图工作流插件：支持 Gemini / GPT / DeepSeek / 通义千问百炼以及 ChatGPT 订阅额度（Codex CLI 生图 + SIWC Responses 桥接）自由混搭，具备单模板规划、海报盲转写校对、无头 HTML/CSS 图文分离、二次元特征锁定、有限轮精改、群/私聊双白名单与自定义网关密钥严格隔离防线。
+desc: 设计级 AstrBot 精画生图工坊：海报零错字（HTML/CSS 排版 + 盲转写 OCR 校对）、二次元角色参考图锁脸不崩、自动质检定点精改择优；稀缺支持 ChatGPT 订阅额度直出生图（Codex CLI），并可自由混搭 DeepSeek / Gemini / 通义千问百炼等 API，内置双白名单与自定义网关密钥严格隔离。
 author: ominilin-cmyk
 version: 1.2.0
 repo: https://github.com/ominilin-cmyk/astrbot-image-studio
