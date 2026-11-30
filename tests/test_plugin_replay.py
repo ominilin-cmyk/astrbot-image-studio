@@ -79,18 +79,18 @@ class TestMultiPlatformPluginReplay(unittest.TestCase):
     def test_filter_rules_multi_platform(self):
         flt = ImageHarnessFilter()
 
-        self.assertFalse(flt.filter(FakeEvent(platform="qq_official", text="生图 一只猫"), {}))
+        self.assertFalse(flt.filter(FakeEvent(platform="qq_official", text="生图插件怎么用"), {}))
         self.assertFalse(flt.filter(FakeEvent(platform="wechat_native", text="今天天气不错"), {}))
 
-        self.assertFalse(flt.filter(FakeEvent(platform="qq_official", text="精画 一只猫", group_id="G1", at_wake=False), {}))
-        self.assertTrue(flt.filter(FakeEvent(platform="qq_official", text="精画 一只猫", group_id="G1", at_wake=True, messages=[At(qq="bot_self"), Plain("精画 一只猫")]), {}))
-        self.assertTrue(flt.filter(FakeEvent(platform="qq_official", text="精画 一只猫", messages=[At(qq="qq_official"), Plain("精画 一只猫")]), {}))
+        self.assertFalse(flt.filter(FakeEvent(platform="qq_official", text="生图 一只猫", group_id="G1", at_wake=False), {}))
+        self.assertTrue(flt.filter(FakeEvent(platform="qq_official", text="生图 一只猫", group_id="G1", at_wake=True, messages=[At(qq="bot_self"), Plain("生图 一只猫")]), {}))
+        self.assertTrue(flt.filter(FakeEvent(platform="qq_official", text="改图 把背景变蓝", messages=[At(qq="qq_official"), Plain("改图 把背景变蓝")]), {}))
 
         self.assertFalse(
             flt.filter(
                 FakeEvent(
                     platform="wechat_native",
-                    text="精画 海报",
+                    text="生图 海报",
                     group_id="WG1",
                     at_wake=False,
                     raw_message={"mentions": {"self": False, "userIds": ["other_user"]}},
@@ -102,7 +102,7 @@ class TestMultiPlatformPluginReplay(unittest.TestCase):
             flt.filter(
                 FakeEvent(
                     platform="wechat_native",
-                    text="精画 海报",
+                    text="生图 海报",
                     group_id="WG1",
                     at_wake=True,
                     raw_message={"mentions": {"self": True}},
@@ -112,9 +112,9 @@ class TestMultiPlatformPluginReplay(unittest.TestCase):
         )
 
         # 通用第三方平台（如 aiocqhttp）私聊直达，群聊需唤醒
-        self.assertTrue(flt.filter(FakeEvent(platform="aiocqhttp", text="精画 一只猫"), {}))
-        self.assertFalse(flt.filter(FakeEvent(platform="aiocqhttp", text="精画 一只猫", group_id="OG1", at_wake=False), {}))
-        self.assertTrue(flt.filter(FakeEvent(platform="aiocqhttp", text="精画 一只猫", group_id="OG1", at_wake=True), {}))
+        self.assertTrue(flt.filter(FakeEvent(platform="aiocqhttp", text="生图 一只猫"), {}))
+        self.assertFalse(flt.filter(FakeEvent(platform="aiocqhttp", text="生图 一只猫", group_id="OG1", at_wake=False), {}))
+        self.assertTrue(flt.filter(FakeEvent(platform="aiocqhttp", text="生图 一只猫", group_id="OG1", at_wake=True), {}))
 
     def test_blank_plugin_boot_help_and_missing_key_guidance(self):
         async def _run():
@@ -130,17 +130,19 @@ class TestMultiPlatformPluginReplay(unittest.TestCase):
                     )
                     flt = ImageHarnessFilter()
 
-                    # 1. 空白配置下「精画帮助」可直接响应
-                    ev_help = FakeEvent(platform="qq_official", text="精画帮助", is_admin=True)
+                    # 1. 空白配置下「生图帮助」可直接响应（并包含 QQ/微信发图指引）
+                    ev_help = FakeEvent(platform="qq_official", text="生图帮助", is_admin=True)
                     self.assertTrue(flt.filter(ev_help, {}))
                     await plugin.handle_image_harness(ev_help)
                     self.assertTrue(ev_help.stopped)
                     self.assertEqual(len(ev_help.sent), 1)
-                    self.assertIn("精画工坊", str(ev_help.sent[0].chain[0].text))
+                    help_txt = str(ev_help.sent[0].chain[0].text)
+                    self.assertIn("精画工坊", help_txt)
+                    self.assertIn("引用", help_txt)
 
-                    # 2. 空白无密钥状态下触发精画 -> 给出配置提示、不熔断、退还额度
+                    # 2. 空白无密钥状态下触发生图 -> 给出配置提示、不熔断、退还额度
                     for _ in range(4):
-                        ev_no_key = FakeEvent(platform="qq_official", text="精画 社区读书会海报", is_admin=True)
+                        ev_no_key = FakeEvent(platform="qq_official", text="生图 社区读书会海报", is_admin=True)
                         self.assertTrue(flt.filter(ev_no_key, {}))
                         await plugin.handle_image_harness(ev_no_key)
                         self.assertTrue(ev_no_key.stopped)
@@ -211,33 +213,56 @@ class TestMultiPlatformPluginReplay(unittest.TestCase):
                 with PILImage.open(sent_path) as final_img:
                     self.assertEqual(final_img.size, (1200, 1600))
 
-                # 3. 精改未带原图 -> 拒绝并不耗额
+                # 3. 改图未带原图 -> QQ 与微信分别提示发图方式且不耗额
                 ev_edit_no_ref = FakeEvent(
                     platform="qq_official",
-                    text="精改 把天空变蓝",
+                    text="改图 把天空变蓝",
                     sender_id="owner_qq",
                     is_admin=True,
-                    messages=[Plain("精改 把天空变蓝")],
+                    messages=[Plain("改图 把天空变蓝")],
                 )
                 self.assertTrue(flt.filter(ev_edit_no_ref, {}))
                 await plugin.handle_image_harness(ev_edit_no_ref)
                 self.assertTrue(ev_edit_no_ref.stopped)
                 self.assertEqual(len(ev_edit_no_ref.sent), 1)
-                self.assertIn("参考原图", str(ev_edit_no_ref.sent[0].chain[0].text))
+                self.assertIn("同一条消息", str(ev_edit_no_ref.sent[0].chain[0].text))
 
-                # 4. 精改带引用原图 -> 成功执行
+                ev_edit_wx_no_ref = FakeEvent(
+                    platform="wechat_native",
+                    text="改图 把天空变蓝",
+                    sender_id="owner_wx",
+                    is_admin=True,
+                    messages=[Plain("改图 把天空变蓝")],
+                )
+                self.assertTrue(flt.filter(ev_edit_wx_no_ref, {}))
+                await plugin.handle_image_harness(ev_edit_wx_no_ref)
+                self.assertIn("引用", str(ev_edit_wx_no_ref.sent[0].chain[0].text))
+
+                # 4. 改图支持 QQ 图文同发（图片在前/后均可）与微信引用原图 -> 均成功执行
                 ref_img = tmp_path / "quoted.png"
                 PILImage.new("RGB", (640, 800), (180, 190, 210)).save(ref_img)
                 plugin._engine = ImageHarnessEngine(
                     client=FakeGeminiClient(scenario="pass_first"),
                     jobs_root=tmp_path / "jobs",
                 )
-                ev_edit_ok = FakeEvent(
+                ev_edit_inline = FakeEvent(
                     platform="qq_official",
-                    text="精改 动漫 把背景换成夜晚",
+                    text="改图 动漫 把背景换成夜晚",
                     sender_id="owner_qq",
                     is_admin=True,
-                    messages=[Reply(id="m1", chain=[AstrImage.fromFileSystem(str(ref_img))]), Plain("精改 动漫 把背景换成夜晚")],
+                    messages=[AstrImage.fromFileSystem(str(ref_img)), Plain("改图 动漫 把背景换成夜晚")],
+                )
+                self.assertTrue(flt.filter(ev_edit_inline, {}))
+                await plugin.handle_image_harness(ev_edit_inline)
+                self.assertTrue(ev_edit_inline.stopped)
+                self.assertEqual(len(ev_edit_inline.sent), 2)
+
+                ev_edit_ok = FakeEvent(
+                    platform="wechat_native",
+                    text="改图 动漫 把背景换成夜晚",
+                    sender_id="owner_wx",
+                    is_admin=True,
+                    messages=[Reply(id="m1", chain=[Plain("[图片]")]), Plain("改图 动漫 把背景换成夜晚"), AstrImage.fromFileSystem(str(ref_img))],
                 )
                 self.assertTrue(flt.filter(ev_edit_ok, {}))
                 await plugin.handle_image_harness(ev_edit_ok)

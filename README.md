@@ -4,7 +4,7 @@ AstrBot Image Studio turns [AstrBot](https://github.com/AstrBotDevs/AstrBot) int
 
 It is also one of the very few AstrBot plugins with **native ChatGPT subscription image generation** via the official local [Codex CLI](https://github.com/openai/codex) (running inside a read-only sandbox with zero extra image API billing, optionally paired with a local SIWC Responses bridge for end-to-end subscription execution). Its planning brain and image artist are fully decoupled so you can freely mix Chinese-user favorites like **DeepSeek V4.1 Flash (1017)** (official API model ID `deepseek-flash`, native multimodal vision), **Google Gemini**, and **Alibaba DashScope Qwen** — plus OpenAI API or compatible relays — with no local GPU, no Docker, dual group/private allowlists, and strict custom-gateway key isolation. Visual guidelines and workflow ideas were gratefully inspired by [baoyu-skills](https://github.com/JimLiu/baoyu-skills), [awesome-gpt-image-2](https://github.com/freestylefly/awesome-gpt-image-2), and [PaperBanana](https://github.com/dwzhu-pku/PaperBanana) (all source code and templates are written from scratch; see [致谢与设计参考](#acknowledgements)).
 
-**当前版本 1.2.0** · **中文译名：AstrBot 精画工坊** · [开源协议 MIT](LICENSE) · [画面硬实力](#visual-quality) · [ChatGPT 订阅生图与混搭](#providers) · [手动安装](#manual-install) · [致谢与设计参考](#acknowledgements)
+**当前版本 1.3.0** · **中文译名：AstrBot 精画工坊** · [开源协议 MIT](LICENSE) · [画面硬实力](#visual-quality) · [ChatGPT 订阅生图与混搭](#providers) · [指令与发图方式](#usage) · [手动安装](#manual-install) · [致谢与设计参考](#acknowledgements)
 
 <a id="install-with-ai"></a>
 
@@ -27,7 +27,7 @@ Then guide me through setting up my preferred combination in AstrBot WebUI:
 - ChatGPT subscription image generation via local official Codex CLI (codex_subscription, no image API key needed), optionally paired with DeepSeek / Gemini / Qwen or a local SIWC bridge for planning;
 - Or direct API keys (Gemini, DeepSeek V4.1 Flash 1017 [official API ID: deepseek-flash], DashScope Qwen, OpenAI, or custom relays).
 Important security rule: if I configure any custom API relay/gateway or local bridge URL, remind me to enter a dedicated key for that endpoint in vlm_api_key / image_api_key (the plugin intentionally refuses to fall back to host vendor environment variables on non-official endpoints).
-Finally, verify startup by having me send "精画帮助" in an admin private chat. Never print or upload my API keys.
+Finally, verify startup by having me send "生图帮助" in an admin private chat. Never print or upload my API keys.
 ```
 
 **中文**
@@ -42,7 +42,7 @@ Finally, verify startup by having me send "精画帮助" in an admin private cha
 - ChatGPT 订阅直出路线：用本机已登录的官方 Codex CLI（codex_subscription）免生图 API 费直接画图，可搭配 DeepSeek / Gemini / 百炼 Qwen 或本地 SIWC 桥接做大脑；
 - 或纯 API 路线：DeepSeek V4.1 Flash 1017（官方 API 模型名 deepseek-flash）、Gemini、阿里云百炼通义千问（Qwen）、OpenAI 或兼容中转站自由混搭。
 安全提醒：如果我填写了任何第三方中转网关或本地桥接地址，请提醒我在 vlm_api_key / image_api_key 里单独填写该网关自己的密钥（本插件对非官方域名默认禁止借用系统环境变量）。
-最后指导我在管理员私聊里发送「精画帮助」完成首次试运行。全程不要输出或上传我的 API 密钥。
+最后指导我在管理员私聊里发送「生图帮助」完成首次试运行。全程不要输出或上传我的 API 密钥。
 ```
 
 <a id="visual-quality"></a>
@@ -115,8 +115,11 @@ Finally, verify startup by having me send "精画帮助" in an admin private cha
 ## 平时怎么运行、谁在干活
 
 1. **零本地显卡、零 Docker、零 ComfyUI**：纯 Python 固定状态机直接跑在 AstrBot 进程内。平时**只要 AstrBot 正常在线**就能干活，不需常驻任何额外桌面客户端。
-2. **零侵入现有机器人**：仅监听 `精画`、`精改`、`精画帮助` 三个指令，绝不改动或干扰日常闲聊、人格设定或其他快通道生图插件。
-3. **生产级防刷与留档**：内置 SQLite 并发租约锁、单用户冷却、单人/单群/全局三层日预算、连续上游故障熔断，且每次任务的 `spec.json`、`v0`/`v1` 与质检 `report.json` 均按任务目录留档便于复盘。
+2. **零侵入现有机器人**：仅监听 `生图`、`改图`、`生图帮助` 指令（同时兼容旧别名 `精画`、`精改`、`精画帮助`），绝不改动或干扰日常闲聊与人格设定。
+3. **生产级防刷、并发控制与可自定义人格随机话术**：
+   - 内置 SQLite 并发租约锁、单用户冷却、单人/单群/全局三层日预算、连续上游故障熔断，每次任务的 `spec.json`、`v0`/`v1` 与质检 `report.json` 均按任务目录留档。
+   - 默认 `max_concurrency = 1`（一次专注画一张）：正在画图时若又收到新请求，**不排队、不扣次数，直接拒单并从随机话术池回复一句**（如需多人同时并行画，可在面板把 `max_concurrency` 调大）。
+   - 支持在 AstrBot 面板里直接配置 4 组**多句随机话术列表**（`ack_lines` 开画接话、`busy_lines` 正在忙拒单、`cooldown_lines` 冷却提示、`quota_lines` 超限推辞），零改代码即可贴合你自己的机器人人格口吻！
 
 ## 权限控制：群白名单与私聊白名单
 
@@ -128,21 +131,31 @@ Finally, verify startup by having me send "精画帮助" in an admin private cha
 4. **`allowed_users`（私聊白名单）**：关闭 `owner_only` 后生效。**留空默认禁止普通用户私聊**（避免只开某个群时被陌生人私聊刷额度）；填具体用户 ID 精准放行，或填 `["*"]` 开放全部私聊。
 5. **`allowed_platforms`（平台限定）**：留空兼容所有 AstrBot 平台；如需限定，可填如 `["qq_official", "weixin_oc"]`。
 
-## 指令与用法
+<a id="usage"></a>
 
-私聊直接发送；群聊中 `@机器人` 或满足 AstrBot 唤醒条件后发送：
+## 指令与用法（含 QQ / 微信带图发法详解）
+
+私聊直接发送；群聊中 `@机器人` 或满足 AstrBot 唤醒条件后发送（同时向后兼容 `精画` / `精改` / `精画帮助`）：
 
 - **查看帮助（空白插件免 Key 即可直接测试）**
-  - `精画帮助`
-- **通用精画（自动判断海报或二次元并套用单一最佳模板）**
-  - `精画 社区读书会招新海报，主标题「周末共读夜」，副标题「周六晚七点・城市书房」`
-  - `精画 银白长发少女剑士站在夕阳海滨天台，精致日系动漫赛璐璐`
+  - `生图帮助`
+- **通用生图（自动判断海报或二次元并套用单一最佳模板）**
+  - `生图 社区读书会招新海报，主标题「周末共读夜」，副标题「周六晚七点・城市书房」`
+  - `生图 银白长发少女剑士站在夕阳海滨天台，精致日系动漫赛璐璐`
 - **自由组合前缀（场景 `海报`/`图文分离`/`动漫` + 分辨率 `1K`/`2K` + 画幅 `1:1`/`3:4`/`4:3`/`9:16`/`16:9`）**
-  - `精画 海报 2K 3:4 秋季城市音乐节主视觉，主标题「晚风回响」`
-  - `精画 图文分离 春季建筑艺术展海报，主标题「光影建筑艺术季」，副标题「现代空间与自然光的城市对话」`
-  - `精画 动漫 16:9 雨夜霓虹街道上的赛博旅行者`
-- **带参考图创作或定点精改**
-  - 将原图与 `精画 ...` 或 `精改 把背景换成雪夜，人物发色和服饰不变` 一起发送，或引用原图后回复指令。
+  - `生图 海报 2K 3:4 秋季城市音乐节主视觉，主标题「晚风回响」`
+  - `生图 图文分离 春季建筑艺术展海报，主标题「光影建筑艺术季」，副标题「现代空间与自然光的城市对话」`
+  - `生图 动漫 16:9 雨夜霓虹街道上的赛博旅行者`
+- **带参考图生图 / 定点改图（最多支持 4 张参考图，不用自己手打 `[图片]`）**
+  - **`生图 ...` + 原图**：照着参考图的人物外貌、画风或构图新画一张（如换场景、换服饰）。
+  - **`改图 ...` + 原图**：在原图基础上做定点修改（如 `改图 把背景换成雪夜，人物发色和服饰不变`）。
+  - **不同平台怎么把图片附带上？**
+    - **QQ（`qq_official` / OneBot `aiocqhttp` 等支持图文混发的平台）**：
+      1. **同一条消息图文同发（最方便）**：把图片和 `改图 ...` / `生图 ...` 放进同一条消息一起发出，**图片插在文字前面、中间或后面任意位置都可以**（群聊记得 `@机器人`）；
+      2. **引用已有图片**：如果图已经在聊天记录里，直接长按/右键「回复（引用）」那张图片，再输入 `改图 ...` 或 `生图 ...`（群聊记得 `@机器人`）。
+    - **微信（`weixin_oc` / `wechat_native` 等个人微信客户端）**：
+      - 微信客户端无法在一条消息里同时混发图片和文字，请**分两步操作**：先发出图片（或找到聊天里已有的图），再**长按/右键「引用」那张图片**，在回复框里输入 `改图 ...` 或 `生图 ...`（群聊引用时记得同时 `@机器人`）。
+    - **Telegram / Discord / 飞书 / 钉钉 / 企业微信**：同样支持图文同发或回复引用原图后发指令。
 
 <a id="manual-install"></a>
 
@@ -155,7 +168,7 @@ Finally, verify startup by having me send "精画帮助" in an admin private cha
 - **必选基础**：已正常部署并运行 **AstrBot**（Python 3.10+）。
 - **模型凭证（三选一）**：
   - **路线 A（推荐：ChatGPT 订阅 + 便宜大脑 API 混搭）**：宿主机安装官方 [OpenAI Codex CLI](https://github.com/openai/codex) 并执行 `codex login` 登录 ChatGPT 订阅（免生图 API Key），再配一个 DeepSeek / Gemini / 百炼 Key（或本地 SIWC 桥接）给大脑做规划和质检。
-  - **路线 B（纯 API Key，零额外工具）**：准备 Gemini / DeepSeek / 阿里云百炼 / OpenAI 中任意一组或多组 API Key。未填 Key 时插件仍可空白加载并响应 `精画帮助`。
+  - **路线 B（纯 API Key，零额外工具）**：准备 Gemini / DeepSeek / 阿里云百炼 / OpenAI 中任意一组或多组 API Key。未填 Key 时插件仍可空白加载并响应 `生图帮助`。
 - **可选浏览器（仅增强「图文分离」排版画质）**：宿主机装有 Edge、Chrome 或 Chromium 及中文字体（思源黑体/宋体、微软雅黑、Noto Sans CJK）时，可呈现毛玻璃与精细梯度排版；未安装浏览器时自动降级 Pillow 排版，不会报错。
 
 ### 2. 安装插件
@@ -181,12 +194,12 @@ pip install -r requirements.txt
 
 插件默认以**完全空白**状态发布，不含任何预置密钥、管理员 ID、白名单、本机路径或个人测试文案：
 
-1. 重载插件后，先在管理员私聊发送 `精画帮助`。收到使用说明即证明加载与事件过滤通畅。
+1. 重载插件后，先在管理员私聊发送 `生图帮助`。收到使用说明即证明加载与事件过滤通畅。
 2. 打开 AstrBot 管理面板 → 本插件配置，按 [订阅生图与 API 混搭](#providers) 选好 `vlm_provider` 与 `image_provider`：
    - **官方默认域名**：填 `vlm_api_key` / `image_api_key`（全套 Gemini 也可填 `api_key`），或留空并在宿主机配置对应单一环境变量（`GEMINI_API_KEY` / `DEEPSEEK_API_KEY` / `DASHSCOPE_API_KEY` / `OPENAI_API_KEY`）。
    - **第三方中转站、反向代理或本地桥接**：必须在 `vlm_api_key` / `image_api_key`（或专属 `*_env_file_path`）里单独填写该网关自己的密钥。
    - **画师端选 `codex_subscription`**：`image_api_base` 与 `image_api_key` 留空即可，确认本机已装 Codex CLI 并完成 `codex login`。
-3. 保持 `owner_only: true`，在管理员私聊发送 `精画 社区读书会招新海报，主标题「周末共读夜」` 完成首次全链路验收。
+3. 保持 `owner_only: true`，在管理员私聊发送 `生图 社区读书会招新海报，主标题「周末共读夜」` 完成首次全链路验收。
 4. 确认满意后，再按需关闭 `owner_only` 并填写 `allowed_groups` / `allowed_users`。
 
 <a id="config"></a>
@@ -221,7 +234,11 @@ pip install -r requirements.txt
 | `default_resolution` | `1K` | 默认输出分辨率：`1K` 或 `2K` |
 | `enable_critic` | `true` | 是否启用出图后盲转写/特征质检与内容安全复核 |
 | `max_refinements` | `1` | 质检未通过时最多定点改图轮数（建议保持 `1`） |
-| `max_concurrency` | `2` | 最大并发任务数 |
+| `max_concurrency` | `1` | 最大并发任务数（默认 `1` 一次专注画一张，画着时新请求直接走繁忙随机拒单不排队；改大可并行） |
+| `ack_lines` | `[]` | 可选：开画接话随机话术列表（留空使用内置中性随机池；可填多句贴合自身机器人人格） |
+| `busy_lines` | `[]` | 可选：正在画/并发已满时的随机拒单话术列表（留空使用内置中性随机池） |
+| `cooldown_lines` | `[]` | 可选：冷却期随机提示话术列表（支持 `{seconds}` 占位符；留空使用内置中性随机池） |
+| `quota_lines` | `[]` | 可选：个人/群/全局日限额用完时的随机推辞话术列表（留空使用内置中性随机池） |
 | `user_cooldown_sec` | `45` | 普通成员冷却秒数（管理员豁免） |
 | `per_user_daily_limit` | `5` | 普通成员每人每日限额（管理员豁免） |
 | `per_group_daily_limit` | `20` | 单个群聊每日总限额 |

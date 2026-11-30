@@ -2,12 +2,12 @@
 
 特点：
 - 完全独立，零侵入现有聊天、人格或其他生图插件；
-- 仅拦截 `精画` / `精改` / `精画帮助` 指令，普通聊天不受影响；
+- 仅拦截 `生图` / `改图` / `生图帮助` 指令（兼容旧别名 `精画` / `精改` / `精画帮助`），普通聊天不受影响；
 - 同进程运行纯 Python 固定状态机（零本地显卡与零 Docker；仅显式选择 `codex_subscription` 时才在只读沙箱调用本机官方 Codex CLI）；
 - 大脑端（规划/质检）与画师端（生图/改图）协议解耦，支持 Gemini、OpenAI（GPT / GPT Image 2.5）、
   DeepSeek（deepseek-flash 多模态）、阿里百炼（Qwen-VL / Qwen-Image）以及 ChatGPT 订阅额度（Codex CLI 生图 + SIWC Responses 桥接）自由混搭；
 - 内置 SQLite 并发租约、单用户冷却、三层日预算、连续故障熔断、群/私聊双白名单与自定义网关密钥严格隔离防线；
-- 空白状态下即可直接加载并响应 `精画帮助`，填好任意厂商 API Key 或登录 Codex CLI 即可开箱使用。
+- 空白状态下即可直接加载并响应 `生图帮助`，填好任意厂商 API Key 或登录 Codex CLI 即可开箱使用。
 """
 
 from __future__ import annotations
@@ -97,8 +97,8 @@ class ImageHarnessFilter(filter.CustomFilter):
 @register(
     PLUGIN_NAME,
     "ominilin-cmyk",
-    "多厂商纯 Python 精画生图工作流插件（Gemini / GPT / DeepSeek / Qwen / ChatGPT 订阅生图与桥接 + 海报盲校/HTML排版 + 二次元特征锁定 + 双白名单）",
-    "1.2.0",
+    "设计级多厂商 AstrBot 生图/改图工坊（海报零错字排版、二次元锁脸、ChatGPT 订阅直出生图 + DeepSeek/Gemini/Qwen 混搭、可自定义人格随机话术与双白名单）",
+    "1.3.0",
     PLUGIN_REPO,
 )
 class ImageHarnessPlugin(Star):
@@ -117,17 +117,28 @@ class ImageHarnessPlugin(Star):
         raw = self.cfg.get("allowed_platforms") or []
         return {str(x).strip() for x in raw if str(x).strip()}
 
+    def _str_list(self, key: str) -> tuple[str, ...]:
+        raw = self.cfg.get(key)
+        if isinstance(raw, str):
+            return tuple(line.strip() for line in raw.splitlines() if line.strip())
+        if isinstance(raw, (list, tuple)):
+            return tuple(str(x).strip() for x in raw if str(x).strip())
+        return ()
+
     def _policy_config(self) -> PolicyConfig:
         return PolicyConfig(
             owner_only=bool(self.cfg.get("owner_only", True)),
-            admin_user_ids=tuple(str(x).strip() for x in (self.cfg.get("admin_user_ids") or []) if str(x).strip()),
-            allowed_groups=tuple(str(x).strip() for x in (self.cfg.get("allowed_groups") or []) if str(x).strip()),
-            allowed_users=tuple(str(x).strip() for x in (self.cfg.get("allowed_users") or []) if str(x).strip()),
-            max_concurrency=int(self.cfg.get("max_concurrency", 2)),
+            admin_user_ids=self._str_list("admin_user_ids"),
+            allowed_groups=self._str_list("allowed_groups"),
+            allowed_users=self._str_list("allowed_users"),
+            max_concurrency=int(self.cfg.get("max_concurrency", 1)),
             user_cooldown_sec=int(self.cfg.get("user_cooldown_sec", 45)),
             per_user_daily_limit=int(self.cfg.get("per_user_daily_limit", 5)),
             per_group_daily_limit=int(self.cfg.get("per_group_daily_limit", 20)),
             global_daily_limit=int(self.cfg.get("global_daily_limit", 50)),
+            busy_lines=self._str_list("busy_lines"),
+            cooldown_lines=self._str_list("cooldown_lines"),
+            quota_lines=self._str_list("quota_lines"),
         )
 
     def _resolve_jobs_root(self) -> Path:
@@ -183,12 +194,23 @@ class ImageHarnessPlugin(Star):
         lease_id: str | None = None
         try:
             chain = event.get_messages()
+            is_wechat = platform in {"wechat_native", "weixin_oc"}
             if parsed.kind == "edit" and has_empty_reply_without_images(chain):
-                await send_text(event, "未获取到你引用的原图，请将原图和「精改 ...」一起发送后再试。")
+                notice = (
+                    "未获取到你引用的原图：微信里请先发出图片，再长按/右键「引用」该图片并输入「改图 ...」（群聊记得 @机器人）。"
+                    if is_wechat
+                    else "未获取到你引用的原图：请把原图和「改图 ...」放在同一条消息里一起发送（图片放文字前后均可），再试一次。"
+                )
+                await send_text(event, notice)
                 return
             refs = await extract_reference_images(chain, work_dir=staging_dir)
             if parsed.kind == "edit" and not refs:
-                await send_text(event, "精改模式需要提供参考原图，请附带图片或引用原图后发送。")
+                notice = (
+                    "改图模式需要参考原图：微信不支持单条图文混发，请先发图片（或找聊天里已有的图），再长按/右键「引用」那张图片并回复「改图 ...」（群聊记得 @机器人）。"
+                    if is_wechat
+                    else "改图模式需要参考原图：请把原图和「改图 ...」放在同一条消息里一起发（图片插在文字前、中、后任意位置均可），或直接「回复/引用」聊天里已有的原图再发指令。"
+                )
+                await send_text(event, notice)
                 return
 
             try:
@@ -204,7 +226,7 @@ class ImageHarnessPlugin(Star):
                 return
 
             engine = self._get_engine()
-            await send_ack(event)
+            await send_ack(event, self._str_list("ack_lines"))
 
             req = HarnessRequest(
                 prompt=parsed.prompt,

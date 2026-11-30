@@ -262,6 +262,10 @@ class TestImageStudioSuite(unittest.TestCase):
         self.assertEqual(schema["admin_user_ids"]["default"], [])
         self.assertEqual(schema["allowed_groups"]["default"], [])
         self.assertEqual(schema["allowed_users"]["default"], [])
+        self.assertEqual(schema["ack_lines"]["default"], [])
+        self.assertEqual(schema["busy_lines"]["default"], [])
+        self.assertEqual(schema["cooldown_lines"]["default"], [])
+        self.assertEqual(schema["quota_lines"]["default"], [])
         self.assertTrue(schema["owner_only"]["default"])
 
     def test_load_gemini_env_requires_explicit_key_when_blank(self):
@@ -278,11 +282,11 @@ class TestImageStudioSuite(unittest.TestCase):
             self.assertEqual(cfg.api_key, "cfg-test-key")
 
     def test_intent_parsing_and_non_interference(self):
-        self.assertIsNone(parse_intent("生图 一只猫"))
-        self.assertIsNone(parse_intent("改图 把天空变蓝"))
         self.assertIsNone(parse_intent("今天中午吃什么"))
+        self.assertIsNone(parse_intent("生图插件怎么安装"))
+        self.assertIsNone(parse_intent("我觉得改图很方便"))
 
-        p1 = parse_intent("精画 海报 2K 3:4 社团招新")
+        p1 = parse_intent("生图 海报 2K 3:4 社团招新")
         self.assertIsNotNone(p1)
         assert p1 is not None
         self.assertEqual(p1.kind, "generate")
@@ -291,24 +295,29 @@ class TestImageStudioSuite(unittest.TestCase):
         self.assertEqual(p1.aspect_ratio, "3:4")
         self.assertEqual(p1.prompt, "社团招新")
 
-        p2 = parse_intent("精画 图文分离 春季建筑艺术展")
+        p2 = parse_intent("生图 图文分离 春季建筑艺术展")
         assert p2 is not None
         self.assertTrue(p2.force_layout)
         self.assertEqual(p2.category_hint, "poster")
 
-        p3 = parse_intent("精画 动漫 16:9 银发少女夕阳")
+        p3 = parse_intent("生图 动漫 16:9 银发少女夕阳")
         assert p3 is not None
         self.assertEqual(p3.category_hint, "anime")
         self.assertEqual(p3.aspect_ratio, "16:9")
 
-        p4 = parse_intent("精改 把背景换成雨夜")
+        p4 = parse_intent("改图 把背景换成雨夜")
         assert p4 is not None
         self.assertEqual(p4.kind, "edit")
         self.assertEqual(p4.prompt, "把背景换成雨夜")
 
-        p5 = parse_intent("精画帮助")
+        p5 = parse_intent("生图帮助")
         assert p5 is not None
         self.assertEqual(p5.kind, "help")
+
+        # 兼容旧别名精画/精改/精画帮助
+        self.assertEqual(parse_intent("精画 一只猫").kind, "generate")
+        self.assertEqual(parse_intent("精改 把天空变蓝").kind, "edit")
+        self.assertEqual(parse_intent("精画帮助").kind, "help")
 
     def test_template_single_selection_no_conflict(self):
         reg = TemplateRegistry()
@@ -364,12 +373,32 @@ class TestImageStudioSuite(unittest.TestCase):
                 store.reserve(cfg, platform="qq_official", user_id="u1", group_id="G_NO", is_admin=False, now=1000.0)
 
             l1 = store.reserve(cfg, platform="qq_official", user_id="u1", group_id="G1", is_admin=False, now=1000.0)
-            with self.assertRaises(PolicyDenied):
-                store.reserve(cfg, platform="wechat_native", user_id="u2", group_id="G1", is_admin=False, now=1001.0)
+            cfg_custom = PolicyConfig(
+                owner_only=False,
+                allowed_groups=("G1",),
+                max_concurrency=1,
+                user_cooldown_sec=30,
+                per_user_daily_limit=1,
+                per_group_daily_limit=3,
+                global_daily_limit=5,
+                circuit_fail_threshold=2,
+                circuit_cooldown_sec=120,
+                busy_lines=("自定忙1", "自定忙2"),
+                cooldown_lines=("还要等 {seconds} 秒",),
+                quota_lines=("今日额度已用完",),
+            )
+            with self.assertRaises(PolicyDenied) as busy_ctx:
+                store.reserve(cfg_custom, platform="wechat_native", user_id="u2", group_id="G1", is_admin=False, now=1001.0)
+            self.assertIn(str(busy_ctx.exception), ("自定忙1", "自定忙2"))
             store.release(l1, platform="qq_official", user_id="u1", group_id="G1", api_failed=True, cfg=cfg, now=1002.0)
 
-            with self.assertRaises(PolicyDenied):
-                store.reserve(cfg, platform="qq_official", user_id="u1", group_id="G1", is_admin=False, now=1010.0)
+            with self.assertRaises(PolicyDenied) as cd_ctx:
+                store.reserve(cfg_custom, platform="qq_official", user_id="u1", group_id="G1", is_admin=False, now=1010.0)
+            self.assertIn("20 秒", str(cd_ctx.exception))
+
+            with self.assertRaises(PolicyDenied) as quota_ctx:
+                store.reserve(cfg_custom, platform="qq_official", user_id="u1", group_id="G1", is_admin=False, now=1050.0)
+            self.assertEqual(str(quota_ctx.exception), "今日额度已用完")
 
             l2 = store.reserve(cfg, platform="wechat_native", user_id="u2", group_id="G1", is_admin=False, now=1015.0)
             store.release(l2, refund=True, platform="wechat_native", user_id="u2", group_id="G1", api_failed=True, cfg=cfg, now=1016.0)

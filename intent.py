@@ -1,12 +1,12 @@
-"""精画/精改指令解析器。
+"""生图/改图指令解析器（兼容旧别名精画/精改）。
 
 支持格式：
-  精画 社区读书会海报，标题「周末共读夜」
-  精画 海报 2K 3:4 秋季音乐节主视觉...
-  精画 图文分离 春季建筑艺术展海报...
-  精画 动漫 16:9 银白长发少女剑士...
-  精改 把背景换成雨夜，人物发型服饰不变
-  精画帮助
+  生图 社区读书会海报，标题「周末共读夜」
+  生图 海报 2K 3:4 秋季音乐节主视觉...
+  生图 图文分离 春季建筑艺术展海报...
+  生图 动漫 16:9 银白长发少女剑士...
+  改图 把背景换成雨夜，人物发型服饰不变
+  生图帮助
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-TRIGGER_RE = re.compile(r"^/?(精画帮助|精画|精改)(?=$|[\s:：])")
+TRIGGER_RE = re.compile(r"^/?(生图帮助|精画帮助|生图|改图|精画|精改)(?=$|[\s:：])")
 RES_RE = re.compile(r"^(1K|2K)$", re.IGNORECASE)
 AR_RE = re.compile(r"^(1:1|3:4|4:3|9:16|16:9)$")
 
@@ -42,7 +42,7 @@ def parse_intent(raw_text: str) -> ParsedIntent | None:
         return None
 
     cmd = m.group(1)
-    if cmd == "精画帮助":
+    if cmd in {"生图帮助", "精画帮助"}:
         return ParsedIntent(kind="help")
 
     rest = text[m.end() :].lstrip(" \t\r\n:：")
@@ -104,7 +104,7 @@ def parse_intent(raw_text: str) -> ParsedIntent | None:
         return ParsedIntent(kind="help")
 
     return ParsedIntent(
-        kind="edit" if cmd == "精改" else "generate",
+        kind="edit" if cmd in {"改图", "精改"} else "generate",
         prompt=rest,
         category_hint=category_hint,
         force_layout=force_layout,

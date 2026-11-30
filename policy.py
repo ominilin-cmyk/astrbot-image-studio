@@ -1,20 +1,55 @@
-"""共享 SQLite 并发锁、日预算与熔断状态防线。
+"""共享 SQLite 并发锁、日预算、熔断与自定义随机话术防线。
 
 统一管理：
 1. 跨进程全局并发租约（含崩溃/超时自动过期回收）；
 2. 单用户冷却 + 三层日预算（每人每日、每群每日、全局每日）；
 3. 连续上游故障自动熔断（保护 API 余额与账号安全）；
-4. 权限准入检查（默认 owner_only=True，可按群白名单放开）。
+4. 权限准入检查（默认 owner_only=True，可按群/私聊白名单放开）；
+5. 可配置多句随机话术池（繁忙拒单 / 冷却提示 / 超限拒单，方便贴合机器人自身人格）。
 """
 
 from __future__ import annotations
 
 from contextlib import closing
+import random
 import sqlite3
 import time
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
+
+
+DEFAULT_BUSY_LINES: tuple[str, ...] = (
+    "上一张图还在绘制中，本次暂不排队，稍等片刻再发一次吧。",
+    "当前画板正忙着处理上一张任务，等画完后再来呼叫我。",
+    "正在专注完成上一张成图，这次先不接单，过一会儿再试吧。",
+    "当前并发绘制任务已满，请稍后再重新发送你的需求。",
+)
+
+DEFAULT_COOLDOWN_LINES: tuple[str, ...] = (
+    "刚画完一张，请稍等 {seconds} 秒后再继续。",
+    "操作稍微有点频繁，还有 {seconds} 秒冷却结束。",
+    "让我稍作休息，{seconds} 秒后再把下一张需求发我吧。",
+    "冷却中，请等待 {seconds} 秒后再试。",
+)
+
+DEFAULT_QUOTA_LINES: tuple[str, ...] = (
+    "今天的生图额度已经用完啦，明天再来继续吧。",
+    "今日配额已达上限，这次先不画了，明天再试吧。",
+    "今天的绘制名额已经用满，请明天再来。",
+)
+
+
+def _pick_reply(custom: tuple[str, ...], defaults: tuple[str, ...]) -> str:
+    choices = [s.strip() for s in custom if isinstance(s, str) and s.strip()]
+    return random.choice(choices or defaults)
+
+
+def _format_cooldown_reply(custom: tuple[str, ...], left: int) -> str:
+    tpl = _pick_reply(custom, DEFAULT_COOLDOWN_LINES)
+    if "{seconds}" in tpl:
+        return tpl.replace("{seconds}", str(left))
+    return f"{tpl}（还需等待 {left} 秒）"
 
 
 class PolicyDenied(RuntimeError):
@@ -27,7 +62,7 @@ class PolicyConfig:
     admin_user_ids: tuple[str, ...] = ()
     allowed_groups: tuple[str, ...] = ()
     allowed_users: tuple[str, ...] = ()
-    max_concurrency: int = 2
+    max_concurrency: int = 1
     user_cooldown_sec: int = 45
     per_user_daily_limit: int = 5
     per_group_daily_limit: int = 20
@@ -35,6 +70,9 @@ class PolicyConfig:
     lease_ttl_sec: int = 300
     circuit_fail_threshold: int = 3
     circuit_cooldown_sec: int = 300
+    busy_lines: tuple[str, ...] = ()
+    cooldown_lines: tuple[str, ...] = ()
+    quota_lines: tuple[str, ...] = ()
 
 
 class SharedPolicyStore:
@@ -101,13 +139,13 @@ class SharedPolicyStore:
             if "*" in cfg.allowed_groups or group_id in cfg.allowed_groups:
                 return
             if cfg.allowed_groups:
-                raise PolicyDenied("当前群聊尚未加入精画白名单，请联系管理员配置。")
+                raise PolicyDenied("当前群聊尚未加入生图白名单，请联系管理员配置。")
             raise PolicyDenied("当前尚未配置允许使用的群白名单。")
         if "*" in cfg.allowed_users or (user_id and user_id in cfg.allowed_users):
             return
         if cfg.allowed_users:
-            raise PolicyDenied("你的账号暂未加入私聊精画白名单，请联系管理员配置。")
-        raise PolicyDenied("当前未开放普通用户私聊精画，请由管理员配置私聊白名单。")
+            raise PolicyDenied("你的账号暂未加入私聊生图白名单，请联系管理员配置。")
+        raise PolicyDenied("当前未开放普通用户私聊生图，请由管理员配置私聊白名单。")
 
     def reserve(
         self,
@@ -143,7 +181,7 @@ class SharedPolicyStore:
                 conn.execute("DELETE FROM active_leases WHERE expires_at <= ?", (ts,))
                 active_cnt = conn.execute("SELECT COUNT(*) FROM active_leases").fetchone()[0]
                 if active_cnt >= max(cfg.max_concurrency, 1):
-                    raise PolicyDenied("当前并发精画任务已满，请稍后再试。")
+                    raise PolicyDenied(_pick_reply(cfg.busy_lines, DEFAULT_BUSY_LINES))
 
                 # 3. 冷却检查（管理员豁免）
                 if not effective_admin and cfg.user_cooldown_sec > 0:
@@ -152,7 +190,7 @@ class SharedPolicyStore:
                     ).fetchone()
                     if cd and cd[0] > ts:
                         left = max(int(cd[0] - ts), 1)
-                        raise PolicyDenied(f"操作过于频繁，请在 {left} 秒后再试。")
+                        raise PolicyDenied(_format_cooldown_reply(cfg.cooldown_lines, left))
 
                 # 4. 三层日预算检查
                 def _get_used(stype: str, sid: str) -> int:
@@ -163,12 +201,12 @@ class SharedPolicyStore:
                     return int(r[0]) if r else 0
 
                 if _get_used("global", "all") >= max(cfg.global_daily_limit, 1):
-                    raise PolicyDenied("今天的全局精画预算已用完，请明天再试。")
+                    raise PolicyDenied(_pick_reply(cfg.quota_lines, DEFAULT_QUOTA_LINES))
                 if not effective_admin:
                     if _get_used("user", user_key) >= max(cfg.per_user_daily_limit, 1):
-                        raise PolicyDenied("你今天的精画次数已用完，请明天再试。")
+                        raise PolicyDenied(_pick_reply(cfg.quota_lines, DEFAULT_QUOTA_LINES))
                     if group_key and _get_used("group", group_key) >= max(cfg.per_group_daily_limit, 1):
-                        raise PolicyDenied("当前群聊今天的精画名额已用完，请明天再试。")
+                        raise PolicyDenied(_pick_reply(cfg.quota_lines, DEFAULT_QUOTA_LINES))
 
                 # 5. 原子记账与加锁
                 conn.execute(

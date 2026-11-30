@@ -144,4 +144,15 @@ async def extract_reference_images(chain: Iterable, work_dir: Path | None = None
             saved.append(await _download_http_image(raw_val, dst))
             continue
 
+        converter = getattr(part, "convert_to_file_path", None)
+        if callable(converter):
+            try:
+                converted = await converter()
+                conv_path = _file_uri_to_path(str(converted or "").strip())
+                if conv_path is not None and conv_path.is_file():
+                    saved.append(_decode_bytes_to_file(conv_path.read_bytes(), dst))
+                    continue
+            except Exception:
+                pass
+
     return saved

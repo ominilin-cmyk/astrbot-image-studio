@@ -135,9 +135,29 @@
     "default": 1
   },
   "max_concurrency": {
-    "description": "最大并发任务数",
+    "description": "最大并发任务数（默认 1 表示一次专注画一张，画着时新请求直接触发繁忙拒单不排队；改大可并行）",
     "type": "int",
-    "default": 2
+    "default": 1
+  },
+  "ack_lines": {
+    "description": "可选：开画接话随机话术列表（留空使用内置中性随机池；可填入多句贴合自身机器人人格）",
+    "type": "list",
+    "default": []
+  },
+  "busy_lines": {
+    "description": "可选：正在画/并发已满时的随机拒单话术列表（留空使用内置中性随机池；可填多句贴合自身人格）",
+    "type": "list",
+    "default": []
+  },
+  "cooldown_lines": {
+    "description": "可选：冷却期随机提示话术列表（支持 {seconds} 占位符；留空使用内置中性随机池）",
+    "type": "list",
+    "default": []
+  },
+  "quota_lines": {
+    "description": "可选：个人/群/全局日限额用完时的随机推辞话术列表（留空使用内置中性随机池）",
+    "type": "list",
+    "default": []
   },
   "user_cooldown_sec": {
     "description": "单用户冷却时间（秒，管理员豁免）",
