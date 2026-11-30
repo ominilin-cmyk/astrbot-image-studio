@@ -182,7 +182,8 @@ class ImageHarnessPlugin(Star):
 
         event.stop_event()
         if parsed.kind == "help":
-            await send_text(event, HELP_TEXT)
+            custom_help = str(self.cfg.get("help_text") or "").strip()
+            await send_text(event, custom_help or HELP_TEXT)
             return
 
         user_id = str(event.get_sender_id() or "")

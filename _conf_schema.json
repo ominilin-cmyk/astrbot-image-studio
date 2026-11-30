@@ -159,6 +159,11 @@
     "type": "list",
     "default": []
   },
+  "help_text": {
+    "description": "可选：自定义「生图帮助」回复文案（留空使用插件内置说明；填写后即时生效）",
+    "type": "text",
+    "default": ""
+  },
   "user_cooldown_sec": {
     "description": "单用户冷却时间（秒，管理员豁免）",
     "type": "int",
