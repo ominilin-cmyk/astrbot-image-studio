@@ -4,7 +4,7 @@ AstrBot Image Studio turns [AstrBot](https://github.com/AstrBotDevs/AstrBot) int
 
 It is also one of the very few AstrBot plugins with **native ChatGPT subscription image generation** via the official local [Codex CLI](https://github.com/openai/codex) (running inside a read-only sandbox with zero extra image API billing, optionally paired with a local SIWC Responses bridge for end-to-end subscription execution). Its planning brain and image artist are fully decoupled so you can freely mix Chinese-user favorites like **DeepSeek V4.1 Flash (1017)** (official API model ID `deepseek-flash`, native multimodal vision), **Google Gemini**, and **Alibaba DashScope Qwen** — plus OpenAI API or compatible relays — with no local GPU, no Docker, dual group/private allowlists, and strict custom-gateway key isolation. Visual guidelines and workflow ideas were gratefully inspired by [baoyu-skills](https://github.com/JimLiu/baoyu-skills), [awesome-gpt-image-2](https://github.com/freestylefly/awesome-gpt-image-2), and [PaperBanana](https://github.com/dwzhu-pku/PaperBanana) (all source code and templates are written from scratch; see [致谢与设计参考](#acknowledgements)).
 
-**当前版本 1.3.0** · **中文译名：AstrBot 精画工坊** · [开源协议 MIT](LICENSE) · [画面硬实力](#visual-quality) · [ChatGPT 订阅生图与混搭](#providers) · [指令与发图方式](#usage) · [手动安装](#manual-install) · [致谢与设计参考](#acknowledgements)
+**当前版本 1.3.1** · **中文译名：AstrBot 精画工坊** · [开源协议 MIT](LICENSE) · [画面硬实力](#visual-quality) · [ChatGPT 订阅生图与混搭](#providers) · [指令与发图方式](#usage) · [手动安装](#manual-install) · [致谢与设计参考](#acknowledgements)
 
 <a id="install-with-ai"></a>
 

@@ -98,7 +98,7 @@ class ImageHarnessFilter(filter.CustomFilter):
     PLUGIN_NAME,
     "ominilin-cmyk",
     "设计级多厂商 AstrBot 生图/改图工坊（海报零错字排版、二次元锁脸、ChatGPT 订阅直出生图 + DeepSeek/Gemini/Qwen 混搭、可自定义人格随机话术与双白名单）",
-    "1.3.0",
+    "1.3.1",
     PLUGIN_REPO,
 )
 class ImageHarnessPlugin(Star):
