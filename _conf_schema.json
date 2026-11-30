@@ -51,7 +51,7 @@
     "default": ""
   },
   "vlm_model": {
-    "description": "分类、规划与质检统一多模态模型 ID（如 gemini-4-neon / deepseek-flash / qwen3-vl-plus / gpt-4o / 订阅桥模型）",
+    "description": "分类、规划与质检统一多模态模型 ID（如 gemini-4-neon / deepseek-flash [官方指向 V4.1 Flash 1017] / qwen3-vl-plus / gpt-4o / 订阅桥模型）",
     "type": "string",
     "default": "gemini-4-neon"
   },
