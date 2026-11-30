@@ -229,6 +229,7 @@ python cli_eval.py --out ./eval_output --resolution 1K
 
 - **输入与参考图清洗**：自动剥离用户输入中的提示词注入前缀、代码块与链接；所有入站参考图均通过 Pillow 重新编码并剥离 EXIF 元数据。
 - **内容安全复核**：质检阶段自带硬性内容安全拦截，未通过的成图不会发出。
+- **自定义网关密钥隔离（防误发第三方）**：只有经过严格主机名校验的官方 HTTPS 端点（`generativelanguage.googleapis.com`、`api.openai.com`、`api.deepseek.com`、`dashscope*.aliyuncs.com` 及阿里云百炼官方业务空间域名）才允许留空自动读取各自单一厂商环境变量；填写任何自定义中转网关或反向代理时，插件强制要求单独填写该网关的 `vlm_api_key` / `image_api_key`（或专属密钥文件），严禁借用宿主机已有厂商环境变量或跨主机复用密钥，且所有携带凭证的 POST 请求均禁用 HTTP 3xx 自动重定向。
 - **密钥与余额保护**：所有错误日志自动脱敏屏蔽 API Key；缺失密钥或网关不支持某工具时自动退还配额且不触发熔断；上游连续故障达到阈值自动进入保护冷却。
 
 <a id="acknowledgements"></a>

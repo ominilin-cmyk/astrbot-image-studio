@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from urllib.parse import unquote
 
 from PIL import Image as PILImage
 
@@ -204,7 +205,8 @@ class TestMultiPlatformPluginReplay(unittest.TestCase):
                 img_msg = ev_wx.sent[1]
                 self.assertTrue(any(isinstance(c, AstrImage) for c in img_msg.chain))
                 img_comp = [c for c in img_msg.chain if isinstance(c, AstrImage)][0]
-                sent_path = Path(img_comp.file.replace("file:///", "")) if img_comp.file.startswith("file:///") else Path(img_comp.file)
+                raw_file = unquote(img_comp.file.replace("file:///", "")) if img_comp.file.startswith("file:///") else img_comp.file
+                sent_path = Path(raw_file)
                 self.assertTrue(sent_path.is_file())
                 with PILImage.open(sent_path) as final_img:
                     self.assertEqual(final_img.size, (1200, 1600))

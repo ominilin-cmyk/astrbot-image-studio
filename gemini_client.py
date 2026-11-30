@@ -16,6 +16,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import aiohttp
 from PIL import Image
@@ -28,6 +29,15 @@ DEFAULT_IMAGE_MODEL = "gemini-nano-banana-2.1"
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
 VALID_THINKING_LEVELS = {"low", "medium", "high"}
 THINKING_MODEL_TAGS = ("gemini-2.5", "gemini-3", "gemini-4", "3.8", "thinking")
+
+
+def _is_official_gemini_base(api_base: str) -> bool:
+    parts = urlsplit((api_base or "").strip())
+    if parts.scheme.lower() != "https" or parts.username or parts.password:
+        return False
+    host = (parts.hostname or "").rstrip(".").lower()
+    port = parts.port or 443
+    return host == "generativelanguage.googleapis.com" and port == 443
 
 
 class GeminiAPIError(RuntimeError):
@@ -69,22 +79,44 @@ def load_gemini_env(
             k, v = line.split("=", 1)
             parsed[k.strip()] = v.strip().strip('"').strip("'")
 
-    api_key = (
-        api_key_override.strip()
-        or os.environ.get("GEMINI_API_KEY", "").strip()
-        or parsed.get("GEMINI_API_KEY", "").strip()
-    )
+    api_base_from_override = api_base_override.strip()
+    api_base_from_env = os.environ.get("GEMINI_API_BASE", "").strip()
+    api_base_from_file = parsed.get("GEMINI_API_BASE", "").strip()
+    api_base = (
+        api_base_from_override
+        or api_base_from_env
+        or api_base_from_file
+        or DEFAULT_API_BASE
+    ).rstrip("/")
+
+    is_official = _is_official_gemini_base(api_base)
+    if api_key_override.strip():
+        api_key = api_key_override.strip()
+    elif is_official:
+        api_key = (
+            os.environ.get("GEMINI_API_KEY", "").strip()
+            or parsed.get("GEMINI_API_KEY", "").strip()
+        )
+    else:
+        # 自定义网关禁止借用环境变量里的官方 GEMINI_API_KEY；
+        # 仅当用户显式传入 api_key_override，或该自定义地址与密钥来自同一专属 env 文件时才允许。
+        file_pair_bound = (
+            bool(api_base_from_file)
+            and not api_base_from_override
+            and not api_base_from_env
+            and bool(parsed.get("GEMINI_API_KEY", "").strip())
+        )
+        api_key = parsed.get("GEMINI_API_KEY", "").strip() if file_pair_bound else ""
+
     if not api_key:
+        if not is_official:
+            host = urlsplit(api_base).hostname or api_base
+            raise GeminiConfigError(
+                f"检测到自定义 Gemini 网关（{host}）：出于安全考虑，禁止自动复用环境变量或默认厂商密钥，请为其单独填写 api_key。"
+            )
         raise GeminiConfigError(
             "尚未配置 GEMINI_API_KEY：请在 AstrBot 插件设置填写 api_key，或配置环境变量 GEMINI_API_KEY。"
         )
-
-    api_base = (
-        api_base_override.strip()
-        or os.environ.get("GEMINI_API_BASE", "").strip()
-        or parsed.get("GEMINI_API_BASE", "").strip()
-        or DEFAULT_API_BASE
-    ).rstrip("/")
 
     raw_thinking = (
         vlm_thinking_level_override.strip()
@@ -217,8 +249,15 @@ class GeminiClient:
                         headers=headers,
                         json=payload,
                         proxy=self.proxy,
+                        allow_redirects=False,
                     ) as resp:
                         raw = await resp.text()
+                        if 300 <= resp.status < 400:
+                            raise GeminiAPIError(
+                                f"Gemini HTTP {resp.status}: 拒绝跟随携带密钥的重定向响应",
+                                status=resp.status,
+                                retryable=False,
+                            )
                         if resp.status in RETRYABLE_STATUS:
                             err_msg = _redact(raw[:300], self.config.api_key)
                             last_err = GeminiAPIError(

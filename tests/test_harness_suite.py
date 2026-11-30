@@ -629,6 +629,110 @@ class TestImageStudioSuite(unittest.TestCase):
 
         asyncio.run(_run())
 
+    def test_custom_gateway_never_leaks_env_or_default_vendor_keys(self):
+        all_env = {
+            "GEMINI_API_KEY": "env-gemini-secret",
+            "OPENAI_API_KEY": "env-openai-secret",
+            "DEEPSEEK_API_KEY": "env-deepseek-secret",
+            "DASHSCOPE_API_KEY": "env-dashscope-secret",
+            "QWEN_API_KEY": "env-qwen-secret",
+        }
+        # 先在系统环境变量正常时创建临时目录，避免 clear=True 污染 Python 的 tempfile.tempdir 缓存
+        with tempfile.TemporaryDirectory() as tmp:
+            default_env = Path(tmp) / "official.env"
+            default_env.write_text("GEMINI_API_KEY=file-gemini-secret\n", encoding="utf-8")
+
+            with patch.dict(os.environ, all_env, clear=True):
+                # 1. 第三方中转/伪装域名/明文HTTP/非标端口/userinfo欺骗：留空 Key 时一律禁止借用环境变量
+                untrusted_bases = [
+                    ("openai_compat", "https://relay.example.com/v1"),
+                    ("openai_compat", "https://deepseek.evil.example/v1"),
+                    ("openai_compat", "https://evil.example/dashscope"),
+                    ("openai_compat", "https://api.openai.com@evil.example/v1"),
+                    ("openai_compat", "http://api.openai.com/v1"),
+                    ("openai_compat", "https://api.openai.com:8443/v1"),
+                    ("openai_responses", "http://127.0.0.1:18080/v1"),
+                    ("gemini_native", "https://gemini-proxy.example.com"),
+                ]
+                for prov, bad_base in untrusted_bases:
+                    with self.subTest(provider=prov, api_base=bad_base):
+                        with self.assertRaises(ProviderConfigError) as ctx:
+                            build_unified_config_from_plugin_cfg(
+                                {
+                                    "vlm_provider": prov,
+                                    "vlm_api_base": bad_base,
+                                    "image_provider": "codex_subscription",
+                                }
+                            )
+                        self.assertIn("自定义网关", str(ctx.exception))
+
+                # 2. 画师端使用自定义网关时，严禁借用环境变量或复用大脑官方端点密钥
+                with self.assertRaises(ProviderConfigError):
+                    build_unified_config_from_plugin_cfg(
+                        {
+                            "vlm_provider": "openai_compat",
+                            "vlm_api_base": "https://api.openai.com/v1",
+                            "image_provider": "openai_images",
+                            "image_api_base": "https://img-relay.example.com/v1",
+                        }
+                    )
+                with self.assertRaises(ProviderConfigError):
+                    build_unified_config_from_plugin_cfg(
+                        {
+                            "vlm_provider": "openai_compat",
+                            "vlm_api_base": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+                            "image_provider": "dashscope_qwen",
+                            "image_api_base": "https://dashscope.evil.example",
+                        }
+                    )
+
+                # 3. 单独为自定义网关填写专属 Key 时放行；画师同源可复用，异源不复用
+                same_relay = build_unified_config_from_plugin_cfg(
+                    {
+                        "vlm_provider": "openai_compat",
+                        "vlm_api_base": "https://relay.example.com/v1",
+                        "vlm_api_key": "relay-only-key",
+                        "image_provider": "openai_images",
+                        "image_api_base": "https://relay.example.com/v1",
+                    }
+                )
+                self.assertEqual(same_relay.vlm.api_key, "relay-only-key")
+                self.assertEqual(same_relay.image.api_key, "relay-only-key")
+
+                # 4. 自定义 Gemini 网关同样不得从默认 env 文件或环境变量借用官方 GEMINI_API_KEY
+                with self.assertRaises(ProviderConfigError):
+                    build_unified_config_from_plugin_cfg(
+                        {
+                            "vlm_provider": "gemini_native",
+                            "vlm_api_base": "https://gemini-proxy.example.com",
+                            "image_provider": "codex_subscription",
+                        },
+                        default_env_path=str(default_env),
+                    )
+                with self.assertRaises(GeminiConfigError):
+                    load_gemini_env(default_env, api_base_override="https://gemini-proxy.example.com")
+
+            # 5. 官方端点绝不跨厂商串用环境变量（如 OpenAI 官方不读 DEEPSEEK_API_KEY）
+            with patch.dict(os.environ, {"DEEPSEEK_API_KEY": "ds-only", "DASHSCOPE_API_KEY": "qwen-only"}, clear=True):
+                with self.assertRaises(ProviderConfigError):
+                    build_unified_config_from_plugin_cfg(
+                        {
+                            "vlm_provider": "openai_compat",
+                            "vlm_api_base": "https://api.openai.com/v1",
+                            "image_provider": "codex_subscription",
+                        }
+                    )
+                ds_ok = build_unified_config_from_plugin_cfg(
+                    {
+                        "vlm_provider": "openai_compat",
+                        "vlm_api_base": "https://api.deepseek.com/v1",
+                        "image_provider": "dashscope_qwen",
+                        "image_api_base": "https://dashscope.aliyuncs.com",
+                    }
+                )
+                self.assertEqual(ds_ok.vlm.api_key, "ds-only")
+                self.assertEqual(ds_ok.image.api_key, "qwen-only")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

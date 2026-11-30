@@ -19,10 +19,12 @@ import base64
 import io
 import json
 import os
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import aiohttp
 from PIL import Image
@@ -157,15 +159,71 @@ def _parse_key_file(path_str: str | Path | None) -> dict[str, str]:
     return parsed
 
 
-def _env_var_candidates(provider: str, api_base: str) -> tuple[str, ...]:
-    base_l = (api_base or "").lower()
+_DASHSCOPE_EXACT_HOSTS = frozenset(
+    {
+        "dashscope.aliyuncs.com",
+        "dashscope-intl.aliyuncs.com",
+        "dashscope-us.aliyuncs.com",
+    }
+)
+_DASHSCOPE_MAAS_RE = re.compile(
+    r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:cn-beijing|cn-shanghai|ap-southeast-1|us-west-1)\.maas\.aliyuncs\.com$"
+)
+
+
+def _parse_origin(url: str) -> tuple[str, str, int] | None:
+    raw = (url or "").strip()
+    if not raw:
+        return None
+    parts = urlsplit(raw)
+    scheme = parts.scheme.lower()
+    if scheme not in {"http", "https"}:
+        return None
+    if parts.username or parts.password:
+        return None
+    host = (parts.hostname or "").rstrip(".").lower()
+    if not host:
+        return None
+    try:
+        port = parts.port or (443 if scheme == "https" else 80)
+    except ValueError:
+        return None
+    return scheme, host, port
+
+
+def _is_loopback_url(url: str) -> bool:
+    origin = _parse_origin(url)
+    return bool(origin and origin[1] in {"127.0.0.1", "localhost", "::1"})
+
+
+def _is_dashscope_official_host(host: str) -> bool:
+    return host in _DASHSCOPE_EXACT_HOSTS or bool(_DASHSCOPE_MAAS_RE.match(host))
+
+
+def _official_env_vars(provider: str, api_base: str) -> tuple[str, ...]:
+    """仅对经过严格 Origin 校验的官方受信任端点返回对应的单一厂商环境变量；自定义网关一律返回空元组。"""
+    origin = _parse_origin(api_base)
+    if origin is None:
+        return ()
+    scheme, host, port = origin
+    if scheme != "https" or port != 443:
+        return ()
     if provider == "gemini_native":
-        return ("GEMINI_API_KEY",)
-    if provider == "dashscope_qwen" or "dashscope" in base_l or "aliyuncs.com" in base_l:
-        return ("DASHSCOPE_API_KEY", "QWEN_API_KEY", "OPENAI_API_KEY")
-    if "deepseek" in base_l:
-        return ("DEEPSEEK_API_KEY", "OPENAI_API_KEY")
-    return ("OPENAI_API_KEY", "DEEPSEEK_API_KEY", "DASHSCOPE_API_KEY")
+        return ("GEMINI_API_KEY",) if host == "generativelanguage.googleapis.com" else ()
+    if provider == "dashscope_qwen":
+        return ("DASHSCOPE_API_KEY", "QWEN_API_KEY") if _is_dashscope_official_host(host) else ()
+    if provider in {"openai_compat", "openai_responses", "openai_images", "openai_responses_image"}:
+        if host == "api.openai.com":
+            return ("OPENAI_API_KEY",)
+        if provider == "openai_compat" and host == "api.deepseek.com":
+            return ("DEEPSEEK_API_KEY",)
+        if provider == "openai_compat" and _is_dashscope_official_host(host):
+            return ("DASHSCOPE_API_KEY", "QWEN_API_KEY")
+    return ()
+
+
+def is_official_endpoint(provider: str, api_base: str) -> bool:
+    return bool(_official_env_vars(provider, api_base))
 
 
 def _resolve_api_key(
@@ -178,16 +236,26 @@ def _resolve_api_key(
 ) -> str:
     if explicit_key and explicit_key.strip():
         return explicit_key.strip()
-    candidates = _env_var_candidates(provider, api_base)
+
+    official_vars = _official_env_vars(provider, api_base)
     parsed = _parse_key_file(env_file)
-    for var_name in candidates:
+
+    # 仅官方受信任端点才允许从宿主机环境变量自动读取对应厂商的密钥，防止把已有密钥误发给自定义第三方网关
+    for var_name in official_vars:
         val = os.environ.get(var_name, "").strip()
         if val:
             return val
-    for var_name in (*candidates, "api_key", "API_KEY"):
-        val = parsed.get(var_name, "").strip()
-        if val:
-            return val
+
+    # 若用户显式指定了该端点的专属密钥文件（env_file），可从该文件内读取对应键
+    if parsed:
+        file_keys = (*official_vars, "api_key", "API_KEY") if official_vars else (
+            "api_key", "API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "DASHSCOPE_API_KEY", "QWEN_API_KEY",
+        )
+        for var_name in file_keys:
+            val = parsed.get(var_name, "").strip()
+            if val:
+                return val
+
     if fallback_key and fallback_key.strip():
         return fallback_key.strip()
     return ""
@@ -246,18 +314,10 @@ def _guess_mime_from_bytes(raw: bytes, fallback: str = "image/png") -> str:
     return fallback
 
 
-def _is_same_vendor_family(p1: str, b1: str, p2: str, b2: str) -> bool:
-    if p1 == p2:
-        return True
-    if {p1, p2} <= {"openai_compat", "openai_responses", "openai_images", "openai_responses_image"}:
-        h1 = (b1 or "").split("//")[-1].split("/")[0].lower()
-        h2 = (b2 or "").split("//")[-1].split("/")[0].lower()
-        return bool(h1 and h1 == h2)
-    if "dashscope" in (b1 or "").lower() and p2 == "dashscope_qwen":
-        return True
-    if p1 == "dashscope_qwen" and "dashscope" in (b2 or "").lower():
-        return True
-    return False
+def _is_same_origin(b1: str, b2: str) -> bool:
+    o1 = _parse_origin(b1)
+    o2 = _parse_origin(b2)
+    return bool(o1 is not None and o1 == o2)
 
 
 def build_unified_config_from_plugin_cfg(
@@ -265,7 +325,7 @@ def build_unified_config_from_plugin_cfg(
     *,
     default_env_path: str = "",
 ) -> UnifiedClientConfig:
-    """将 AstrBot 插件配置字典解析为大脑端 + 画师端统一配置（空白默认不读取任何硬编码路径）。"""
+    """将 AstrBot 插件配置字典解析为大脑端 + 画师端统一配置（自定义网关严禁借用环境变量或默认厂商密钥）。"""
     vlm_provider = str(cfg.get("vlm_provider") or "gemini_native").strip().lower()
     if vlm_provider not in VALID_VLM_PROVIDERS:
         raise ProviderConfigError(f"不支持的规划/质检协议 vlm_provider={vlm_provider}")
@@ -282,24 +342,49 @@ def build_unified_config_from_plugin_cfg(
     legacy_api_base = str(cfg.get("api_base") or "").strip()
 
     # 1. 大脑端（VLM）
-    vlm_env_file = str(cfg.get("vlm_env_file_path") or "").strip() or (
-        legacy_env_file if vlm_provider == "gemini_native" else ""
+    vlm_explicit_env_file = str(cfg.get("vlm_env_file_path") or "").strip()
+    vlm_explicit_base = str(cfg.get("vlm_api_base") or "").strip()
+    vlm_provisional_base = (
+        vlm_explicit_base
+        or (legacy_api_base if vlm_provider == "gemini_native" else "")
+        or DEFAULT_BASES[vlm_provider]
+    ).rstrip("/")
+    vlm_is_official_provisional = is_official_endpoint(vlm_provider, vlm_provisional_base)
+
+    # 自定义网关绝不自动读取共享兜底的 env_file_path（仅官方端点或用户显式填写 vlm_env_file_path 时才读文件）
+    vlm_env_file = vlm_explicit_env_file or (
+        legacy_env_file if (vlm_provider == "gemini_native" and vlm_is_official_provisional) else ""
     )
     vlm_parsed = _parse_key_file(vlm_env_file)
     vlm_base = (
-        str(cfg.get("vlm_api_base") or "").strip()
+        vlm_explicit_base
         or (legacy_api_base if vlm_provider == "gemini_native" else "")
         or (vlm_parsed.get("GEMINI_API_BASE", "").strip() if vlm_provider == "gemini_native" else "")
         or DEFAULT_BASES[vlm_provider]
     ).rstrip("/")
+    vlm_is_official = is_official_endpoint(vlm_provider, vlm_base)
+    if not vlm_is_official and not vlm_explicit_env_file:
+        vlm_env_file = ""
+
+    vlm_explicit_key = str(cfg.get("vlm_api_key") or "").strip()
+    if not vlm_explicit_key and vlm_provider == "gemini_native":
+        # 仅当指向官方地址，或用户通过旧字段 api_base + api_key 成对配置时，才接受共享 api_key
+        if vlm_is_official or (not vlm_explicit_base and bool(legacy_api_base)):
+            vlm_explicit_key = legacy_api_key
 
     vlm_key = _resolve_api_key(
-        explicit_key=str(cfg.get("vlm_api_key") or "").strip() or (legacy_api_key if vlm_provider == "gemini_native" else ""),
+        explicit_key=vlm_explicit_key,
         env_file=vlm_env_file,
         provider=vlm_provider,
         api_base=vlm_base,
     )
     if not vlm_key:
+        if not vlm_is_official:
+            host = (urlsplit(vlm_base).hostname or vlm_base)
+            raise ProviderConfigError(
+                f"检测到规划/质检端使用自定义网关（{host}）：出于安全考虑，禁止自动复用环境变量或默认厂商密钥。"
+                "请在插件设置中为该网关单独填写 vlm_api_key（或 vlm_env_file_path）。"
+            )
         raise ProviderConfigError(
             f"尚未配置规划/质检模型（{vlm_provider}）的 API Key：请在 AstrBot 插件设置填写 vlm_api_key（或 api_key），或配置对应环境变量。"
         )
@@ -314,32 +399,55 @@ def build_unified_config_from_plugin_cfg(
         or (vlm_parsed.get("GEMINI_DEFAULT_VLM_THINKING_LEVEL", "").strip().lower() if vlm_provider == "gemini_native" else "")
         or DEFAULT_VLM_THINKING_LEVEL
     )
-    vlm_proxy = str(cfg.get("vlm_proxy") or "").strip() or (None if "127.0.0.1" in vlm_base or "localhost" in vlm_base else shared_proxy)
+    vlm_proxy = str(cfg.get("vlm_proxy") or "").strip() or (None if _is_loopback_url(vlm_base) else shared_proxy)
 
     # 2. 画师端（Image）
-    img_env_file = str(cfg.get("image_env_file_path") or "").strip() or (
-        legacy_env_file if image_provider == "gemini_native" else ""
+    img_explicit_env_file = str(cfg.get("image_env_file_path") or "").strip()
+    img_explicit_base = str(cfg.get("image_api_base") or "").strip()
+    img_provisional_base = (
+        img_explicit_base
+        or (legacy_api_base if image_provider == "gemini_native" else "")
+        or DEFAULT_BASES[image_provider]
+    ).rstrip("/")
+    img_is_official_provisional = is_official_endpoint(image_provider, img_provisional_base)
+
+    img_env_file = img_explicit_env_file or (
+        legacy_env_file if (image_provider == "gemini_native" and img_is_official_provisional) else ""
     )
     img_parsed = _parse_key_file(img_env_file)
     img_base = (
-        str(cfg.get("image_api_base") or "").strip()
+        img_explicit_base
         or (legacy_api_base if image_provider == "gemini_native" else "")
         or (img_parsed.get("GEMINI_API_BASE", "").strip() if image_provider == "gemini_native" else "")
         or DEFAULT_BASES[image_provider]
     ).rstrip("/")
+    img_is_official = is_official_endpoint(image_provider, img_base)
+    if not img_is_official and not img_explicit_env_file:
+        img_env_file = ""
 
     if image_provider == "codex_subscription":
         img_key = ""
     else:
-        reuse_vlm_key = vlm_key if _is_same_vendor_family(vlm_provider, vlm_base, image_provider, img_base) else ""
+        # 仅当大脑端与画师端严格同源（scheme + host + port 完全一致）才允许画师留空复用大脑密钥
+        reuse_vlm_key = vlm_key if _is_same_origin(vlm_base, img_base) else ""
+        img_explicit_key = str(cfg.get("image_api_key") or "").strip()
+        if not img_explicit_key and image_provider == "gemini_native":
+            if img_is_official or (not img_explicit_base and bool(legacy_api_base)):
+                img_explicit_key = legacy_api_key
         img_key = _resolve_api_key(
-            explicit_key=str(cfg.get("image_api_key") or "").strip() or (legacy_api_key if image_provider == "gemini_native" else ""),
+            explicit_key=img_explicit_key,
             env_file=img_env_file,
             provider=image_provider,
             api_base=img_base,
             fallback_key=reuse_vlm_key,
         )
         if not img_key:
+            if not img_is_official:
+                host = (urlsplit(img_base).hostname or img_base)
+                raise ProviderConfigError(
+                    f"检测到生图端使用自定义网关（{host}）：出于安全考虑，禁止自动复用环境变量或默认厂商密钥。"
+                    "请在插件设置中为该网关单独填写 image_api_key（或 image_env_file_path）。"
+                )
             raise ProviderConfigError(
                 f"尚未配置生图模型（{image_provider}）的 API Key：请在 AstrBot 插件设置填写 image_api_key，或配置对应环境变量。"
             )
@@ -353,7 +461,7 @@ def build_unified_config_from_plugin_cfg(
     else:
         img_model = raw_img_model or GEMINI_DEFAULT_IMAGE_MODEL
     img_quality = str(cfg.get("image_quality") or "auto").strip().lower() or "auto"
-    img_proxy = str(cfg.get("image_proxy") or "").strip() or (None if "127.0.0.1" in img_base or "localhost" in img_base else shared_proxy)
+    img_proxy = str(cfg.get("image_proxy") or "").strip() or (None if _is_loopback_url(img_base) else shared_proxy)
 
     return UnifiedClientConfig(
         vlm=VLMProviderConfig(
@@ -432,13 +540,25 @@ class UnifiedModelClient:
     ) -> dict[str, Any]:
         delay = 1.5
         last_err: Exception | None = None
-        is_local = "127.0.0.1" in url or "localhost" in url
+        is_local = _is_loopback_url(url)
         timeout = aiohttp.ClientTimeout(total=timeout_sec)
         async with aiohttp.ClientSession(timeout=timeout, trust_env=not is_local) as session:
             for attempt in range(self.max_retries + 1):
                 try:
-                    async with session.post(url, headers=headers, json=payload, proxy=proxy) as resp:
+                    async with session.post(
+                        url,
+                        headers=headers,
+                        json=payload,
+                        proxy=proxy,
+                        allow_redirects=False,
+                    ) as resp:
                         raw = await resp.text()
+                        if 300 <= resp.status < 400:
+                            raise ProviderAPIError(
+                                f"HTTP {resp.status}: 拒绝跟随携带密钥的重定向响应",
+                                status=resp.status,
+                                retryable=False,
+                            )
                         if resp.status in RETRYABLE_STATUS:
                             err_msg = _redact(raw[:300], secret)
                             last_err = ProviderAPIError(
@@ -800,9 +920,22 @@ class UnifiedModelClient:
 
             headers = {"Authorization": f"Bearer {self.config.image.api_key}"}
             timeout = aiohttp.ClientTimeout(total=timeout_sec)
-            async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
-                async with session.post(url, headers=headers, data=form, proxy=self.config.image.proxy) as resp:
+            is_local = _is_loopback_url(url)
+            async with aiohttp.ClientSession(timeout=timeout, trust_env=not is_local) as session:
+                async with session.post(
+                    url,
+                    headers=headers,
+                    data=form,
+                    proxy=self.config.image.proxy,
+                    allow_redirects=False,
+                ) as resp:
                     raw = await resp.text()
+                    if 300 <= resp.status < 400:
+                        raise ProviderAPIError(
+                            f"OpenAI Images Edit HTTP {resp.status}: 拒绝跟随携带密钥的重定向响应",
+                            status=resp.status,
+                            retryable=False,
+                        )
                     if resp.status >= 400:
                         raise ProviderAPIError(
                             f"OpenAI Images Edit HTTP {resp.status}: {_redact(raw[:400], self.config.image.api_key)}",

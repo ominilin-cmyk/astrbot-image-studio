@@ -41,7 +41,7 @@
     "default": ""
   },
   "vlm_api_key": {
-    "description": "大脑端 API Key（留空按环境变量、下方 api_key 或 env_file_path 读取）",
+    "description": "大脑端 API Key（仅官方默认域名可留空读对应环境变量；若填写自定义网关/中转站，出于防泄漏考虑必须在此或 vlm_env_file_path 单独填写）",
     "type": "string",
     "default": ""
   },
@@ -73,7 +73,7 @@
     "default": ""
   },
   "image_api_key": {
-    "description": "画师端 API Key（与大脑端同厂商/同域名时留空自动复用；codex_subscription 无需填写）",
+    "description": "画师端 API Key（同源网关留空可复用大脑 Key，官方域名可读对应环境变量；自定义第三方网关必须单独填写；codex_subscription 无需填写）",
     "type": "string",
     "default": ""
   },
