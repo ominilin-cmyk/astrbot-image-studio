@@ -1,0 +1,4705 @@
+{
+  "schema_version": "2.0.0",
+  "tier": "primary",
+  "count": 136,
+  "palettes": [
+    {
+      "palette_id": "baoyu_cover_cool",
+      "name": "baoyu_cover cool",
+      "palette_table": [
+        {
+          "Role": "Primary 1",
+          "Color": "Engineering Blue",
+          "Hex": "#2563EB"
+        },
+        {
+          "Role": "Primary 2",
+          "Color": "Navy Blue",
+          "Hex": "#1E3A5F"
+        },
+        {
+          "Role": "Primary 3",
+          "Color": "Cyan",
+          "Hex": "#06B6D4"
+        },
+        {
+          "Role": "Background",
+          "Color": "Light Gray",
+          "Hex": "#F8F9FA"
+        },
+        {
+          "Role": "Background Alt",
+          "Color": "Blueprint Off-White",
+          "Hex": "#FAF8F5"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Amber",
+          "Hex": "#F59E0B"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Light Blue",
+          "Hex": "#BFDBFE"
+        }
+      ],
+      "hex_list": [
+        "#2563EB",
+        "#1E3A5F",
+        "#06B6D4",
+        "#F8F9FA",
+        "#FAF8F5",
+        "#F59E0B",
+        "#BFDBFE"
+      ],
+      "lightness_mode": "mixed",
+      "best_for": "Architecture, system design, API, technical documentation, engineering, data analysis",
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-cover-image/references/palettes/cool.md"
+      }
+    },
+    {
+      "palette_id": "baoyu_cover_dark",
+      "name": "baoyu_cover dark",
+      "palette_table": [
+        {
+          "Role": "Primary 1",
+          "Color": "Electric Purple",
+          "Hex": "#8B5CF6"
+        },
+        {
+          "Role": "Primary 2",
+          "Color": "Cyan Blue",
+          "Hex": "#06B6D4"
+        },
+        {
+          "Role": "Primary 3",
+          "Color": "Magenta Pink",
+          "Hex": "#EC4899"
+        },
+        {
+          "Role": "Background",
+          "Color": "Deep Purple-Black",
+          "Hex": "#0A0A0A"
+        },
+        {
+          "Role": "Background Alt",
+          "Color": "Rich Navy",
+          "Hex": "#1A1A2E"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Amber",
+          "Hex": "#F59E0B"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Pure White",
+          "Hex": "#FFFFFF"
+        }
+      ],
+      "hex_list": [
+        "#8B5CF6",
+        "#06B6D4",
+        "#EC4899",
+        "#0A0A0A",
+        "#1A1A2E",
+        "#F59E0B",
+        "#FFFFFF"
+      ],
+      "lightness_mode": "mixed",
+      "best_for": "Entertainment, premium brands, cinematic storytelling, dark mode, gaming, night themes",
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-cover-image/references/palettes/dark.md"
+      }
+    },
+    {
+      "palette_id": "baoyu_cover_duotone",
+      "name": "baoyu_cover duotone",
+      "palette_table": [
+        {
+          "Role": "Primary 1",
+          "Color": "Burnt Orange",
+          "Hex": "#E8751A"
+        },
+        {
+          "Role": "Primary 2",
+          "Color": "Deep Teal",
+          "Hex": "#0A6E6E"
+        },
+        {
+          "Role": "Background",
+          "Color": "Off-Black",
+          "Hex": "#121212"
+        },
+        {
+          "Role": "Background Alt",
+          "Color": "Dark Charcoal",
+          "Hex": "#1E1E1E"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Warm Cream",
+          "Hex": "#F5E6D0"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Amber Highlight",
+          "Hex": "#F4A623"
+        }
+      ],
+      "hex_list": [
+        "#E8751A",
+        "#0A6E6E",
+        "#121212",
+        "#1E1E1E",
+        "#F5E6D0",
+        "#F4A623",
+        "#C0392B",
+        "#1A3A5C",
+        "#D4A843",
+        "#6B3FA0",
+        "#2ECC71",
+        "#C2185B",
+        "#00BCD4",
+        "#DC143C",
+        "#0D1B2A"
+      ],
+      "lightness_mode": "mixed",
+      "best_for": "Movie posters, album covers, concert prints, dramatic announcements, cinematic content, bold branding, editorial covers, artistic campaigns",
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-cover-image/references/palettes/duotone.md"
+      }
+    },
+    {
+      "palette_id": "baoyu_cover_earth",
+      "name": "baoyu_cover earth",
+      "palette_table": [
+        {
+          "Role": "Primary 1",
+          "Color": "Forest Green",
+          "Hex": "#276749"
+        },
+        {
+          "Role": "Primary 2",
+          "Color": "Sage",
+          "Hex": "#9AE6B4"
+        },
+        {
+          "Role": "Primary 3",
+          "Color": "Earth Brown",
+          "Hex": "#744210"
+        },
+        {
+          "Role": "Background",
+          "Color": "Sand Beige",
+          "Hex": "#F5E6D3"
+        },
+        {
+          "Role": "Background Alt",
+          "Color": "Sky Blue",
+          "Hex": "#E0F2FE"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Sunset Orange",
+          "Hex": "#ED8936"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Water Blue",
+          "Hex": "#63B3ED"
+        }
+      ],
+      "hex_list": [
+        "#276749",
+        "#9AE6B4",
+        "#744210",
+        "#F5E6D3",
+        "#E0F2FE",
+        "#ED8936",
+        "#63B3ED"
+      ],
+      "lightness_mode": "light",
+      "best_for": "Nature, wellness, eco, organic, travel, sustainability, outdoor topics, slow living",
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-cover-image/references/palettes/earth.md"
+      }
+    },
+    {
+      "palette_id": "baoyu_cover_elegant",
+      "name": "baoyu_cover elegant",
+      "palette_table": [
+        {
+          "Role": "Primary 1",
+          "Color": "Soft Coral",
+          "Hex": "#E8A598"
+        },
+        {
+          "Role": "Primary 2",
+          "Color": "Muted Teal",
+          "Hex": "#5B8A8A"
+        },
+        {
+          "Role": "Primary 3",
+          "Color": "Dusty Rose",
+          "Hex": "#D4A5A5"
+        },
+        {
+          "Role": "Background",
+          "Color": "Warm Cream",
+          "Hex": "#F5F0E6"
+        },
+        {
+          "Role": "Background Alt",
+          "Color": "Soft Beige",
+          "Hex": "#F0EBE0"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Gold",
+          "Hex": "#C9A962"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Copper",
+          "Hex": "#B87333"
+        }
+      ],
+      "hex_list": [
+        "#E8A598",
+        "#5B8A8A",
+        "#D4A5A5",
+        "#F5F0E6",
+        "#F0EBE0",
+        "#C9A962",
+        "#B87333"
+      ],
+      "lightness_mode": "light",
+      "best_for": "Business, professional, thought leadership, luxury, corporate communications",
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-cover-image/references/palettes/elegant.md"
+      }
+    },
+    {
+      "palette_id": "baoyu_cover_macaron",
+      "name": "baoyu_cover macaron",
+      "palette_table": [
+        {
+          "Role": "Primary 1",
+          "Color": "Sky Blue",
+          "Hex": "#A8D8EA"
+        },
+        {
+          "Role": "Primary 2",
+          "Color": "Mint Green",
+          "Hex": "#B5E5CF"
+        },
+        {
+          "Role": "Primary 3",
+          "Color": "Lavender",
+          "Hex": "#D5C6E0"
+        },
+        {
+          "Role": "Background",
+          "Color": "Warm Cream",
+          "Hex": "#F5F0E8"
+        },
+        {
+          "Role": "Background Alt",
+          "Color": "Peach",
+          "Hex": "#FFD5C2"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Coral Red",
+          "Hex": "#E8655A"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Deep Charcoal",
+          "Hex": "#2D2D2D"
+        }
+      ],
+      "hex_list": [
+        "#A8D8EA",
+        "#B5E5CF",
+        "#D5C6E0",
+        "#F5F0E8",
+        "#FFD5C2",
+        "#E8655A",
+        "#2D2D2D"
+      ],
+      "lightness_mode": "mixed",
+      "best_for": "Educational content, knowledge sharing, concept explainers, tutorials, tech summaries, onboarding materials",
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-cover-image/references/palettes/macaron.md"
+      }
+    },
+    {
+      "palette_id": "baoyu_cover_mono",
+      "name": "baoyu_cover mono",
+      "palette_table": [
+        {
+          "Role": "Primary 1",
+          "Color": "Pure Black",
+          "Hex": "#000000"
+        },
+        {
+          "Role": "Primary 2",
+          "Color": "Near Black",
+          "Hex": "#1F1F1F"
+        },
+        {
+          "Role": "Primary 3",
+          "Color": "Dark Gray",
+          "Hex": "#374151"
+        },
+        {
+          "Role": "Background",
+          "Color": "White",
+          "Hex": "#FFFFFF"
+        },
+        {
+          "Role": "Background Alt",
+          "Color": "Off-White",
+          "Hex": "#FAFAFA"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Content-derived single color",
+          "Hex": "-"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Medium Gray",
+          "Hex": "#9CA3AF"
+        }
+      ],
+      "hex_list": [
+        "#000000",
+        "#1F1F1F",
+        "#374151",
+        "#FFFFFF",
+        "#FAFAFA",
+        "#9CA3AF"
+      ],
+      "lightness_mode": "mixed",
+      "best_for": "Zen, focus, essential concepts, pure, simple, minimalist philosophy, clean design",
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-cover-image/references/palettes/mono.md"
+      }
+    },
+    {
+      "palette_id": "baoyu_cover_pastel",
+      "name": "baoyu_cover pastel",
+      "palette_table": [
+        {
+          "Role": "Primary 1",
+          "Color": "Soft Pink",
+          "Hex": "#FFB6C1"
+        },
+        {
+          "Role": "Primary 2",
+          "Color": "Mint",
+          "Hex": "#98D8C8"
+        },
+        {
+          "Role": "Primary 3",
+          "Color": "Lavender",
+          "Hex": "#C8A2C8"
+        },
+        {
+          "Role": "Background",
+          "Color": "White",
+          "Hex": "#FFFFFF"
+        },
+        {
+          "Role": "Background Alt",
+          "Color": "Light Cream",
+          "Hex": "#FFF8E7"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Butter Yellow",
+          "Hex": "#FFFACD"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Sky Blue",
+          "Hex": "#BEE3F8"
+        }
+      ],
+      "hex_list": [
+        "#FFB6C1",
+        "#98D8C8",
+        "#C8A2C8",
+        "#FFFFFF",
+        "#FFF8E7",
+        "#FFFACD",
+        "#BEE3F8"
+      ],
+      "lightness_mode": "light",
+      "best_for": "Fantasy, children, gentle content, creative, whimsical, casual, beginner guides",
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-cover-image/references/palettes/pastel.md"
+      }
+    },
+    {
+      "palette_id": "baoyu_cover_retro",
+      "name": "baoyu_cover retro",
+      "palette_table": [
+        {
+          "Role": "Primary 1",
+          "Color": "Coral Red",
+          "Hex": "#E07A5F"
+        },
+        {
+          "Role": "Primary 2",
+          "Color": "Mint Green",
+          "Hex": "#81B29A"
+        },
+        {
+          "Role": "Primary 3",
+          "Color": "Mustard Yellow",
+          "Hex": "#F2CC8F"
+        },
+        {
+          "Role": "Primary 4",
+          "Color": "Dark Maroon",
+          "Hex": "#5D3A3A"
+        },
+        {
+          "Role": "Background",
+          "Color": "Cream Off-White",
+          "Hex": "#F5F0E6"
+        },
+        {
+          "Role": "Background Alt",
+          "Color": "Aged Paper",
+          "Hex": "#F5E6D3"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Burnt Orange",
+          "Hex": "#D4764A"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Rock Blue",
+          "Hex": "#577590"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Vintage Gold",
+          "Hex": "#C9A227"
+        },
+        {
+          "Role": "Accent 4",
+          "Color": "Faded Teal",
+          "Hex": "#2F7373"
+        }
+      ],
+      "hex_list": [
+        "#E07A5F",
+        "#81B29A",
+        "#F2CC8F",
+        "#5D3A3A",
+        "#F5F0E6",
+        "#F5E6D3",
+        "#D4764A",
+        "#577590",
+        "#C9A227",
+        "#2F7373"
+      ],
+      "lightness_mode": "light",
+      "best_for": "History, vintage, retro, classic, exploration, retrospectives, throwback content, creative proposals, educational",
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-cover-image/references/palettes/retro.md"
+      }
+    },
+    {
+      "palette_id": "baoyu_cover_vivid",
+      "name": "baoyu_cover vivid",
+      "palette_table": [
+        {
+          "Role": "Primary 1",
+          "Color": "Bright Red",
+          "Hex": "#EF4444"
+        },
+        {
+          "Role": "Primary 2",
+          "Color": "Neon Green",
+          "Hex": "#22C55E"
+        },
+        {
+          "Role": "Primary 3",
+          "Color": "Electric Blue",
+          "Hex": "#3B82F6"
+        },
+        {
+          "Role": "Background",
+          "Color": "Light Blue",
+          "Hex": "#EFF6FF"
+        },
+        {
+          "Role": "Background Alt",
+          "Color": "Soft Lavender",
+          "Hex": "#F5F3FF"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Bright Orange",
+          "Hex": "#FB923C"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Vivid Yellow",
+          "Hex": "#FACC15"
+        }
+      ],
+      "hex_list": [
+        "#EF4444",
+        "#22C55E",
+        "#3B82F6",
+        "#EFF6FF",
+        "#F5F3FF",
+        "#FB923C",
+        "#FACC15"
+      ],
+      "lightness_mode": "light",
+      "best_for": "Product launch, gaming, promotion, event, marketing, announcements, brand showcases",
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-cover-image/references/palettes/vivid.md"
+      }
+    },
+    {
+      "palette_id": "baoyu_cover_warm",
+      "name": "baoyu_cover warm",
+      "palette_table": [
+        {
+          "Role": "Primary 1",
+          "Color": "Warm Orange",
+          "Hex": "#ED8936"
+        },
+        {
+          "Role": "Primary 2",
+          "Color": "Golden Yellow",
+          "Hex": "#F6AD55"
+        },
+        {
+          "Role": "Primary 3",
+          "Color": "Terracotta",
+          "Hex": "#C05621"
+        },
+        {
+          "Role": "Background",
+          "Color": "Cream",
+          "Hex": "#FFFAF0"
+        },
+        {
+          "Role": "Background Alt",
+          "Color": "Soft Peach",
+          "Hex": "#FED7AA"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Deep Brown",
+          "Hex": "#744210"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Soft Red",
+          "Hex": "#E53E3E"
+        }
+      ],
+      "hex_list": [
+        "#ED8936",
+        "#F6AD55",
+        "#C05621",
+        "#FFFAF0",
+        "#FED7AA",
+        "#744210",
+        "#E53E3E"
+      ],
+      "lightness_mode": "light",
+      "best_for": "Personal growth, lifestyle, education, human stories, emotion, community",
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-cover-image/references/palettes/warm.md"
+      }
+    },
+    {
+      "palette_id": "baoyu_xhs_macaron",
+      "name": "baoyu_xhs Macaron Palette",
+      "palette_table": [],
+      "hex_list": [
+        "#F5F0E8",
+        "#2C3E50",
+        "#6B6B6B",
+        "#A8D8EA",
+        "#D5C6E0",
+        "#B5E5CF",
+        "#F8D5C4",
+        "#E8655A"
+      ],
+      "lightness_mode": "mixed",
+      "best_for": "",
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-xhs-images/references/palettes/macaron.md"
+      }
+    },
+    {
+      "palette_id": "baoyu_xhs_neon",
+      "name": "baoyu_xhs Neon Palette",
+      "palette_table": [],
+      "hex_list": [
+        "#1A1025",
+        "#F0F0F0",
+        "#B8B8D4",
+        "#00F5FF",
+        "#FF00FF",
+        "#39FF14",
+        "#FF6EC7",
+        "#FFFF00"
+      ],
+      "lightness_mode": "mixed",
+      "best_for": "",
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-xhs-images/references/palettes/neon.md"
+      }
+    },
+    {
+      "palette_id": "baoyu_xhs_warm",
+      "name": "baoyu_xhs Warm Palette",
+      "palette_table": [],
+      "hex_list": [
+        "#FFECD2",
+        "#744210",
+        "#9C6644",
+        "#ED8936",
+        "#C05621",
+        "#F6AD55",
+        "#D4A09A",
+        "#A0522D"
+      ],
+      "lightness_mode": "light",
+      "best_for": "",
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-xhs-images/references/palettes/warm.md"
+      }
+    },
+    {
+      "palette_id": "baoyu_article_macaron",
+      "name": "baoyu_article macaron",
+      "palette_table": [],
+      "hex_list": [
+        "#F5F0E8",
+        "#2D2D2D",
+        "#A8D8EA",
+        "#B5E5CF",
+        "#D5C6E0",
+        "#FFD5C2",
+        "#E8655A",
+        "#6B6B6B"
+      ],
+      "lightness_mode": "mixed",
+      "best_for": "Educational content, knowledge sharing, concept explainers, tutorials, tech summaries, onboarding materials",
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/palettes/macaron.md"
+      }
+    },
+    {
+      "palette_id": "baoyu_article_mono-ink",
+      "name": "baoyu_article mono-ink",
+      "palette_table": [],
+      "hex_list": [
+        "#FFFFFF",
+        "#1A1A1A",
+        "#E8655A",
+        "#5FA8A8",
+        "#9B8AB5",
+        "#F0F0F0"
+      ],
+      "lightness_mode": "mixed",
+      "best_for": "Professional visual notes, Before/After essays, tech manifestos, framework analogies, whiteboard-presentation explainers",
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/palettes/mono-ink.md"
+      }
+    },
+    {
+      "palette_id": "baoyu_article_neon",
+      "name": "baoyu_article neon",
+      "palette_table": [],
+      "hex_list": [
+        "#2D1B4E",
+        "#0F4C5C",
+        "#FF1493",
+        "#00FFFF",
+        "#FFFF00",
+        "#32CD32",
+        "#FF6B35",
+        "#FFFFFF"
+      ],
+      "lightness_mode": "mixed",
+      "best_for": "Gaming, retro tech, 80s/90s nostalgic content, bold editorial, trend and pop culture",
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/palettes/neon.md"
+      }
+    },
+    {
+      "palette_id": "baoyu_article_warm",
+      "name": "baoyu_article warm",
+      "palette_table": [],
+      "hex_list": [
+        "#FFECD2",
+        "#2D2D2D",
+        "#ED8936",
+        "#C05621",
+        "#F6AD55",
+        "#744210",
+        "#4A4A4A"
+      ],
+      "lightness_mode": "mixed",
+      "best_for": "Product showcases, team introductions, feature grids, brand content, personal growth, lifestyle",
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/palettes/warm.md"
+      }
+    },
+    {
+      "palette_id": "catppuccin_latte",
+      "name": "Catppuccin Latte",
+      "dark": false,
+      "lightness_mode": "light",
+      "colors": {
+        "rosewater": {
+          "name": "Rosewater",
+          "hex": "#DC8A78",
+          "accent": true
+        },
+        "flamingo": {
+          "name": "Flamingo",
+          "hex": "#DD7878",
+          "accent": true
+        },
+        "pink": {
+          "name": "Pink",
+          "hex": "#EA76CB",
+          "accent": true
+        },
+        "mauve": {
+          "name": "Mauve",
+          "hex": "#8839EF",
+          "accent": true
+        },
+        "red": {
+          "name": "Red",
+          "hex": "#D20F39",
+          "accent": true
+        },
+        "maroon": {
+          "name": "Maroon",
+          "hex": "#E64553",
+          "accent": true
+        },
+        "peach": {
+          "name": "Peach",
+          "hex": "#FE640B",
+          "accent": true
+        },
+        "yellow": {
+          "name": "Yellow",
+          "hex": "#DF8E1D",
+          "accent": true
+        },
+        "green": {
+          "name": "Green",
+          "hex": "#40A02B",
+          "accent": true
+        },
+        "teal": {
+          "name": "Teal",
+          "hex": "#179299",
+          "accent": true
+        },
+        "sky": {
+          "name": "Sky",
+          "hex": "#04A5E5",
+          "accent": true
+        },
+        "sapphire": {
+          "name": "Sapphire",
+          "hex": "#209FB5",
+          "accent": true
+        },
+        "blue": {
+          "name": "Blue",
+          "hex": "#1E66F5",
+          "accent": true
+        },
+        "lavender": {
+          "name": "Lavender",
+          "hex": "#7287FD",
+          "accent": true
+        },
+        "text": {
+          "name": "Text",
+          "hex": "#4C4F69",
+          "accent": false
+        },
+        "subtext1": {
+          "name": "Subtext 1",
+          "hex": "#5C5F77",
+          "accent": false
+        },
+        "subtext0": {
+          "name": "Subtext 0",
+          "hex": "#6C6F85",
+          "accent": false
+        },
+        "overlay2": {
+          "name": "Overlay 2",
+          "hex": "#7C7F93",
+          "accent": false
+        },
+        "overlay1": {
+          "name": "Overlay 1",
+          "hex": "#8C8FA1",
+          "accent": false
+        },
+        "overlay0": {
+          "name": "Overlay 0",
+          "hex": "#9CA0B0",
+          "accent": false
+        },
+        "surface2": {
+          "name": "Surface 2",
+          "hex": "#ACB0BE",
+          "accent": false
+        },
+        "surface1": {
+          "name": "Surface 1",
+          "hex": "#BCC0CC",
+          "accent": false
+        },
+        "surface0": {
+          "name": "Surface 0",
+          "hex": "#CCD0DA",
+          "accent": false
+        },
+        "base": {
+          "name": "Base",
+          "hex": "#EFF1F5",
+          "accent": false
+        },
+        "mantle": {
+          "name": "Mantle",
+          "hex": "#E6E9EF",
+          "accent": false
+        },
+        "crust": {
+          "name": "Crust",
+          "hex": "#DCE0E8",
+          "accent": false
+        }
+      },
+      "hex_list": [
+        "#DC8A78",
+        "#DD7878",
+        "#EA76CB",
+        "#8839EF",
+        "#D20F39",
+        "#E64553",
+        "#FE640B",
+        "#DF8E1D",
+        "#40A02B",
+        "#179299",
+        "#04A5E5",
+        "#209FB5",
+        "#1E66F5",
+        "#7287FD",
+        "#4C4F69",
+        "#5C5F77",
+        "#6C6F85",
+        "#7C7F93",
+        "#8C8FA1",
+        "#9CA0B0",
+        "#ACB0BE",
+        "#BCC0CC",
+        "#CCD0DA",
+        "#EFF1F5",
+        "#E6E9EF",
+        "#DCE0E8"
+      ],
+      "preview_hexes": [
+        "#EFF1F5",
+        "#CCD0DA",
+        "#4C4F69",
+        "#8839EF",
+        "#1E66F5",
+        "#FE640B"
+      ],
+      "provenance": {
+        "repo": "catppuccin/palette",
+        "license": "MIT",
+        "file": "palette.json",
+        "original_id": "latte"
+      }
+    },
+    {
+      "palette_id": "catppuccin_frappe",
+      "name": "Catppuccin Frappé",
+      "dark": true,
+      "lightness_mode": "dark",
+      "colors": {
+        "rosewater": {
+          "name": "Rosewater",
+          "hex": "#F2D5CF",
+          "accent": true
+        },
+        "flamingo": {
+          "name": "Flamingo",
+          "hex": "#EEBEBE",
+          "accent": true
+        },
+        "pink": {
+          "name": "Pink",
+          "hex": "#F4B8E4",
+          "accent": true
+        },
+        "mauve": {
+          "name": "Mauve",
+          "hex": "#CA9EE6",
+          "accent": true
+        },
+        "red": {
+          "name": "Red",
+          "hex": "#E78284",
+          "accent": true
+        },
+        "maroon": {
+          "name": "Maroon",
+          "hex": "#EA999C",
+          "accent": true
+        },
+        "peach": {
+          "name": "Peach",
+          "hex": "#EF9F76",
+          "accent": true
+        },
+        "yellow": {
+          "name": "Yellow",
+          "hex": "#E5C890",
+          "accent": true
+        },
+        "green": {
+          "name": "Green",
+          "hex": "#A6D189",
+          "accent": true
+        },
+        "teal": {
+          "name": "Teal",
+          "hex": "#81C8BE",
+          "accent": true
+        },
+        "sky": {
+          "name": "Sky",
+          "hex": "#99D1DB",
+          "accent": true
+        },
+        "sapphire": {
+          "name": "Sapphire",
+          "hex": "#85C1DC",
+          "accent": true
+        },
+        "blue": {
+          "name": "Blue",
+          "hex": "#8CAAEE",
+          "accent": true
+        },
+        "lavender": {
+          "name": "Lavender",
+          "hex": "#BABBF1",
+          "accent": true
+        },
+        "text": {
+          "name": "Text",
+          "hex": "#C6D0F5",
+          "accent": false
+        },
+        "subtext1": {
+          "name": "Subtext 1",
+          "hex": "#B5BFE2",
+          "accent": false
+        },
+        "subtext0": {
+          "name": "Subtext 0",
+          "hex": "#A5ADCE",
+          "accent": false
+        },
+        "overlay2": {
+          "name": "Overlay 2",
+          "hex": "#949CBB",
+          "accent": false
+        },
+        "overlay1": {
+          "name": "Overlay 1",
+          "hex": "#838BA7",
+          "accent": false
+        },
+        "overlay0": {
+          "name": "Overlay 0",
+          "hex": "#737994",
+          "accent": false
+        },
+        "surface2": {
+          "name": "Surface 2",
+          "hex": "#626880",
+          "accent": false
+        },
+        "surface1": {
+          "name": "Surface 1",
+          "hex": "#51576D",
+          "accent": false
+        },
+        "surface0": {
+          "name": "Surface 0",
+          "hex": "#414559",
+          "accent": false
+        },
+        "base": {
+          "name": "Base",
+          "hex": "#303446",
+          "accent": false
+        },
+        "mantle": {
+          "name": "Mantle",
+          "hex": "#292C3C",
+          "accent": false
+        },
+        "crust": {
+          "name": "Crust",
+          "hex": "#232634",
+          "accent": false
+        }
+      },
+      "hex_list": [
+        "#F2D5CF",
+        "#EEBEBE",
+        "#F4B8E4",
+        "#CA9EE6",
+        "#E78284",
+        "#EA999C",
+        "#EF9F76",
+        "#E5C890",
+        "#A6D189",
+        "#81C8BE",
+        "#99D1DB",
+        "#85C1DC",
+        "#8CAAEE",
+        "#BABBF1",
+        "#C6D0F5",
+        "#B5BFE2",
+        "#A5ADCE",
+        "#949CBB",
+        "#838BA7",
+        "#737994",
+        "#626880",
+        "#51576D",
+        "#414559",
+        "#303446",
+        "#292C3C",
+        "#232634"
+      ],
+      "preview_hexes": [
+        "#303446",
+        "#414559",
+        "#C6D0F5",
+        "#CA9EE6",
+        "#8CAAEE",
+        "#EF9F76"
+      ],
+      "provenance": {
+        "repo": "catppuccin/palette",
+        "license": "MIT",
+        "file": "palette.json",
+        "original_id": "frappe"
+      }
+    },
+    {
+      "palette_id": "catppuccin_macchiato",
+      "name": "Catppuccin Macchiato",
+      "dark": true,
+      "lightness_mode": "dark",
+      "colors": {
+        "rosewater": {
+          "name": "Rosewater",
+          "hex": "#F4DBD6",
+          "accent": true
+        },
+        "flamingo": {
+          "name": "Flamingo",
+          "hex": "#F0C6C6",
+          "accent": true
+        },
+        "pink": {
+          "name": "Pink",
+          "hex": "#F5BDE6",
+          "accent": true
+        },
+        "mauve": {
+          "name": "Mauve",
+          "hex": "#C6A0F6",
+          "accent": true
+        },
+        "red": {
+          "name": "Red",
+          "hex": "#ED8796",
+          "accent": true
+        },
+        "maroon": {
+          "name": "Maroon",
+          "hex": "#EE99A0",
+          "accent": true
+        },
+        "peach": {
+          "name": "Peach",
+          "hex": "#F5A97F",
+          "accent": true
+        },
+        "yellow": {
+          "name": "Yellow",
+          "hex": "#EED49F",
+          "accent": true
+        },
+        "green": {
+          "name": "Green",
+          "hex": "#A6DA95",
+          "accent": true
+        },
+        "teal": {
+          "name": "Teal",
+          "hex": "#8BD5CA",
+          "accent": true
+        },
+        "sky": {
+          "name": "Sky",
+          "hex": "#91D7E3",
+          "accent": true
+        },
+        "sapphire": {
+          "name": "Sapphire",
+          "hex": "#7DC4E4",
+          "accent": true
+        },
+        "blue": {
+          "name": "Blue",
+          "hex": "#8AADF4",
+          "accent": true
+        },
+        "lavender": {
+          "name": "Lavender",
+          "hex": "#B7BDF8",
+          "accent": true
+        },
+        "text": {
+          "name": "Text",
+          "hex": "#CAD3F5",
+          "accent": false
+        },
+        "subtext1": {
+          "name": "Subtext 1",
+          "hex": "#B8C0E0",
+          "accent": false
+        },
+        "subtext0": {
+          "name": "Subtext 0",
+          "hex": "#A5ADCB",
+          "accent": false
+        },
+        "overlay2": {
+          "name": "Overlay 2",
+          "hex": "#939AB7",
+          "accent": false
+        },
+        "overlay1": {
+          "name": "Overlay 1",
+          "hex": "#8087A2",
+          "accent": false
+        },
+        "overlay0": {
+          "name": "Overlay 0",
+          "hex": "#6E738D",
+          "accent": false
+        },
+        "surface2": {
+          "name": "Surface 2",
+          "hex": "#5B6078",
+          "accent": false
+        },
+        "surface1": {
+          "name": "Surface 1",
+          "hex": "#494D64",
+          "accent": false
+        },
+        "surface0": {
+          "name": "Surface 0",
+          "hex": "#363A4F",
+          "accent": false
+        },
+        "base": {
+          "name": "Base",
+          "hex": "#24273A",
+          "accent": false
+        },
+        "mantle": {
+          "name": "Mantle",
+          "hex": "#1E2030",
+          "accent": false
+        },
+        "crust": {
+          "name": "Crust",
+          "hex": "#181926",
+          "accent": false
+        }
+      },
+      "hex_list": [
+        "#F4DBD6",
+        "#F0C6C6",
+        "#F5BDE6",
+        "#C6A0F6",
+        "#ED8796",
+        "#EE99A0",
+        "#F5A97F",
+        "#EED49F",
+        "#A6DA95",
+        "#8BD5CA",
+        "#91D7E3",
+        "#7DC4E4",
+        "#8AADF4",
+        "#B7BDF8",
+        "#CAD3F5",
+        "#B8C0E0",
+        "#A5ADCB",
+        "#939AB7",
+        "#8087A2",
+        "#6E738D",
+        "#5B6078",
+        "#494D64",
+        "#363A4F",
+        "#24273A",
+        "#1E2030",
+        "#181926"
+      ],
+      "preview_hexes": [
+        "#24273A",
+        "#363A4F",
+        "#CAD3F5",
+        "#C6A0F6",
+        "#8AADF4",
+        "#F5A97F"
+      ],
+      "provenance": {
+        "repo": "catppuccin/palette",
+        "license": "MIT",
+        "file": "palette.json",
+        "original_id": "macchiato"
+      }
+    },
+    {
+      "palette_id": "catppuccin_mocha",
+      "name": "Catppuccin Mocha",
+      "dark": true,
+      "lightness_mode": "dark",
+      "colors": {
+        "rosewater": {
+          "name": "Rosewater",
+          "hex": "#F5E0DC",
+          "accent": true
+        },
+        "flamingo": {
+          "name": "Flamingo",
+          "hex": "#F2CDCD",
+          "accent": true
+        },
+        "pink": {
+          "name": "Pink",
+          "hex": "#F5C2E7",
+          "accent": true
+        },
+        "mauve": {
+          "name": "Mauve",
+          "hex": "#CBA6F7",
+          "accent": true
+        },
+        "red": {
+          "name": "Red",
+          "hex": "#F38BA8",
+          "accent": true
+        },
+        "maroon": {
+          "name": "Maroon",
+          "hex": "#EBA0AC",
+          "accent": true
+        },
+        "peach": {
+          "name": "Peach",
+          "hex": "#FAB387",
+          "accent": true
+        },
+        "yellow": {
+          "name": "Yellow",
+          "hex": "#F9E2AF",
+          "accent": true
+        },
+        "green": {
+          "name": "Green",
+          "hex": "#A6E3A1",
+          "accent": true
+        },
+        "teal": {
+          "name": "Teal",
+          "hex": "#94E2D5",
+          "accent": true
+        },
+        "sky": {
+          "name": "Sky",
+          "hex": "#89DCEB",
+          "accent": true
+        },
+        "sapphire": {
+          "name": "Sapphire",
+          "hex": "#74C7EC",
+          "accent": true
+        },
+        "blue": {
+          "name": "Blue",
+          "hex": "#89B4FA",
+          "accent": true
+        },
+        "lavender": {
+          "name": "Lavender",
+          "hex": "#B4BEFE",
+          "accent": true
+        },
+        "text": {
+          "name": "Text",
+          "hex": "#CDD6F4",
+          "accent": false
+        },
+        "subtext1": {
+          "name": "Subtext 1",
+          "hex": "#BAC2DE",
+          "accent": false
+        },
+        "subtext0": {
+          "name": "Subtext 0",
+          "hex": "#A6ADC8",
+          "accent": false
+        },
+        "overlay2": {
+          "name": "Overlay 2",
+          "hex": "#9399B2",
+          "accent": false
+        },
+        "overlay1": {
+          "name": "Overlay 1",
+          "hex": "#7F849C",
+          "accent": false
+        },
+        "overlay0": {
+          "name": "Overlay 0",
+          "hex": "#6C7086",
+          "accent": false
+        },
+        "surface2": {
+          "name": "Surface 2",
+          "hex": "#585B70",
+          "accent": false
+        },
+        "surface1": {
+          "name": "Surface 1",
+          "hex": "#45475A",
+          "accent": false
+        },
+        "surface0": {
+          "name": "Surface 0",
+          "hex": "#313244",
+          "accent": false
+        },
+        "base": {
+          "name": "Base",
+          "hex": "#1E1E2E",
+          "accent": false
+        },
+        "mantle": {
+          "name": "Mantle",
+          "hex": "#181825",
+          "accent": false
+        },
+        "crust": {
+          "name": "Crust",
+          "hex": "#11111B",
+          "accent": false
+        }
+      },
+      "hex_list": [
+        "#F5E0DC",
+        "#F2CDCD",
+        "#F5C2E7",
+        "#CBA6F7",
+        "#F38BA8",
+        "#EBA0AC",
+        "#FAB387",
+        "#F9E2AF",
+        "#A6E3A1",
+        "#94E2D5",
+        "#89DCEB",
+        "#74C7EC",
+        "#89B4FA",
+        "#B4BEFE",
+        "#CDD6F4",
+        "#BAC2DE",
+        "#A6ADC8",
+        "#9399B2",
+        "#7F849C",
+        "#6C7086",
+        "#585B70",
+        "#45475A",
+        "#313244",
+        "#1E1E2E",
+        "#181825",
+        "#11111B"
+      ],
+      "preview_hexes": [
+        "#1E1E2E",
+        "#313244",
+        "#CDD6F4",
+        "#CBA6F7",
+        "#89B4FA",
+        "#FAB387"
+      ],
+      "provenance": {
+        "repo": "catppuccin/palette",
+        "license": "MIT",
+        "file": "palette.json",
+        "original_id": "mocha"
+      }
+    },
+    {
+      "palette_id": "ghibli_MarnieLight1",
+      "name": "Ghibli MarnieLight1",
+      "original_name": "MarnieLight1",
+      "hex_list": [
+        "#95918E",
+        "#AF9699",
+        "#80C7C9",
+        "#8EBBD2",
+        "#E3D1C3",
+        "#B3DDEB",
+        "#F3E8CC"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "MarnieLight1"
+      }
+    },
+    {
+      "palette_id": "ghibli_MarnieMedium1",
+      "name": "Ghibli MarnieMedium1",
+      "original_name": "MarnieMedium1",
+      "hex_list": [
+        "#28231D",
+        "#5E2D30",
+        "#008E90",
+        "#1C77A3",
+        "#C5A387",
+        "#67B8D6",
+        "#E9D097"
+      ],
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "MarnieMedium1"
+      }
+    },
+    {
+      "palette_id": "ghibli_MarnieDark1",
+      "name": "Ghibli MarnieDark1",
+      "original_name": "MarnieDark1",
+      "hex_list": [
+        "#15110E",
+        "#2F1619",
+        "#004749",
+        "#0E3B52",
+        "#635143",
+        "#335D6B",
+        "#73684C"
+      ],
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "MarnieDark1"
+      }
+    },
+    {
+      "palette_id": "ghibli_MarnieLight2",
+      "name": "Ghibli MarnieLight2",
+      "original_name": "MarnieLight2",
+      "hex_list": [
+        "#8E938D",
+        "#94A39C",
+        "#97B8AF",
+        "#A2D1BD",
+        "#C0CDBC",
+        "#ACD2A3",
+        "#E6E58B"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "MarnieLight2"
+      }
+    },
+    {
+      "palette_id": "ghibli_MarnieMedium2",
+      "name": "Ghibli MarnieMedium2",
+      "original_name": "MarnieMedium2",
+      "hex_list": [
+        "#1D271C",
+        "#274637",
+        "#2C715F",
+        "#44A57C",
+        "#819A7A",
+        "#58A449",
+        "#CEC917"
+      ],
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "MarnieMedium2"
+      }
+    },
+    {
+      "palette_id": "ghibli_MarnieDark2",
+      "name": "Ghibli MarnieDark2",
+      "original_name": "MarnieDark2",
+      "hex_list": [
+        "#0E130D",
+        "#14231C",
+        "#17382F",
+        "#22513D",
+        "#404D3C",
+        "#2C5223",
+        "#66650B"
+      ],
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "MarnieDark2"
+      }
+    },
+    {
+      "palette_id": "ghibli_PonyoLight",
+      "name": "Ghibli PonyoLight",
+      "original_name": "PonyoLight",
+      "hex_list": [
+        "#A6A0A0",
+        "#ADB7C0",
+        "#94C5CC",
+        "#F4ADB3",
+        "#EEBCB1",
+        "#ECD89D",
+        "#F4E3D3"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "PonyoLight"
+      }
+    },
+    {
+      "palette_id": "ghibli_PonyoMedium",
+      "name": "Ghibli PonyoMedium",
+      "original_name": "PonyoMedium",
+      "hex_list": [
+        "#4C413F",
+        "#5A6F80",
+        "#278B9A",
+        "#E75B64",
+        "#DE7862",
+        "#D8AF39",
+        "#E8C4A2"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "PonyoMedium"
+      }
+    },
+    {
+      "palette_id": "ghibli_PonyoDark",
+      "name": "Ghibli PonyoDark",
+      "original_name": "PonyoDark",
+      "hex_list": [
+        "#262020",
+        "#2D3740",
+        "#14454C",
+        "#742D33",
+        "#6E3C31",
+        "#6C581D",
+        "#746353"
+      ],
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "PonyoDark"
+      }
+    },
+    {
+      "palette_id": "ghibli_LaputaLight",
+      "name": "Ghibli LaputaLight",
+      "original_name": "LaputaLight",
+      "hex_list": [
+        "#898D90",
+        "#8D93A1",
+        "#9F99B5",
+        "#AFACC9",
+        "#D7CADE",
+        "#DAEDF3",
+        "#F7EABD"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "LaputaLight"
+      }
+    },
+    {
+      "palette_id": "ghibli_LaputaMedium",
+      "name": "Ghibli LaputaMedium",
+      "original_name": "LaputaMedium",
+      "hex_list": [
+        "#14191F",
+        "#1D2645",
+        "#403369",
+        "#5C5992",
+        "#AE93BE",
+        "#B4DAE5",
+        "#F0D77B"
+      ],
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "LaputaMedium"
+      }
+    },
+    {
+      "palette_id": "ghibli_LaputaDark",
+      "name": "Ghibli LaputaDark",
+      "original_name": "LaputaDark",
+      "hex_list": [
+        "#090D10",
+        "#0D1321",
+        "#1F1935",
+        "#2F2C49",
+        "#574A5E",
+        "#5A6D73",
+        "#776A3D"
+      ],
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "LaputaDark"
+      }
+    },
+    {
+      "palette_id": "ghibli_MononokeLight",
+      "name": "Ghibli MononokeLight",
+      "original_name": "MononokeLight",
+      "hex_list": [
+        "#838A90",
+        "#BA968A",
+        "#9FA7BE",
+        "#B3B8B1",
+        "#E7A79B",
+        "#F2C695",
+        "#F5EDC9"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "MononokeLight"
+      }
+    },
+    {
+      "palette_id": "ghibli_MononokeMedium",
+      "name": "Ghibli MononokeMedium",
+      "original_name": "MononokeMedium",
+      "hex_list": [
+        "#06141F",
+        "#742C14",
+        "#3D4F7D",
+        "#657060",
+        "#CD4F38",
+        "#E48C2A",
+        "#EAD890"
+      ],
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "MononokeMedium"
+      }
+    },
+    {
+      "palette_id": "ghibli_MononokeDark",
+      "name": "Ghibli MononokeDark",
+      "original_name": "MononokeDark",
+      "hex_list": [
+        "#030A10",
+        "#3A160A",
+        "#1F273E",
+        "#333831",
+        "#67271B",
+        "#724615",
+        "#756D49"
+      ],
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "MononokeDark"
+      }
+    },
+    {
+      "palette_id": "ghibli_SpiritedLight",
+      "name": "Ghibli SpiritedLight",
+      "original_name": "SpiritedLight",
+      "hex_list": [
+        "#8F9297",
+        "#9A9C97",
+        "#C19A9B",
+        "#C7C0C8",
+        "#B4DCF5",
+        "#E1D7CB",
+        "#DBEBF8"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "SpiritedLight"
+      }
+    },
+    {
+      "palette_id": "ghibli_SpiritedMedium",
+      "name": "Ghibli SpiritedMedium",
+      "original_name": "SpiritedMedium",
+      "hex_list": [
+        "#1F262E",
+        "#353831",
+        "#833437",
+        "#8F8093",
+        "#67B9E9",
+        "#C3AF97",
+        "#B7D9F2"
+      ],
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "SpiritedMedium"
+      }
+    },
+    {
+      "palette_id": "ghibli_SpiritedDark",
+      "name": "Ghibli SpiritedDark",
+      "original_name": "SpiritedDark",
+      "hex_list": [
+        "#0F1217",
+        "#1A1C17",
+        "#411A1B",
+        "#474048",
+        "#345C75",
+        "#61574B",
+        "#5B6B78"
+      ],
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "SpiritedDark"
+      }
+    },
+    {
+      "palette_id": "ghibli_YesterdayLight",
+      "name": "Ghibli YesterdayLight",
+      "original_name": "YesterdayLight",
+      "hex_list": [
+        "#768185",
+        "#7E8C97",
+        "#88988D",
+        "#9DAFC3",
+        "#B1D5BB",
+        "#ECE28B",
+        "#C3DAEA"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "YesterdayLight"
+      }
+    },
+    {
+      "palette_id": "ghibli_YesterdayMedium",
+      "name": "Ghibli YesterdayMedium",
+      "original_name": "YesterdayMedium",
+      "hex_list": [
+        "#061A21",
+        "#132E41",
+        "#26432F",
+        "#4D6D93",
+        "#6FB382",
+        "#DCCA2C",
+        "#92BBD9"
+      ],
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "YesterdayMedium"
+      }
+    },
+    {
+      "palette_id": "ghibli_YesterdayDark",
+      "name": "Ghibli YesterdayDark",
+      "original_name": "YesterdayDark",
+      "hex_list": [
+        "#030E12",
+        "#0B1924",
+        "#15251A",
+        "#2A3C50",
+        "#3E6248",
+        "#796F18",
+        "#506777"
+      ],
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "YesterdayDark"
+      }
+    },
+    {
+      "palette_id": "ghibli_KikiLight",
+      "name": "Ghibli KikiLight",
+      "original_name": "KikiLight",
+      "hex_list": [
+        "#8E8C8F",
+        "#9A9AA2",
+        "#D98594",
+        "#86C2DA",
+        "#D0C1AA",
+        "#C0DDE1",
+        "#E9DBD0"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "KikiLight"
+      }
+    },
+    {
+      "palette_id": "ghibli_KikiMedium",
+      "name": "Ghibli KikiMedium",
+      "original_name": "KikiMedium",
+      "hex_list": [
+        "#1C1A1F",
+        "#333544",
+        "#B50A2A",
+        "#0E84B4",
+        "#9E8356",
+        "#7EBAC2",
+        "#D1B79E"
+      ],
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "KikiMedium"
+      }
+    },
+    {
+      "palette_id": "ghibli_KikiDark",
+      "name": "Ghibli KikiDark",
+      "original_name": "KikiDark",
+      "hex_list": [
+        "#0E0C0F",
+        "#1A1A22",
+        "#590514",
+        "#06425A",
+        "#50412A",
+        "#405D61",
+        "#695B50"
+      ],
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "KikiDark"
+      }
+    },
+    {
+      "palette_id": "ghibli_TotoroLight",
+      "name": "Ghibli TotoroLight",
+      "original_name": "TotoroLight",
+      "hex_list": [
+        "#85898A",
+        "#959492",
+        "#AC9D96",
+        "#A8A6A9",
+        "#A1B1C8",
+        "#D6C0A9",
+        "#DCD3C4"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "TotoroLight"
+      }
+    },
+    {
+      "palette_id": "ghibli_TotoroMedium",
+      "name": "Ghibli TotoroMedium",
+      "original_name": "TotoroMedium",
+      "hex_list": [
+        "#0A1215",
+        "#2D2A25",
+        "#583B2B",
+        "#534C53",
+        "#446590",
+        "#AD8152",
+        "#BBA78C"
+      ],
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "TotoroMedium"
+      }
+    },
+    {
+      "palette_id": "ghibli_TotoroDark",
+      "name": "Ghibli TotoroDark",
+      "original_name": "TotoroDark",
+      "hex_list": [
+        "#05090A",
+        "#151412",
+        "#2C1D16",
+        "#282629",
+        "#213148",
+        "#564029",
+        "#5C5344"
+      ],
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "ewenme/ghibli",
+        "license": "MIT",
+        "file": "inst/extdata/palettes.yml",
+        "original_id": "TotoroDark"
+      }
+    },
+    {
+      "palette_id": "wesanderson_BottleRocket1",
+      "name": "Wes Anderson BottleRocket1",
+      "original_name": "BottleRocket1",
+      "hex_list": [
+        "#A42820",
+        "#5F5647",
+        "#9B110E",
+        "#3F5151",
+        "#4E2A1E",
+        "#550307",
+        "#0C1707"
+      ],
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "BottleRocket1"
+      }
+    },
+    {
+      "palette_id": "wesanderson_BottleRocket2",
+      "name": "Wes Anderson BottleRocket2",
+      "original_name": "BottleRocket2",
+      "hex_list": [
+        "#FAD510",
+        "#CB2314",
+        "#273046",
+        "#354823",
+        "#1E1E1E"
+      ],
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "BottleRocket2"
+      }
+    },
+    {
+      "palette_id": "wesanderson_Rushmore1",
+      "name": "Wes Anderson Rushmore1",
+      "original_name": "Rushmore1",
+      "hex_list": [
+        "#E1BD6D",
+        "#EABE94",
+        "#0B775E",
+        "#35274A",
+        "#F2300F"
+      ],
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "Rushmore1"
+      }
+    },
+    {
+      "palette_id": "wesanderson_Rushmore",
+      "name": "Wes Anderson Rushmore",
+      "original_name": "Rushmore",
+      "hex_list": [
+        "#E1BD6D",
+        "#EABE94",
+        "#0B775E",
+        "#35274A",
+        "#F2300F"
+      ],
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "Rushmore"
+      }
+    },
+    {
+      "palette_id": "wesanderson_Royal1",
+      "name": "Wes Anderson Royal1",
+      "original_name": "Royal1",
+      "hex_list": [
+        "#899DA4",
+        "#C93312",
+        "#FAEFD1",
+        "#DC863B"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "Royal1"
+      }
+    },
+    {
+      "palette_id": "wesanderson_Royal2",
+      "name": "Wes Anderson Royal2",
+      "original_name": "Royal2",
+      "hex_list": [
+        "#9A8822",
+        "#F5CDB4",
+        "#F8AFA8",
+        "#FDDDA0",
+        "#74A089"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "Royal2"
+      }
+    },
+    {
+      "palette_id": "wesanderson_Zissou1",
+      "name": "Wes Anderson Zissou1",
+      "original_name": "Zissou1",
+      "hex_list": [
+        "#3B9AB2",
+        "#78B7C5",
+        "#EBCC2A",
+        "#E1AF00",
+        "#F21A00"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "Zissou1"
+      }
+    },
+    {
+      "palette_id": "wesanderson_Zissou1Continuous",
+      "name": "Wes Anderson Zissou1Continuous",
+      "original_name": "Zissou1Continuous",
+      "hex_list": [
+        "#3A9AB2",
+        "#6FB2C1",
+        "#91BAB6",
+        "#A5C2A3",
+        "#BDC881",
+        "#DCCB4E",
+        "#E3B710",
+        "#E79805",
+        "#EC7A05",
+        "#EF5703",
+        "#F11B00"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "Zissou1Continuous"
+      }
+    },
+    {
+      "palette_id": "wesanderson_Darjeeling1",
+      "name": "Wes Anderson Darjeeling1",
+      "original_name": "Darjeeling1",
+      "hex_list": [
+        "#FF0000",
+        "#00A08A",
+        "#F2AD00",
+        "#F98400",
+        "#5BBCD6"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "Darjeeling1"
+      }
+    },
+    {
+      "palette_id": "wesanderson_Darjeeling2",
+      "name": "Wes Anderson Darjeeling2",
+      "original_name": "Darjeeling2",
+      "hex_list": [
+        "#ECCBAE",
+        "#046C9A",
+        "#D69C4E",
+        "#ABDDDE",
+        "#000000"
+      ],
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "Darjeeling2"
+      }
+    },
+    {
+      "palette_id": "wesanderson_Chevalier1",
+      "name": "Wes Anderson Chevalier1",
+      "original_name": "Chevalier1",
+      "hex_list": [
+        "#446455",
+        "#FDD262",
+        "#D3DDDC",
+        "#C7B19C"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "Chevalier1"
+      }
+    },
+    {
+      "palette_id": "wesanderson_FantasticFox1",
+      "name": "Wes Anderson FantasticFox1",
+      "original_name": "FantasticFox1",
+      "hex_list": [
+        "#DD8D29",
+        "#E2D200",
+        "#46ACC8",
+        "#E58601",
+        "#B40F20"
+      ],
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "FantasticFox1"
+      }
+    },
+    {
+      "palette_id": "wesanderson_Moonrise1",
+      "name": "Wes Anderson Moonrise1",
+      "original_name": "Moonrise1",
+      "hex_list": [
+        "#F3DF6C",
+        "#CEAB07",
+        "#D5D5D3",
+        "#24281A"
+      ],
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "Moonrise1"
+      }
+    },
+    {
+      "palette_id": "wesanderson_Moonrise2",
+      "name": "Wes Anderson Moonrise2",
+      "original_name": "Moonrise2",
+      "hex_list": [
+        "#798E87",
+        "#C27D38",
+        "#CCC591",
+        "#29211F"
+      ],
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "Moonrise2"
+      }
+    },
+    {
+      "palette_id": "wesanderson_Moonrise3",
+      "name": "Wes Anderson Moonrise3",
+      "original_name": "Moonrise3",
+      "hex_list": [
+        "#85D4E3",
+        "#F4B5BD",
+        "#9C964A",
+        "#CDC08C",
+        "#FAD77B"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "Moonrise3"
+      }
+    },
+    {
+      "palette_id": "wesanderson_Cavalcanti1",
+      "name": "Wes Anderson Cavalcanti1",
+      "original_name": "Cavalcanti1",
+      "hex_list": [
+        "#D8B70A",
+        "#02401B",
+        "#A2A475",
+        "#81A88D",
+        "#972D15"
+      ],
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "Cavalcanti1"
+      }
+    },
+    {
+      "palette_id": "wesanderson_GrandBudapest1",
+      "name": "Wes Anderson GrandBudapest1",
+      "original_name": "GrandBudapest1",
+      "hex_list": [
+        "#F1BB7B",
+        "#FD6467",
+        "#5B1A18",
+        "#D67236"
+      ],
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "GrandBudapest1"
+      }
+    },
+    {
+      "palette_id": "wesanderson_GrandBudapest2",
+      "name": "Wes Anderson GrandBudapest2",
+      "original_name": "GrandBudapest2",
+      "hex_list": [
+        "#E6A0C4",
+        "#C6CDF7",
+        "#D8A499",
+        "#7294D4"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "GrandBudapest2"
+      }
+    },
+    {
+      "palette_id": "wesanderson_IsleofDogs1",
+      "name": "Wes Anderson IsleofDogs1",
+      "original_name": "IsleofDogs1",
+      "hex_list": [
+        "#9986A5",
+        "#79402E",
+        "#CCBA72",
+        "#0F0D0E",
+        "#D9D0D3",
+        "#8D8680"
+      ],
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "IsleofDogs1"
+      }
+    },
+    {
+      "palette_id": "wesanderson_IsleofDogs2",
+      "name": "Wes Anderson IsleofDogs2",
+      "original_name": "IsleofDogs2",
+      "hex_list": [
+        "#EAD3BF",
+        "#AA9486",
+        "#B6854D",
+        "#39312F",
+        "#1C1718"
+      ],
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "IsleofDogs2"
+      }
+    },
+    {
+      "palette_id": "wesanderson_FrenchDispatch",
+      "name": "Wes Anderson FrenchDispatch",
+      "original_name": "FrenchDispatch",
+      "hex_list": [
+        "#90D4CC",
+        "#BD3027",
+        "#B0AFA2",
+        "#7FC0C6",
+        "#9D9C85"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "FrenchDispatch"
+      }
+    },
+    {
+      "palette_id": "wesanderson_AsteroidCity1",
+      "name": "Wes Anderson AsteroidCity1",
+      "original_name": "AsteroidCity1",
+      "hex_list": [
+        "#0A9F9D",
+        "#CEB175",
+        "#E54E21",
+        "#6C8645",
+        "#C18748"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "AsteroidCity1"
+      }
+    },
+    {
+      "palette_id": "wesanderson_AsteroidCity2",
+      "name": "Wes Anderson AsteroidCity2",
+      "original_name": "AsteroidCity2",
+      "hex_list": [
+        "#C52E19",
+        "#AC9765",
+        "#54D8B1",
+        "#B67C3B",
+        "#175149",
+        "#AF4E24"
+      ],
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "AsteroidCity2"
+      }
+    },
+    {
+      "palette_id": "wesanderson_AsteroidCity3",
+      "name": "Wes Anderson AsteroidCity3",
+      "original_name": "AsteroidCity3",
+      "hex_list": [
+        "#FBA72A",
+        "#D3D4D8",
+        "#CB7A5C",
+        "#5785C1"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "karthik/wesanderson",
+        "license": "MIT",
+        "file": "R/colors.R",
+        "original_id": "AsteroidCity3"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Archambault",
+      "name": "MetBrewer Archambault",
+      "original_name": "Archambault",
+      "hex_list": [
+        "#88A0DC",
+        "#381A61",
+        "#7C4B73",
+        "#ED968C",
+        "#AB3329",
+        "#E78429",
+        "#F9D14A"
+      ],
+      "recommended_order": [
+        2,
+        7,
+        5,
+        1,
+        6,
+        4,
+        3
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Archambault"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Austria",
+      "name": "MetBrewer Austria",
+      "original_name": "Austria",
+      "hex_list": [
+        "#A40000",
+        "#16317D",
+        "#007E2F",
+        "#FFCD12",
+        "#B86092",
+        "#721B3E",
+        "#00B7A7"
+      ],
+      "recommended_order": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        5,
+        7
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Adoration of the Magi from Seven Scenes from the Life of Christ, 1390, Artists Unknown, Austrian",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Austria"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Benedictus",
+      "name": "MetBrewer Benedictus",
+      "original_name": "Benedictus",
+      "hex_list": [
+        "#9A133D",
+        "#B93961",
+        "#D8527C",
+        "#F28AAA",
+        "#F9B4C9",
+        "#F9E0E8",
+        "#FFFFFF",
+        "#EAF3FF",
+        "#C5DAF6",
+        "#A1C2ED",
+        "#6996E3",
+        "#4060C8",
+        "#1A318B"
+      ],
+      "recommended_order": [
+        9,
+        5,
+        11,
+        1,
+        7,
+        3,
+        13,
+        4,
+        8,
+        2,
+        12,
+        6,
+        10
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Relais, 1930 : quinze planches donnant quarante-deux motifs décoratifs : enluminure d'art de J. Saudé : préliminaires de Y. Rambosson, 1930, Edouard Bénedictus, French",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Benedictus"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Cassatt1",
+      "name": "MetBrewer Cassatt1",
+      "original_name": "Cassatt1",
+      "hex_list": [
+        "#B1615C",
+        "#D88782",
+        "#E3ABA7",
+        "#EDD7D9",
+        "#C9C9DD",
+        "#9D9DC7",
+        "#8282AA",
+        "#5A5A83"
+      ],
+      "recommended_order": [
+        3,
+        6,
+        1,
+        8,
+        4,
+        5,
+        2,
+        7
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "The Cup of Tea, 1880-1881, Mary Cassatt, American",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Cassatt1"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Cassatt2",
+      "name": "MetBrewer Cassatt2",
+      "original_name": "Cassatt2",
+      "hex_list": [
+        "#2D223C",
+        "#574571",
+        "#90719F",
+        "#B695BC",
+        "#DEC5DA",
+        "#C1D1AA",
+        "#7FA074",
+        "#466C4B",
+        "#2C4B27",
+        "#0E2810"
+      ],
+      "recommended_order": [
+        7,
+        3,
+        9,
+        1,
+        5,
+        6,
+        2,
+        10,
+        4,
+        8
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "Lilacs in a Window (Vase de Lilas a la Fenetre), 1880–83, Mary Cassatt, American",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Cassatt2"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Cross",
+      "name": "MetBrewer Cross",
+      "original_name": "Cross",
+      "hex_list": [
+        "#C969A1",
+        "#CE4441",
+        "#EE8577",
+        "#EB7926",
+        "#FFBB44",
+        "#859B6C",
+        "#62929A",
+        "#004F63",
+        "#122451"
+      ],
+      "recommended_order": [
+        4,
+        7,
+        1,
+        8,
+        2,
+        6,
+        3,
+        5,
+        9
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Cap Nègre, 1909, Henri-Edmond Cross, French",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Cross"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Degas",
+      "name": "MetBrewer Degas",
+      "original_name": "Degas",
+      "hex_list": [
+        "#591D06",
+        "#96410E",
+        "#E5A335",
+        "#556219",
+        "#418979",
+        "#2B614E",
+        "#053C29"
+      ],
+      "recommended_order": [
+        5,
+        2,
+        1,
+        3,
+        4,
+        7,
+        6
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "The Rehearsal of the Ballet Onstage, 1874, Edgar Degas, French",
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Degas"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Demuth",
+      "name": "MetBrewer Demuth",
+      "original_name": "Demuth",
+      "hex_list": [
+        "#591C19",
+        "#9B332B",
+        "#B64F32",
+        "#D39A2D",
+        "#F7C267",
+        "#B9B9B8",
+        "#8B8B99",
+        "#5D6174",
+        "#41485F",
+        "#262D42"
+      ],
+      "recommended_order": [
+        9,
+        5,
+        1,
+        7,
+        3,
+        4,
+        8,
+        2,
+        6,
+        10
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "I Saw the Figure 5 in Gold, 1928, Charles Demuth, American",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Demuth"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Derain",
+      "name": "MetBrewer Derain",
+      "original_name": "Derain",
+      "hex_list": [
+        "#EFC86E",
+        "#97C684",
+        "#6F9969",
+        "#AAB5D5",
+        "#808FE1",
+        "#5C66A8",
+        "#454A74"
+      ],
+      "recommended_order": [
+        4,
+        2,
+        5,
+        7,
+        1,
+        3,
+        6
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "The Palace of Westminster, 1906–1907, André Derain, French",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Derain"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Egypt",
+      "name": "MetBrewer Egypt",
+      "original_name": "Egypt",
+      "hex_list": [
+        "#DD5129",
+        "#0F7BA2",
+        "#43B284",
+        "#FAB255"
+      ],
+      "recommended_order": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "The King with Isis, Tomb of Haremhab, A.D. 1910–1911; original ca. 1323–1295 B.C., Twentieth Century; original New Kingdom",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Egypt"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Gauguin",
+      "name": "MetBrewer Gauguin",
+      "original_name": "Gauguin",
+      "hex_list": [
+        "#B04948",
+        "#811E18",
+        "#9E4013",
+        "#C88A2C",
+        "#4C6216",
+        "#1A472A"
+      ],
+      "recommended_order": [
+        2,
+        5,
+        4,
+        3,
+        1,
+        6
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "A Farm in Brittany, 1874, Paul Gauguin, French",
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Gauguin"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Greek",
+      "name": "MetBrewer Greek",
+      "original_name": "Greek",
+      "hex_list": [
+        "#3C0D03",
+        "#8D1C06",
+        "#E67424",
+        "#ED9B49",
+        "#F5C34D"
+      ],
+      "recommended_order": [
+        2,
+        3,
+        5,
+        1,
+        4
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "Terracotta neck-amphora (jar), ca. 550–540 B.C., Greek",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Greek"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Hiroshige",
+      "name": "MetBrewer Hiroshige",
+      "original_name": "Hiroshige",
+      "hex_list": [
+        "#E76254",
+        "#EF8A47",
+        "#F7AA58",
+        "#FFD06F",
+        "#FFE6B7",
+        "#AADCE0",
+        "#72BCD5",
+        "#528FAD",
+        "#376795",
+        "#1E466E"
+      ],
+      "recommended_order": [
+        6,
+        2,
+        9,
+        3,
+        7,
+        5,
+        1,
+        10,
+        4,
+        8
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "Sailing Boats Returning to Yabase, Lake Biwa, 1835, Utagawa Hiroshige, Japanese",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Hiroshige"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Hokusai1",
+      "name": "MetBrewer Hokusai1",
+      "original_name": "Hokusai1",
+      "hex_list": [
+        "#6D2F20",
+        "#B75347",
+        "#DF7E66",
+        "#E09351",
+        "#EDC775",
+        "#94B594",
+        "#224B5E"
+      ],
+      "recommended_order": [
+        2,
+        7,
+        4,
+        6,
+        5,
+        1,
+        3
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Poem by Gon-Chūnagon Sadaie, from the series One Hundred Poems Explained by the Nurse (Hyakunin isshu uba ga etoki), 1760–1849, Katsushika Hokusai, Japanese",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Hokusai1"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Hokusai2",
+      "name": "MetBrewer Hokusai2",
+      "original_name": "Hokusai2",
+      "hex_list": [
+        "#ABC9C8",
+        "#72AEB6",
+        "#4692B0",
+        "#2F70A1",
+        "#134B73",
+        "#0A3351"
+      ],
+      "recommended_order": [
+        5,
+        2,
+        4,
+        1,
+        6,
+        3
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "Lake Suwa in Shinano Province (Shinshū Suwako), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei), 1830-32, Katsushika Hokusai, Japanese",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Hokusai2"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Hokusai3",
+      "name": "MetBrewer Hokusai3",
+      "original_name": "Hokusai3",
+      "hex_list": [
+        "#D8D97A",
+        "#95C36E",
+        "#74C8C3",
+        "#5A97C1",
+        "#295384",
+        "#0A2E57"
+      ],
+      "recommended_order": [
+        4,
+        2,
+        5,
+        3,
+        1,
+        6
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "Yōrō Waterfall in Mino Province (Mino no Yōrō no taki), from the series A Tour of Waterfalls in Various Provinces (Shokoku taki meguri), 1832, Katsushika Hokusai, Japanese",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Hokusai3"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Homer1",
+      "name": "MetBrewer Homer1",
+      "original_name": "Homer1",
+      "hex_list": [
+        "#551F00",
+        "#A62F00",
+        "#DF7700",
+        "#F5B642",
+        "#FFF179",
+        "#C3F4F6",
+        "#6AD5E8",
+        "#32B2DA"
+      ],
+      "recommended_order": [
+        6,
+        3,
+        2,
+        7,
+        4,
+        8,
+        5,
+        1
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "The Veteran in a New Field, 1865, Winslow Homer, American",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Homer1"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Homer2",
+      "name": "MetBrewer Homer2",
+      "original_name": "Homer2",
+      "hex_list": [
+        "#BF3626",
+        "#E9851D",
+        "#F9C53B",
+        "#AEAC4C",
+        "#788F33",
+        "#165D43"
+      ],
+      "recommended_order": [
+        3,
+        1,
+        4,
+        6,
+        2,
+        5
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Flower Garden and Bungalow, Bermuda, 1899, Winslow Homer, American",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Homer2"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Ingres",
+      "name": "MetBrewer Ingres",
+      "original_name": "Ingres",
+      "hex_list": [
+        "#041D2C",
+        "#06314E",
+        "#18527E",
+        "#2E77AB",
+        "#D1B252",
+        "#A97F2F",
+        "#7E5522",
+        "#472C0B"
+      ],
+      "recommended_order": [
+        4,
+        5,
+        3,
+        6,
+        2,
+        7,
+        1,
+        8
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "Joséphine-Éléonore-Marie-Pauline de Galard de Brassac de Béarn (1825–1860), Princesse de Broglie, 1851–53, Jean Auguste Dominique Ingres, French",
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Ingres"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Isfahan1",
+      "name": "MetBrewer Isfahan1",
+      "original_name": "Isfahan1",
+      "hex_list": [
+        "#4E3910",
+        "#845D29",
+        "#AE8548",
+        "#E3C28B",
+        "#4FB6CA",
+        "#178F92",
+        "#175F5D",
+        "#054544"
+      ],
+      "recommended_order": [
+        5,
+        2,
+        8,
+        4,
+        6,
+        1,
+        7,
+        3
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "Mihrab (Prayer Niche), dated A.H. 755/ A.D. 1354–55,  From Iran, Isfahan",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Isfahan1"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Isfahan2",
+      "name": "MetBrewer Isfahan2",
+      "original_name": "Isfahan2",
+      "hex_list": [
+        "#D7ACA1",
+        "#DDC000",
+        "#79AD41",
+        "#34B6C6",
+        "#4063A3"
+      ],
+      "recommended_order": [
+        4,
+        2,
+        3,
+        5,
+        1
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "Garden Gathering, 1640–50, From Iran, Isfahan",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Isfahan2"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Java",
+      "name": "MetBrewer Java",
+      "original_name": "Java",
+      "hex_list": [
+        "#663171",
+        "#CF3A36",
+        "#EA7428",
+        "#E2998A",
+        "#0C7156"
+      ],
+      "recommended_order": [
+        1,
+        4,
+        2,
+        5,
+        3
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "Skirt, 20th Century, Javanese People, Javanese",
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Java"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Johnson",
+      "name": "MetBrewer Johnson",
+      "original_name": "Johnson",
+      "hex_list": [
+        "#A00E00",
+        "#D04E00",
+        "#F6C200",
+        "#0086A8",
+        "#132B69"
+      ],
+      "recommended_order": [
+        3,
+        1,
+        4,
+        2,
+        5
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Johnson"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Juarez",
+      "name": "MetBrewer Juarez",
+      "original_name": "Juarez",
+      "hex_list": [
+        "#A82203",
+        "#208CC0",
+        "#F1AF3A",
+        "#CF5E4E",
+        "#637B31",
+        "#003967"
+      ],
+      "recommended_order": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "The Entombment of Christ, 1702, Juan Rodríguez Juárez, Mexican",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Juarez"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Kandinsky",
+      "name": "MetBrewer Kandinsky",
+      "original_name": "Kandinsky",
+      "hex_list": [
+        "#3B7C70",
+        "#CE9642",
+        "#898E9F",
+        "#3B3A3E"
+      ],
+      "recommended_order": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "",
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Kandinsky"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Klimt",
+      "name": "MetBrewer Klimt",
+      "original_name": "Klimt",
+      "hex_list": [
+        "#DF9ED4",
+        "#C93F55",
+        "#EACC62",
+        "#469D76",
+        "#3C4B99",
+        "#924099"
+      ],
+      "recommended_order": [
+        5,
+        2,
+        3,
+        4,
+        6,
+        1
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Mäda Primavesi (1903–2000), 1912-13, Gustav Klimt, Austrian",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Klimt"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Lakota",
+      "name": "MetBrewer Lakota",
+      "original_name": "Lakota",
+      "hex_list": [
+        "#04A3BD",
+        "#F0BE3D",
+        "#931E18",
+        "#DA7901",
+        "#247D3F",
+        "#20235B"
+      ],
+      "recommended_order": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Dress, 1870, Lakota/Teton Sioux, Native American",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Lakota"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Manet",
+      "name": "MetBrewer Manet",
+      "original_name": "Manet",
+      "hex_list": [
+        "#3B2319",
+        "#80521C",
+        "#D29C44",
+        "#EBC174",
+        "#EDE2CC",
+        "#7EC5F4",
+        "#4585B7",
+        "#225E92",
+        "#183571",
+        "#43429B",
+        "#5E65BE"
+      ],
+      "recommended_order": [
+        8,
+        3,
+        10,
+        4,
+        7,
+        9,
+        11,
+        2,
+        6,
+        1,
+        5
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Boating, 1874, Edouard Manet, French",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Manet"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Monet",
+      "name": "MetBrewer Monet",
+      "original_name": "Monet",
+      "hex_list": [
+        "#4E6D58",
+        "#749E89",
+        "#ABCCBE",
+        "#E3CACF",
+        "#C399A2",
+        "#9F6E71",
+        "#41507B",
+        "#7D87B2",
+        "#C2CAE3"
+      ],
+      "recommended_order": [
+        2,
+        5,
+        8,
+        3,
+        4,
+        9,
+        1,
+        6,
+        7
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Bridge over a Pond of Water Lilies, 1899, Claude Monet, French",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Monet"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Moreau",
+      "name": "MetBrewer Moreau",
+      "original_name": "Moreau",
+      "hex_list": [
+        "#421600",
+        "#792504",
+        "#BC7524",
+        "#8DADCA",
+        "#527BAA",
+        "#104839",
+        "#082844"
+      ],
+      "recommended_order": [
+        2,
+        5,
+        3,
+        4,
+        7,
+        1,
+        6
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Oedipus and the Sphinx, 1864, Gustave Moreau, French",
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Moreau"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Morgenstern",
+      "name": "MetBrewer Morgenstern",
+      "original_name": "Morgenstern",
+      "hex_list": [
+        "#98768E",
+        "#B08BA5",
+        "#C7A2B6",
+        "#DFBBC8",
+        "#FFC680",
+        "#FFB178",
+        "#DB8872",
+        "#A56457"
+      ],
+      "recommended_order": [
+        7,
+        5,
+        8,
+        4,
+        6,
+        3,
+        2,
+        1
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "Jungfrau, Mönch, and Eiger, 1851, Carl Morgenstern, German",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Morgenstern"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Nattier",
+      "name": "MetBrewer Nattier",
+      "original_name": "Nattier",
+      "hex_list": [
+        "#52271C",
+        "#944839",
+        "#C08E39",
+        "#7F793C",
+        "#565C33",
+        "#184948",
+        "#022A2A"
+      ],
+      "recommended_order": [
+        1,
+        6,
+        3,
+        4,
+        7,
+        2,
+        5
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Madame Bergeret de Frouville as Diana, 1756, Jean Marc Nattier, French",
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Nattier"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Navajo",
+      "name": "MetBrewer Navajo",
+      "original_name": "Navajo",
+      "hex_list": [
+        "#660D20",
+        "#E59A52",
+        "#EDCE79",
+        "#094568",
+        "#E1C59A"
+      ],
+      "recommended_order": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Serape, 1865–70, Navajo",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Navajo"
+      }
+    },
+    {
+      "palette_id": "metbrewer_NewKingdom",
+      "name": "MetBrewer NewKingdom",
+      "original_name": "NewKingdom",
+      "hex_list": [
+        "#E1846C",
+        "#9EB4E0",
+        "#E6BB9E",
+        "#9C6849",
+        "#735852"
+      ],
+      "recommended_order": [
+        2,
+        1,
+        3,
+        4,
+        5
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Blue-Painted Ibex Amphora from Malqata, ca. 1390–1353 B.C., New Kingdom",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "NewKingdom"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Nizami",
+      "name": "MetBrewer Nizami",
+      "original_name": "Nizami",
+      "hex_list": [
+        "#DD7867",
+        "#B83326",
+        "#C8570D",
+        "#EDB144",
+        "#8CC8BC",
+        "#7DA7EA",
+        "#5773C0",
+        "#1D4497"
+      ],
+      "recommended_order": [
+        5,
+        2,
+        6,
+        8,
+        3,
+        7,
+        4,
+        1
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "\"Laila and Majnun in School\", Folio 129 from a Khamsa (Quintet) of Nizami of Ganja, A.H. 931/A.D. 1524–25, Nizami, Made in present-day Afghanistan, Herat",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Nizami"
+      }
+    },
+    {
+      "palette_id": "metbrewer_OKeeffe1",
+      "name": "MetBrewer OKeeffe1",
+      "original_name": "OKeeffe1",
+      "hex_list": [
+        "#6B200C",
+        "#973D21",
+        "#DA6C42",
+        "#EE956A",
+        "#FBC2A9",
+        "#F6F2EE",
+        "#BAD6F9",
+        "#7DB0EA",
+        "#447FDD",
+        "#225BB2",
+        "#133E7E"
+      ],
+      "recommended_order": [
+        8,
+        6,
+        1,
+        4,
+        10,
+        3,
+        11,
+        5,
+        2,
+        7,
+        9
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "From the Faraway, Nearby, 1937, Georgia O'Keeffe, American",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "OKeeffe1"
+      }
+    },
+    {
+      "palette_id": "metbrewer_OKeeffe2",
+      "name": "MetBrewer OKeeffe2",
+      "original_name": "OKeeffe2",
+      "hex_list": [
+        "#FBE3C2",
+        "#F2C88F",
+        "#ECB27D",
+        "#E69C6B",
+        "#D37750",
+        "#B9563F",
+        "#92351E"
+      ],
+      "recommended_order": [
+        7,
+        1,
+        6,
+        4,
+        2,
+        5,
+        3
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "Red and Yellow Cliffs, 1940, Georgia O'Keeffe, American",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "OKeeffe2"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Paquin",
+      "name": "MetBrewer Paquin",
+      "original_name": "Paquin",
+      "hex_list": [
+        "#831818",
+        "#C62320",
+        "#F05B43",
+        "#F78462",
+        "#FEAC81",
+        "#F7DEA3",
+        "#CED1AF",
+        "#98AB76",
+        "#748F46",
+        "#47632A",
+        "#275024"
+      ],
+      "recommended_order": [
+        10,
+        6,
+        1,
+        8,
+        4,
+        3,
+        5,
+        9,
+        2,
+        7,
+        11
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Evening Dress, 1937, House of Paquin by Ana de Pombo, French House, Spanish Designer",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Paquin"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Peru1",
+      "name": "MetBrewer Peru1",
+      "original_name": "Peru1",
+      "hex_list": [
+        "#B5361C",
+        "#E35E28",
+        "#1C9D7C",
+        "#31C7BA",
+        "#369CC9",
+        "#3A507F"
+      ],
+      "recommended_order": [
+        3,
+        1,
+        5,
+        2,
+        4,
+        6
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Ear Ornament, Winged Runner, A.D. 400–700, Moche, Peruvian",
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Peru1"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Peru2",
+      "name": "MetBrewer Peru2",
+      "original_name": "Peru2",
+      "hex_list": [
+        "#65150B",
+        "#961F1F",
+        "#C0431F",
+        "#F19425",
+        "#C59349",
+        "#533D14"
+      ],
+      "recommended_order": [
+        4,
+        1,
+        3,
+        5,
+        2,
+        6
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Tunic with Confronting Catfish, A.D. 800–850, Nasca-Wari, Peruvian",
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Peru2"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Pillement",
+      "name": "MetBrewer Pillement",
+      "original_name": "Pillement",
+      "hex_list": [
+        "#A9845B",
+        "#697852",
+        "#738E8E",
+        "#44636F",
+        "#2B4655",
+        "#0F252F"
+      ],
+      "recommended_order": [
+        4,
+        3,
+        2,
+        5,
+        1,
+        6
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "A Shipwreck in a Storm, 1782, Jean Pillement, French",
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Pillement"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Pissaro",
+      "name": "MetBrewer Pissaro",
+      "original_name": "Pissaro",
+      "hex_list": [
+        "#134130",
+        "#4C825D",
+        "#8CAE9E",
+        "#8DC7DC",
+        "#508CA7",
+        "#1A5270",
+        "#0E2A4D"
+      ],
+      "recommended_order": [
+        6,
+        2,
+        4,
+        1,
+        7,
+        5,
+        3
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Washerwoman, Study, 1880, Camille Pissarro, French",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Pissaro"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Redon",
+      "name": "MetBrewer Redon",
+      "original_name": "Redon",
+      "hex_list": [
+        "#5B859E",
+        "#1E395F",
+        "#75884B",
+        "#1E5A46",
+        "#DF8D71",
+        "#AF4F2F",
+        "#D48F90",
+        "#732F30",
+        "#AB84A5",
+        "#59385C",
+        "#D8B847",
+        "#B38711"
+      ],
+      "recommended_order": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Pandora, 1914, Odilon Redon, French",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Redon"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Renoir",
+      "name": "MetBrewer Renoir",
+      "original_name": "Renoir",
+      "hex_list": [
+        "#17154F",
+        "#2F357C",
+        "#6C5D9E",
+        "#9D9CD5",
+        "#B0799A",
+        "#F6B3B0",
+        "#E48171",
+        "#BF3729",
+        "#E69B00",
+        "#F5BB50",
+        "#ADA43B",
+        "#355828"
+      ],
+      "recommended_order": [
+        2,
+        5,
+        9,
+        12,
+        3,
+        8,
+        7,
+        10,
+        4,
+        1,
+        6,
+        11
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Nini in the Garden (Nini Lopez), 1876, Auguste Renoir, French",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Renoir"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Signac",
+      "name": "MetBrewer Signac",
+      "original_name": "Signac",
+      "hex_list": [
+        "#FBE183",
+        "#F4C40F",
+        "#FE9B00",
+        "#D8443C",
+        "#9B3441",
+        "#DE597C",
+        "#E87B89",
+        "#E6A2A6",
+        "#AA7AA1",
+        "#9F5691",
+        "#633372",
+        "#1F6E9C",
+        "#2B9B81",
+        "#92C051"
+      ],
+      "recommended_order": [
+        13,
+        3,
+        2,
+        1,
+        11,
+        5,
+        8,
+        14,
+        12,
+        10,
+        7,
+        4,
+        6,
+        9
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Notre-Dame-de-la-Garde (La Bonne-Mère), Marseilles, 1905-06, Paul Signac, French",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Signac"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Tam",
+      "name": "MetBrewer Tam",
+      "original_name": "Tam",
+      "hex_list": [
+        "#FFD353",
+        "#FFB242",
+        "#EF8737",
+        "#DE4F33",
+        "#BB292C",
+        "#9F2D55",
+        "#62205F",
+        "#341648"
+      ],
+      "recommended_order": [
+        3,
+        8,
+        1,
+        6,
+        2,
+        7,
+        4,
+        5
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "Dragon Robe, 1998, Vivienne Tam, American, born China",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Tam"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Tara",
+      "name": "MetBrewer Tara",
+      "original_name": "Tara",
+      "hex_list": [
+        "#EAB1C6",
+        "#D35E17",
+        "#E18A1F",
+        "#E9B109",
+        "#829D44"
+      ],
+      "recommended_order": [
+        1,
+        3,
+        2,
+        5,
+        4
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Maharana Sarup Singh Inspects a Prize Stallion, 1845–46, Tara, Western India, Rajasthan, Mewar",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Tara"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Thomas",
+      "name": "MetBrewer Thomas",
+      "original_name": "Thomas",
+      "hex_list": [
+        "#B24422",
+        "#C44D76",
+        "#4457A5",
+        "#13315F",
+        "#B1A1CC",
+        "#59386C",
+        "#447861",
+        "#7CAF5C"
+      ],
+      "recommended_order": [
+        3,
+        2,
+        8,
+        6,
+        1,
+        4,
+        7,
+        5
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Formes et couleurs: vingt planches en couleurs contenant soixante-sept motifs decoratifs, 1921, Auguste H. Thomas, French",
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Thomas"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Tiepolo",
+      "name": "MetBrewer Tiepolo",
+      "original_name": "Tiepolo",
+      "hex_list": [
+        "#802417",
+        "#C06636",
+        "#CE9344",
+        "#E8B960",
+        "#646E3B",
+        "#2B5851",
+        "#508EA2",
+        "#17486F"
+      ],
+      "recommended_order": [
+        1,
+        2,
+        8,
+        4,
+        3,
+        5,
+        7,
+        6
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "The Glorification of the Barbaro Family, 1750, Giovanni Battista Tiepolo, Italian",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Tiepolo"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Troy",
+      "name": "MetBrewer Troy",
+      "original_name": "Troy",
+      "hex_list": [
+        "#421401",
+        "#6C1D0E",
+        "#8B3A2B",
+        "#C27668",
+        "#7BA0B4",
+        "#44728C",
+        "#235070",
+        "#0A2D46"
+      ],
+      "recommended_order": [
+        2,
+        7,
+        4,
+        5,
+        1,
+        8,
+        3,
+        6
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "The Declaration of Love, 1724, Jean François de Troy, French",
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Troy"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Tsimshian",
+      "name": "MetBrewer Tsimshian",
+      "original_name": "Tsimshian",
+      "hex_list": [
+        "#582310",
+        "#AA361D",
+        "#82C45F",
+        "#318F49",
+        "#0CB4BB",
+        "#2673A3",
+        "#473D7D"
+      ],
+      "recommended_order": [
+        6,
+        1,
+        7,
+        4,
+        1,
+        5,
+        3
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Headdress frontlet, 1820–40, Tsimshian, Native American (Canadian)",
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Tsimshian"
+      }
+    },
+    {
+      "palette_id": "metbrewer_VanGogh1",
+      "name": "MetBrewer VanGogh1",
+      "original_name": "VanGogh1",
+      "hex_list": [
+        "#2C2D54",
+        "#434475",
+        "#6B6CA3",
+        "#969BC7",
+        "#87BCBD",
+        "#89AB7C",
+        "#6F9954"
+      ],
+      "recommended_order": [
+        3,
+        5,
+        7,
+        4,
+        6,
+        2,
+        1
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Cypresses, 1889, Vincent van Gogh, Dutch",
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "VanGogh1"
+      }
+    },
+    {
+      "palette_id": "metbrewer_VanGogh2",
+      "name": "MetBrewer VanGogh2",
+      "original_name": "VanGogh2",
+      "hex_list": [
+        "#BD3106",
+        "#D9700E",
+        "#E9A00E",
+        "#EEBE04",
+        "#5B7314",
+        "#C3D6CE",
+        "#89A6BB",
+        "#454B87"
+      ],
+      "recommended_order": [
+        1,
+        5,
+        8,
+        2,
+        7,
+        4,
+        6,
+        3
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Self-Portrait with a Straw Hat (obverse: The Potato Peeler), 1887, Vincent van Gogh, Dutch",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "VanGogh2"
+      }
+    },
+    {
+      "palette_id": "metbrewer_VanGogh3",
+      "name": "MetBrewer VanGogh3",
+      "original_name": "VanGogh3",
+      "hex_list": [
+        "#E7E5CC",
+        "#C2D6A4",
+        "#9CC184",
+        "#669D62",
+        "#3C7C3D",
+        "#1F5B25",
+        "#1E3D14",
+        "#192813"
+      ],
+      "recommended_order": [
+        7,
+        5,
+        1,
+        4,
+        8,
+        2,
+        3,
+        6
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "First Steps, after Millet, 1890, Vincent van Gogh, Dutch",
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "VanGogh3"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Veronese",
+      "name": "MetBrewer Veronese",
+      "original_name": "Veronese",
+      "hex_list": [
+        "#67322E",
+        "#99610A",
+        "#C38F16",
+        "#6E948C",
+        "#2C6B67",
+        "#175449",
+        "#122C43"
+      ],
+      "recommended_order": [
+        5,
+        1,
+        7,
+        2,
+        3,
+        6,
+        4
+      ],
+      "colorblind_friendly": true,
+      "artwork_description": "Mars and Venus United by Love, 1570s, Paolo Veronese, Italian",
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Veronese"
+      }
+    },
+    {
+      "palette_id": "metbrewer_Wissing",
+      "name": "MetBrewer Wissing",
+      "original_name": "Wissing",
+      "hex_list": [
+        "#4B1D0D",
+        "#7C291E",
+        "#BA7233",
+        "#3A4421",
+        "#2D5380"
+      ],
+      "recommended_order": [
+        2,
+        3,
+        5,
+        4,
+        1
+      ],
+      "colorblind_friendly": false,
+      "artwork_description": "Portrait of a Woman, 1687, Willem Wissing, Dutch",
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "BlakeRMills/MetBrewer",
+        "license": "CC0-1.0",
+        "file": "R/PaletteCode.R",
+        "original_id": "Wissing"
+      }
+    },
+    {
+      "no": "4",
+      "product_type": "E-commerce Luxury",
+      "roles": {
+        "primary": "#1C1917",
+        "on_primary": "#FFFFFF",
+        "secondary": "#44403C",
+        "on_secondary": "#FFFFFF",
+        "accent": "#A16207",
+        "on_accent": "#FFFFFF",
+        "background": "#FAFAF9",
+        "foreground": "#0C0A09",
+        "card": "#FFFFFF",
+        "card_foreground": "#0C0A09",
+        "muted": "#E8ECF0",
+        "muted_foreground": "#475569",
+        "border": "#D6D3D1",
+        "destructive": "#DC2626",
+        "on_destructive": "#FFFFFF",
+        "ring": "#1C1917"
+      },
+      "hex_list": [
+        "#1C1917",
+        "#FFFFFF",
+        "#44403C",
+        "#A16207",
+        "#FAFAF9",
+        "#0C0A09",
+        "#E8ECF0",
+        "#475569",
+        "#D6D3D1",
+        "#DC2626"
+      ],
+      "notes": "Premium dark + gold accent [Accent adjusted from #CA8A04]",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+        "license": "MIT",
+        "file": "ui-ux-pro-max/data/colors.csv",
+        "original_id": "4"
+      },
+      "palette_id": "uiux_4_e_commerce_luxury"
+    },
+    {
+      "no": "5",
+      "product_type": "B2B Service",
+      "roles": {
+        "primary": "#0F172A",
+        "on_primary": "#FFFFFF",
+        "secondary": "#334155",
+        "on_secondary": "#FFFFFF",
+        "accent": "#0369A1",
+        "on_accent": "#FFFFFF",
+        "background": "#F8FAFC",
+        "foreground": "#020617",
+        "card": "#FFFFFF",
+        "card_foreground": "#020617",
+        "muted": "#E8ECF1",
+        "muted_foreground": "#475569",
+        "border": "#E2E8F0",
+        "destructive": "#DC2626",
+        "on_destructive": "#FFFFFF",
+        "ring": "#0F172A"
+      },
+      "hex_list": [
+        "#0F172A",
+        "#FFFFFF",
+        "#334155",
+        "#0369A1",
+        "#F8FAFC",
+        "#020617",
+        "#E8ECF1",
+        "#475569",
+        "#E2E8F0",
+        "#DC2626"
+      ],
+      "notes": "Professional navy + blue CTA",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+        "license": "MIT",
+        "file": "ui-ux-pro-max/data/colors.csv",
+        "original_id": "5"
+      },
+      "palette_id": "uiux_5_b2b_service"
+    },
+    {
+      "no": "10",
+      "product_type": "Creative Agency",
+      "roles": {
+        "primary": "#EC4899",
+        "on_primary": "#000000",
+        "secondary": "#F472B6",
+        "on_secondary": "#0F172A",
+        "accent": "#0891B2",
+        "on_accent": "#000000",
+        "background": "#FDF2F8",
+        "foreground": "#831843",
+        "card": "#FFFFFF",
+        "card_foreground": "#831843",
+        "muted": "#F1EEF5",
+        "muted_foreground": "#475569",
+        "border": "#FBCFE8",
+        "destructive": "#DC2626",
+        "on_destructive": "#FFFFFF",
+        "ring": "#EC4899"
+      },
+      "hex_list": [
+        "#EC4899",
+        "#000000",
+        "#F472B6",
+        "#0F172A",
+        "#0891B2",
+        "#FDF2F8",
+        "#831843",
+        "#FFFFFF",
+        "#F1EEF5",
+        "#475569",
+        "#FBCFE8",
+        "#DC2626"
+      ],
+      "notes": "Bold pink + cyan accent [Accent adjusted from #06B6D4]",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+        "license": "MIT",
+        "file": "ui-ux-pro-max/data/colors.csv",
+        "original_id": "10"
+      },
+      "palette_id": "uiux_10_creative_agency"
+    },
+    {
+      "no": "11",
+      "product_type": "Portfolio/Personal",
+      "roles": {
+        "primary": "#18181B",
+        "on_primary": "#FFFFFF",
+        "secondary": "#3F3F46",
+        "on_secondary": "#FFFFFF",
+        "accent": "#2563EB",
+        "on_accent": "#FFFFFF",
+        "background": "#FAFAFA",
+        "foreground": "#09090B",
+        "card": "#FFFFFF",
+        "card_foreground": "#09090B",
+        "muted": "#E8ECF0",
+        "muted_foreground": "#475569",
+        "border": "#E4E4E7",
+        "destructive": "#DC2626",
+        "on_destructive": "#FFFFFF",
+        "ring": "#18181B"
+      },
+      "hex_list": [
+        "#18181B",
+        "#FFFFFF",
+        "#3F3F46",
+        "#2563EB",
+        "#FAFAFA",
+        "#09090B",
+        "#E8ECF0",
+        "#475569",
+        "#E4E4E7",
+        "#DC2626"
+      ],
+      "notes": "Monochrome + blue accent",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+        "license": "MIT",
+        "file": "ui-ux-pro-max/data/colors.csv",
+        "original_id": "11"
+      },
+      "palette_id": "uiux_11_portfolio_personal"
+    },
+    {
+      "no": "13",
+      "product_type": "Government/Public Service",
+      "roles": {
+        "primary": "#0F172A",
+        "on_primary": "#FFFFFF",
+        "secondary": "#334155",
+        "on_secondary": "#FFFFFF",
+        "accent": "#0369A1",
+        "on_accent": "#FFFFFF",
+        "background": "#F8FAFC",
+        "foreground": "#020617",
+        "card": "#FFFFFF",
+        "card_foreground": "#020617",
+        "muted": "#E8ECF1",
+        "muted_foreground": "#475569",
+        "border": "#E2E8F0",
+        "destructive": "#DC2626",
+        "on_destructive": "#FFFFFF",
+        "ring": "#0F172A"
+      },
+      "hex_list": [
+        "#0F172A",
+        "#FFFFFF",
+        "#334155",
+        "#0369A1",
+        "#F8FAFC",
+        "#020617",
+        "#E8ECF1",
+        "#475569",
+        "#E2E8F0",
+        "#DC2626"
+      ],
+      "notes": "High contrast navy + blue",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+        "license": "MIT",
+        "file": "ui-ux-pro-max/data/colors.csv",
+        "original_id": "13"
+      },
+      "palette_id": "uiux_13_government_public_service"
+    },
+    {
+      "no": "17",
+      "product_type": "Design System/Component Library",
+      "roles": {
+        "primary": "#4F46E5",
+        "on_primary": "#FFFFFF",
+        "secondary": "#6366F1",
+        "on_secondary": "#000000",
+        "accent": "#EA580C",
+        "on_accent": "#000000",
+        "background": "#EEF2FF",
+        "foreground": "#312E81",
+        "card": "#FFFFFF",
+        "card_foreground": "#312E81",
+        "muted": "#EBEEF8",
+        "muted_foreground": "#475569",
+        "border": "#C7D2FE",
+        "destructive": "#DC2626",
+        "on_destructive": "#FFFFFF",
+        "ring": "#4F46E5"
+      },
+      "hex_list": [
+        "#4F46E5",
+        "#FFFFFF",
+        "#6366F1",
+        "#000000",
+        "#EA580C",
+        "#EEF2FF",
+        "#312E81",
+        "#EBEEF8",
+        "#475569",
+        "#C7D2FE",
+        "#DC2626"
+      ],
+      "notes": "Indigo brand + doc hierarchy [Accent adjusted from #F97316]",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+        "license": "MIT",
+        "file": "ui-ux-pro-max/data/colors.csv",
+        "original_id": "17"
+      },
+      "palette_id": "uiux_17_design_system_component_library"
+    },
+    {
+      "no": "18",
+      "product_type": "AI/Chatbot Platform",
+      "roles": {
+        "primary": "#7C3AED",
+        "on_primary": "#FFFFFF",
+        "secondary": "#A78BFA",
+        "on_secondary": "#0F172A",
+        "accent": "#0891B2",
+        "on_accent": "#000000",
+        "background": "#FAF5FF",
+        "foreground": "#1E1B4B",
+        "card": "#FFFFFF",
+        "card_foreground": "#1E1B4B",
+        "muted": "#ECEEF9",
+        "muted_foreground": "#475569",
+        "border": "#DDD6FE",
+        "destructive": "#DC2626",
+        "on_destructive": "#FFFFFF",
+        "ring": "#7C3AED"
+      },
+      "hex_list": [
+        "#7C3AED",
+        "#FFFFFF",
+        "#A78BFA",
+        "#0F172A",
+        "#0891B2",
+        "#000000",
+        "#FAF5FF",
+        "#1E1B4B",
+        "#ECEEF9",
+        "#475569",
+        "#DDD6FE",
+        "#DC2626"
+      ],
+      "notes": "AI purple + cyan interactions [Accent adjusted from #06B6D4]",
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+        "license": "MIT",
+        "file": "ui-ux-pro-max/data/colors.csv",
+        "original_id": "18"
+      },
+      "palette_id": "uiux_18_ai_chatbot_platform"
+    }
+  ]
+}

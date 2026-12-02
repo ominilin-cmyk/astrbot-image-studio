@@ -1,12 +1,10 @@
-"""生图/改图指令解析器（兼容旧别名精画/精改）。
+"""双端生图/改图与严格 @bot 生成PPT 指令解析器。
 
-支持格式：
-  生图 社区读书会海报，标题「周末共读夜」
-  生图 海报 2K 3:4 秋季音乐节主视觉...
-  生图 图文分离 春季建筑艺术展海报...
-  生图 动漫 16:9 银白长发少女剑士...
-  改图 把背景换成雨夜，人物发型服饰不变
-  生图帮助
+支持口令：
+1. 生图 <描述>（含「可编辑」或「能编辑」时输出单页可编辑海报 .pptx）
+2. 改图 <描述>（需带图或引用原图；含「可编辑」或「能编辑」时输出可编辑海报 .pptx）
+3. @bot 生成PPT <主题>（仅限 @bot 空格 生成PPT，大小写均可，其他写法一律放行普通聊天）
+4. 生图帮助（私聊直接发「生图帮助」即可；群聊必须「@bot 生图帮助」）
 """
 
 from __future__ import annotations
@@ -14,21 +12,25 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-TRIGGER_RE = re.compile(r"^/?(生图帮助|精画帮助|生图|改图|精画|精改)(?=$|[\s:：])")
+TRIGGER_RE = re.compile(r"^/?(生图|改图)(?=$|[\s:：])")
+PPT_REST_RE = re.compile(r"^生成ppt(?=$|[\s:：,，])(.*)$", re.IGNORECASE | re.DOTALL)
 RES_RE = re.compile(r"^(1K|2K)$", re.IGNORECASE)
 AR_RE = re.compile(r"^(1:1|3:4|4:3|9:16|16:9)$")
+PAGE_COUNT_RE = re.compile(r"(\d{1,2})\s*页")
 
 POSTER_MODIFIERS = {"海报", "信息图", "封面", "图解", "poster"}
-LAYOUT_MODIFIERS = {"图文分离", "模板海报", "零错字", "精准排版", "layout"}
 ANIME_MODIFIERS = {"动漫", "二次元", "插画", "q版", "Q版", "anime"}
+EDITABLE_KEYWORDS = ("可编辑", "能编辑")
 
 
 @dataclass(frozen=True, slots=True)
 class ParsedIntent:
-    kind: str                       # "help" | "generate" | "edit"
+    kind: str                       # "help" | "generate" | "edit" | "ppt" | "ppt_help"
     prompt: str = ""
     category_hint: str | None = None
-    force_layout: bool = False
+    editable_poster: bool = False
+    ppt_mode: str = "editable_pptx" # "editable_pptx" | "visual_slide_pptx"
+    ppt_pages: int | None = None
     resolution: str | None = None
     aspect_ratio: str | None = None
 
@@ -42,31 +44,20 @@ def parse_intent(raw_text: str) -> ParsedIntent | None:
         return None
 
     cmd = m.group(1)
-    if cmd in {"生图帮助", "精画帮助"}:
-        return ParsedIntent(kind="help")
-
     rest = text[m.end() :].lstrip(" \t\r\n:：")
     if not rest:
-        return ParsedIntent(kind="help")
+        return None
 
     category_hint: str | None = None
-    force_layout = False
     resolution: str | None = None
     aspect_ratio: str | None = None
 
-    # 顺序剥离前缀修饰参数（最多检查前 4 个空白分隔词，不误伤正文内容）
     tokens_consumed = 0
-    while tokens_consumed < 4 and rest:
+    while tokens_consumed < 3 and rest:
         parts = rest.split(maxsplit=1)
         head = parts[0].strip()
         tail = parts[1].lstrip() if len(parts) == 2 else ""
 
-        if head in LAYOUT_MODIFIERS:
-            force_layout = True
-            category_hint = "poster"
-            rest = tail
-            tokens_consumed += 1
-            continue
         if head in POSTER_MODIFIERS and category_hint is None:
             category_hint = "poster"
             if tail:
@@ -101,13 +92,45 @@ def parse_intent(raw_text: str) -> ParsedIntent | None:
 
     rest = rest.strip()
     if not rest:
-        return ParsedIntent(kind="help")
+        return None
+
+    editable_poster = any(kw in rest for kw in EDITABLE_KEYWORDS)
+    if editable_poster and category_hint is None:
+        category_hint = "poster"
 
     return ParsedIntent(
-        kind="edit" if cmd in {"改图", "精改"} else "generate",
+        kind="edit" if cmd == "改图" else "generate",
         prompt=rest,
         category_hint=category_hint,
-        force_layout=force_layout,
+        editable_poster=editable_poster,
         resolution=resolution,
         aspect_ratio=aspect_ratio,
+    )
+
+
+def parse_ppt_command_rest(rest_text: str) -> ParsedIntent | None:
+    """解析已经过严格 @bot (空格) 校验后的 生成PPT 文本段。"""
+    text = (rest_text or "").strip()
+    m = PPT_REST_RE.match(text)
+    if not m:
+        return None
+    body = m.group(1).lstrip(" \t\r\n:：,，").strip()
+    if not body:
+        return ParsedIntent(kind="ppt_help")
+
+    ppt_mode = "visual_slide_pptx" if "整图版" in body else "editable_pptx"
+    pages: int | None = None
+    pm = PAGE_COUNT_RE.search(body)
+    if pm:
+        val = int(pm.group(1))
+        if 1 <= val <= 15:
+            pages = val
+
+    return ParsedIntent(
+        kind="ppt",
+        prompt=body,
+        category_hint="ppt",
+        ppt_mode=ppt_mode,
+        ppt_pages=pages,
+        aspect_ratio="16:9",
     )

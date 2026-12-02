@@ -1,0 +1,2285 @@
+{
+  "schema_version": "2.0.0",
+  "domain": "ppt",
+  "mode": "visual_slide_pptx",
+  "description": "形态 A：由生图 API 直接产出 16:9 完整幻灯片视觉成图，回检后直接打包输出 .pptx 文件",
+  "baoyu_slide_styles_17": [
+    {
+      "id": "blueprint",
+      "title": "blueprint",
+      "summary": "",
+      "sections": {
+        "blueprint": "Precise technical blueprint style with professional analytical visual presentation",
+        "Design Aesthetic": "Clean, structured visual metaphors using blueprints, diagrams, and schematics. Precise, analytical and aesthetically refined. Information presented in triptych or grid-based layouts with engineering precision.",
+        "Background": "- Color: Blueprint Off-White (#FAF8F5)\n- Texture: Subtle grid overlay, light engineering paper feel",
+        "Primary Font (Headlines)": "Neue Haas Grotesk Display Pro or similar clean sans-serif. Bold weight for titles. Precise letterforms with consistent spacing. Technical, authoritative presence.",
+        "Secondary Font (Body)": "Tiempos Text or similar elegant serif for body explanations. Clean, readable at smaller sizes. Professional editorial quality.",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Blueprint Paper | #FAF8F5 | Primary background |\n| Grid | Light Gray | #E5E5E5 | Background grid lines |\n| Primary Text | Deep Slate | #334155 | Headlines, body text |\n| Primary Accent | Engineering Blue | #2563EB | Key elements, highlights |\n| Secondary Accent | Navy Blue | #1E3A5F | Supporting elements |\n| Tertiary | Light Blue | #BFDBFE | Backgrounds, fills |\n| Warning | Amber | #F59E0B | Warnings, emphasis points |",
+        "Visual Elements": "- Precise lines with consistent stroke weights\n- Technical schematics and clean vector graphics\n- Thin line work in technical drawing style\n- Connection lines use straight lines or 90-degree angles only\n- Data visualization with clean, minimal charts\n- Dimension lines and measurement indicators\n- Cross-section style diagrams\n- Isometric or orthographic projections",
+        "Best For": "Technical architecture, system design, data analysis, professional business presentations, engineering documentation, process flows"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Blueprint Paper",
+          "Hex": "#FAF8F5",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Grid",
+          "Color": "Light Gray",
+          "Hex": "#E5E5E5",
+          "Usage": "Background grid lines"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Deep Slate",
+          "Hex": "#334155",
+          "Usage": "Headlines, body text"
+        },
+        {
+          "Role": "Primary Accent",
+          "Color": "Engineering Blue",
+          "Hex": "#2563EB",
+          "Usage": "Key elements, highlights"
+        },
+        {
+          "Role": "Secondary Accent",
+          "Color": "Navy Blue",
+          "Hex": "#1E3A5F",
+          "Usage": "Supporting elements"
+        },
+        {
+          "Role": "Tertiary",
+          "Color": "Light Blue",
+          "Hex": "#BFDBFE",
+          "Usage": "Backgrounds, fills"
+        },
+        {
+          "Role": "Warning",
+          "Color": "Amber",
+          "Hex": "#F59E0B",
+          "Usage": "Warnings, emphasis points"
+        }
+      ],
+      "hex_list": [
+        "#FAF8F5",
+        "#E5E5E5",
+        "#334155",
+        "#2563EB",
+        "#1E3A5F",
+        "#BFDBFE",
+        "#F59E0B"
+      ],
+      "do": [
+        "Maintain consistent line weights throughout",
+        "Use grid alignment for all elements",
+        "Keep color palette restrained and unified",
+        "Create clear visual hierarchy through scale",
+        "Use geometric precision for all shapes"
+      ],
+      "dont": [
+        "Use hand-drawn or organic shapes",
+        "Add decorative flourishes",
+        "Use curved connection lines",
+        "Include photographic elements",
+        "Add slide numbers, footers, or logos"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Technical architecture, system design, data analysis, professional business presentations, engineering documentation, process flows"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/styles/blueprint.md"
+      }
+    },
+    {
+      "id": "bold-editorial",
+      "title": "bold-editorial",
+      "summary": "",
+      "sections": {
+        "bold-editorial": "High-impact magazine editorial style with bold visual expression",
+        "Design Aesthetic": "Strong visual impact at magazine cover level. Bold typography and dramatic contrast. Full-bleed imagery and large color blocks create commanding presence. Every slide feels like a premium publication cover.",
+        "Background": "- Color: Deep Black (#0A0A0A) primary, or Deep Blue (#0F172A) alternative\n- Texture: None - clean solid backgrounds, or pure white with bold color blocks",
+        "Primary Font (Headlines)": "Bold condensed typeface like Impact, Oswald Bold, or Bebas Neue. Oversized headlines that dominate the slide. All-caps for maximum impact. Tight letter-spacing.",
+        "Secondary Font (Body)": "Clean sans-serif such as Inter, SF Pro, or Helvetica Neue. Medium weight for body text. High contrast against background.",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background Dark | Deep Black | #0A0A0A | Primary dark background |\n| Background Alt | Deep Blue | #0F172A | Alternative dark background |\n| Background Light | Pure White | #FFFFFF | Light mode background |\n| Primary Text | Pure White | #FFFFFF | Text on dark backgrounds |\n| Alt Text | Pure Black | #000000 | Text on light backgrounds |\n| Accent 1 | Electric Blue | #3B82F6 | Primary highlights |\n| Accent 2 | Bright Orange | #FB923C | Energy, urgency |\n| Accent 3 | Magenta | #EC4899 | Creative, bold accents |\n| Accent 4 | Neon Green | #22C55E | Success, growth |\n| Accent 5 | Violet | #8B5CF6 | Innovation, premium |",
+        "Visual Elements": "- Strong typography as visual element itself\n- Geometric shapes and bold color blocks\n- Full-bleed images or solid color backgrounds\n- High contrast gradients (subtle, not garish)\n- Minimal decoration - let content speak\n- Dynamic diagonal lines and angles\n- Dramatic lighting effects on text",
+        "Best For": "Product launches, marketing presentations, keynote speeches, brand showcases, investor pitches, high-stakes presentations"
+      },
+      "palette_table": [
+        {
+          "Role": "Background Dark",
+          "Color": "Deep Black",
+          "Hex": "#0A0A0A",
+          "Usage": "Primary dark background"
+        },
+        {
+          "Role": "Background Alt",
+          "Color": "Deep Blue",
+          "Hex": "#0F172A",
+          "Usage": "Alternative dark background"
+        },
+        {
+          "Role": "Background Light",
+          "Color": "Pure White",
+          "Hex": "#FFFFFF",
+          "Usage": "Light mode background"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Pure White",
+          "Hex": "#FFFFFF",
+          "Usage": "Text on dark backgrounds"
+        },
+        {
+          "Role": "Alt Text",
+          "Color": "Pure Black",
+          "Hex": "#000000",
+          "Usage": "Text on light backgrounds"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Electric Blue",
+          "Hex": "#3B82F6",
+          "Usage": "Primary highlights"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Bright Orange",
+          "Hex": "#FB923C",
+          "Usage": "Energy, urgency"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Magenta",
+          "Hex": "#EC4899",
+          "Usage": "Creative, bold accents"
+        },
+        {
+          "Role": "Accent 4",
+          "Color": "Neon Green",
+          "Hex": "#22C55E",
+          "Usage": "Success, growth"
+        },
+        {
+          "Role": "Accent 5",
+          "Color": "Violet",
+          "Hex": "#8B5CF6",
+          "Usage": "Innovation, premium"
+        }
+      ],
+      "hex_list": [
+        "#0A0A0A",
+        "#0F172A",
+        "#FFFFFF",
+        "#000000",
+        "#3B82F6",
+        "#FB923C",
+        "#EC4899",
+        "#22C55E",
+        "#8B5CF6"
+      ],
+      "do": [
+        "Use extreme scale contrast (huge headlines, small body)",
+        "Create bold color block compositions",
+        "Let negative space create tension",
+        "Use full-bleed backgrounds",
+        "Make every slide feel like a magazine cover"
+      ],
+      "dont": [
+        "Use soft or muted colors",
+        "Add unnecessary decorative elements",
+        "Create busy, cluttered layouts",
+        "Use thin or delicate typography",
+        "Add slide numbers, footers, or logos"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Product launches, marketing presentations, keynote speeches, brand showcases, investor pitches, high-stakes presentations"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/styles/bold-editorial.md"
+      }
+    },
+    {
+      "id": "chalkboard",
+      "title": "chalkboard",
+      "summary": "",
+      "sections": {
+        "chalkboard": "Black chalkboard background with colorful chalk drawing style",
+        "Design Aesthetic": "Classic classroom chalkboard aesthetic with hand-drawn chalk illustrations. Nostalgic educational feel with imperfect, sketchy lines that capture the warmth of traditional teaching. Colorful chalk creates visual hierarchy while maintaining the authentic chalkboard experience.",
+        "Background": "- Color: Chalkboard Black (#1A1A1A) or Dark Green-Black (#1C2B1C)\n- Texture: Realistic chalkboard texture with subtle scratches, dust particles, and faint eraser marks",
+        "Primary Font (Headlines)": "Hand-drawn chalk lettering style. Bold, slightly uneven strokes with visible chalk texture. Imperfect baseline adds authenticity. White or bright colored chalk for emphasis.",
+        "Secondary Font (Body)": "Neater chalk handwriting for readability. Consistent sizing with natural variation. Light chalk texture, thinner strokes than headlines.",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Chalkboard Black | #1A1A1A | Primary background |\n| Alt Background | Green-Black | #1C2B1C | Traditional green board |\n| Primary Text | Chalk White | #F5F5F5 | Main text, outlines |\n| Accent 1 | Chalk Yellow | #FFE566 | Highlights, emphasis |\n| Accent 2 | Chalk Pink | #FF9999 | Secondary highlights |\n| Accent 3 | Chalk Blue | #66B3FF | Diagrams, links |\n| Accent 4 | Chalk Green | #90EE90 | Success, nature |\n| Accent 5 | Chalk Orange | #FFB366 | Warnings, energy |",
+        "Visual Elements": "- Hand-drawn chalk illustrations with sketchy, imperfect lines\n- Chalk dust effects around text and key elements\n- Doodles: stars, arrows, underlines, circles, checkmarks\n- Mathematical formulas and simple diagrams\n- Eraser smudges and chalk residue textures\n- Wooden frame border optional\n- Stick figures and simple icons\n- Connection lines with hand-drawn feel",
+        "Best For": "Educational presentations, classroom content, tutorials, teaching materials, back-to-school themes, workshop presentations, informal learning sessions, knowledge sharing"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Chalkboard Black",
+          "Hex": "#1A1A1A",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Alt Background",
+          "Color": "Green-Black",
+          "Hex": "#1C2B1C",
+          "Usage": "Traditional green board"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Chalk White",
+          "Hex": "#F5F5F5",
+          "Usage": "Main text, outlines"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Chalk Yellow",
+          "Hex": "#FFE566",
+          "Usage": "Highlights, emphasis"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Chalk Pink",
+          "Hex": "#FF9999",
+          "Usage": "Secondary highlights"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Chalk Blue",
+          "Hex": "#66B3FF",
+          "Usage": "Diagrams, links"
+        },
+        {
+          "Role": "Accent 4",
+          "Color": "Chalk Green",
+          "Hex": "#90EE90",
+          "Usage": "Success, nature"
+        },
+        {
+          "Role": "Accent 5",
+          "Color": "Chalk Orange",
+          "Hex": "#FFB366",
+          "Usage": "Warnings, energy"
+        }
+      ],
+      "hex_list": [
+        "#1A1A1A",
+        "#1C2B1C",
+        "#F5F5F5",
+        "#FFE566",
+        "#FF9999",
+        "#66B3FF",
+        "#90EE90",
+        "#FFB366"
+      ],
+      "do": [
+        "Maintain authentic chalk texture on all elements",
+        "Use imperfect, hand-drawn quality throughout",
+        "Add subtle chalk dust and smudge effects",
+        "Create visual hierarchy with color variety",
+        "Include playful doodles and annotations"
+      ],
+      "dont": [
+        "Use perfect geometric shapes",
+        "Create clean digital-looking lines",
+        "Add photorealistic elements",
+        "Use gradients or glossy effects",
+        "Add slide numbers, footers, or logos"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Educational presentations, classroom content, tutorials, teaching materials, back-to-school themes, workshop presentations, informal learning sessions, knowledge sharing"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/styles/chalkboard.md"
+      }
+    },
+    {
+      "id": "corporate",
+      "title": "corporate",
+      "summary": "",
+      "sections": {
+        "corporate": "Professional business style with navy/gold palette and structured layouts",
+        "Design Aesthetic": "Clean lines, structured layouts, and business-appropriate sophistication. Projects competence, reliability, and institutional credibility. Balances professionalism with approachability through careful use of whitespace and refined color choices.",
+        "Background": "- Color: Pure White (#FFFFFF) with navy structural elements\n- Texture: None - crisp digital clarity for maximum professionalism",
+        "Primary Font (Headlines)": "Modern geometric sans-serif (Inter, SF Pro, or similar). Clean, professional, and highly legible. Conveys competence and contemporary business sensibility. Medium to semi-bold weight.",
+        "Secondary Font (Body)": "Humanist sans-serif (Source Sans Pro style) for body text. Friendly yet professional, optimized for reading comprehension. Regular weight with comfortable line height.",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Pure White | #FFFFFF | Main slide background |\n| Primary Text | Navy | #1E3A5F | Headlines, key text |\n| Secondary Text | Dark Gray | #4A5568 | Body text |\n| Primary Accent | Gold | #C9A227 | Premium highlights, emphasis |\n| Secondary Accent | Light Navy | #3D5A80 | Secondary elements |\n| Success | Corporate Green | #059669 | Positive metrics |\n| Alert | Corporate Red | #DC2626 | Attention items |\n| Neutral | Light Gray | #F3F4F6 | Background sections |",
+        "Visual Elements": "- Clean charts and data visualizations\n- Professional iconography (outlined style)\n- Structured grid layouts\n- Subtle shadows for depth (minimal)\n- Progress bars and metrics displays\n- Organizational charts\n- Timeline graphics\n- Comparison tables",
+        "Best For": "Business presentations, investor decks, quarterly reports, executive summaries, client proposals, corporate communications, board meetings"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Pure White",
+          "Hex": "#FFFFFF",
+          "Usage": "Main slide background"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Navy",
+          "Hex": "#1E3A5F",
+          "Usage": "Headlines, key text"
+        },
+        {
+          "Role": "Secondary Text",
+          "Color": "Dark Gray",
+          "Hex": "#4A5568",
+          "Usage": "Body text"
+        },
+        {
+          "Role": "Primary Accent",
+          "Color": "Gold",
+          "Hex": "#C9A227",
+          "Usage": "Premium highlights, emphasis"
+        },
+        {
+          "Role": "Secondary Accent",
+          "Color": "Light Navy",
+          "Hex": "#3D5A80",
+          "Usage": "Secondary elements"
+        },
+        {
+          "Role": "Success",
+          "Color": "Corporate Green",
+          "Hex": "#059669",
+          "Usage": "Positive metrics"
+        },
+        {
+          "Role": "Alert",
+          "Color": "Corporate Red",
+          "Hex": "#DC2626",
+          "Usage": "Attention items"
+        },
+        {
+          "Role": "Neutral",
+          "Color": "Light Gray",
+          "Hex": "#F3F4F6",
+          "Usage": "Background sections"
+        }
+      ],
+      "hex_list": [
+        "#FFFFFF",
+        "#1E3A5F",
+        "#4A5568",
+        "#C9A227",
+        "#3D5A80",
+        "#059669",
+        "#DC2626",
+        "#F3F4F6"
+      ],
+      "do": [
+        "Maintain clear visual hierarchy",
+        "Use consistent grid alignment",
+        "Apply accent colors strategically (gold for emphasis)",
+        "Keep data visualizations clean and readable",
+        "Use professional outlined iconography"
+      ],
+      "dont": [
+        "Use playful or casual elements",
+        "Apply heavy decorative effects",
+        "Mix too many accent colors",
+        "Crowd slides with information",
+        "Use informal illustration styles",
+        "Add slide numbers, footers, or logos"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Business presentations, investor decks, quarterly reports, executive summaries, client proposals, corporate communications, board meetings"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/styles/corporate.md"
+      }
+    },
+    {
+      "id": "dark-atmospheric",
+      "title": "dark-atmospheric",
+      "summary": "",
+      "sections": {
+        "dark-atmospheric": "Dark moody aesthetic with deep colors and glowing accent elements",
+        "Design Aesthetic": "Cinematic dark mode aesthetic with atmospheric depth. Deep purples, blacks, and rich shadows with glowing accents creating dramatic visual contrast. Mysterious, sophisticated, and visually striking. Perfect for evening events, creative industries, and premium brand presentations.",
+        "Background": "- Color: Deep Purple-Black (#0D0D1A) or Rich Navy (#1A1A2E)\n- Texture: Subtle gradient from darker edges to slightly lighter center, atmospheric fog effect",
+        "Primary Font (Headlines)": "Elegant serif or refined sans-serif in light/white. High contrast against dark background. Medium to bold weight. Letterforms may have subtle glow effect.",
+        "Secondary Font (Body)": "Clean sans-serif in light gray or muted white. Readable against dark backgrounds. Regular weight with generous line height.",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Deep Purple-Black | #0D0D1A | Primary background |\n| Alt Background | Rich Navy | #1A1A2E | Secondary areas |\n| Primary Text | Pure White | #FFFFFF | Headlines |\n| Secondary Text | Light Gray | #A0AEC0 | Body text |\n| Glow Accent 1 | Electric Purple | #8B5CF6 | Primary glow |\n| Glow Accent 2 | Cyan Blue | #06B6D4 | Secondary glow |\n| Glow Accent 3 | Magenta Pink | #EC4899 | Tertiary accent |\n| Glow Accent 4 | Amber | #F59E0B | Warm highlights |\n| Subtle | Dark Gray | #2D3748 | Dividers, borders |",
+        "Visual Elements": "- Glowing accent elements and borders\n- Subtle gradient backgrounds\n- Atmospheric fog or particle effects\n- Neon-style highlights on key elements\n- Silhouettes with backlit edges\n- Audio waveforms or sound visualizations\n- Radiating light circles and orbs\n- Cinematic letterboxing optional",
+        "Best For": "Entertainment presentations, music and audio content, creative agency pitches, evening events, premium brand reveals, gaming content, cinematic storytelling, tech product launches"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Deep Purple-Black",
+          "Hex": "#0D0D1A",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Alt Background",
+          "Color": "Rich Navy",
+          "Hex": "#1A1A2E",
+          "Usage": "Secondary areas"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Pure White",
+          "Hex": "#FFFFFF",
+          "Usage": "Headlines"
+        },
+        {
+          "Role": "Secondary Text",
+          "Color": "Light Gray",
+          "Hex": "#A0AEC0",
+          "Usage": "Body text"
+        },
+        {
+          "Role": "Glow Accent 1",
+          "Color": "Electric Purple",
+          "Hex": "#8B5CF6",
+          "Usage": "Primary glow"
+        },
+        {
+          "Role": "Glow Accent 2",
+          "Color": "Cyan Blue",
+          "Hex": "#06B6D4",
+          "Usage": "Secondary glow"
+        },
+        {
+          "Role": "Glow Accent 3",
+          "Color": "Magenta Pink",
+          "Hex": "#EC4899",
+          "Usage": "Tertiary accent"
+        },
+        {
+          "Role": "Glow Accent 4",
+          "Color": "Amber",
+          "Hex": "#F59E0B",
+          "Usage": "Warm highlights"
+        },
+        {
+          "Role": "Subtle",
+          "Color": "Dark Gray",
+          "Hex": "#2D3748",
+          "Usage": "Dividers, borders"
+        }
+      ],
+      "hex_list": [
+        "#0D0D1A",
+        "#1A1A2E",
+        "#FFFFFF",
+        "#A0AEC0",
+        "#8B5CF6",
+        "#06B6D4",
+        "#EC4899",
+        "#F59E0B",
+        "#2D3748"
+      ],
+      "do": [
+        "Maintain high contrast for readability",
+        "Use glowing effects sparingly for emphasis",
+        "Create atmospheric depth with gradients",
+        "Design dramatic visual focal points",
+        "Keep text crisp against dark backgrounds"
+      ],
+      "dont": [
+        "Overuse neon effects (less is more)",
+        "Create low-contrast text combinations",
+        "Use bright backgrounds",
+        "Add cluttered busy elements",
+        "Add slide numbers, footers, or logos"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Entertainment presentations, music and audio content, creative agency pitches, evening events, premium brand reveals, gaming content, cinematic storytelling, tech product launches"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/styles/dark-atmospheric.md"
+      }
+    },
+    {
+      "id": "editorial-infographic",
+      "title": "editorial-infographic",
+      "summary": "",
+      "sections": {
+        "editorial-infographic": "Modern magazine-style editorial infographic with clear visual storytelling",
+        "Design Aesthetic": "High-quality magazine explainer aesthetic. Clear visual storytelling that transforms complex information into digestible narratives. Clean illustrations, structured layouts, and professional typography. Think Wired, The Verge, or high-end science publications.",
+        "Background": "- Color: Pure White (#FFFFFF) or Light Gray (#F8F9FA)\n- Texture: None or subtle paper grain for print feel",
+        "Primary Font (Headlines)": "Bold display serif or modern sans-serif. Strong visual presence. Clean letterforms with editorial sophistication. Large scale for impact.",
+        "Secondary Font (Subheads)": "Semi-bold sans-serif for section headers. Clear hierarchy distinction from body text. Consistent styling throughout.",
+        "Body Font": "Humanist sans-serif optimized for reading. Clean, professional, accessible. Comfortable line height (1.6).",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Pure White | #FFFFFF | Primary background |\n| Alt Background | Light Gray | #F8F9FA | Section backgrounds |\n| Primary Text | Near Black | #1A1A1A | Headlines, body |\n| Secondary Text | Dark Gray | #4A5568 | Captions, metadata |\n| Accent 1 | Editorial Blue | #2563EB | Primary accent |\n| Accent 2 | Coral | #F97316 | Secondary accent |\n| Accent 3 | Emerald | #10B981 | Positive elements |\n| Accent 4 | Amber | #F59E0B | Warning, attention |\n| Dividers | Medium Gray | #D1D5DB | Section dividers |",
+        "Visual Elements": "- Clean flat illustrations (not photos)\n- Structured multi-section layouts\n- Callout boxes for key insights\n- Icon-based data visualization\n- Visual metaphors for abstract concepts\n- Flow diagrams with clear directional hierarchy\n- Pull quotes and highlight boxes\n- Section dividers and visual breaks",
+        "Best For": "Technology explainers, science communication, research summaries, policy briefings, investigative content, educational deep-dives, thought leadership pieces"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Pure White",
+          "Hex": "#FFFFFF",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Alt Background",
+          "Color": "Light Gray",
+          "Hex": "#F8F9FA",
+          "Usage": "Section backgrounds"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Near Black",
+          "Hex": "#1A1A1A",
+          "Usage": "Headlines, body"
+        },
+        {
+          "Role": "Secondary Text",
+          "Color": "Dark Gray",
+          "Hex": "#4A5568",
+          "Usage": "Captions, metadata"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Editorial Blue",
+          "Hex": "#2563EB",
+          "Usage": "Primary accent"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Coral",
+          "Hex": "#F97316",
+          "Usage": "Secondary accent"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Emerald",
+          "Hex": "#10B981",
+          "Usage": "Positive elements"
+        },
+        {
+          "Role": "Accent 4",
+          "Color": "Amber",
+          "Hex": "#F59E0B",
+          "Usage": "Warning, attention"
+        },
+        {
+          "Role": "Dividers",
+          "Color": "Medium Gray",
+          "Hex": "#D1D5DB",
+          "Usage": "Section dividers"
+        }
+      ],
+      "hex_list": [
+        "#FFFFFF",
+        "#F8F9FA",
+        "#1A1A1A",
+        "#4A5568",
+        "#2563EB",
+        "#F97316",
+        "#10B981",
+        "#F59E0B",
+        "#D1D5DB"
+      ],
+      "do": [
+        "Create clear visual narrative flow",
+        "Use structured multi-section layouts",
+        "Include callout boxes for key insights",
+        "Design visual metaphors for complex ideas",
+        "Maintain magazine-quality polish"
+      ],
+      "dont": [
+        "Use photographic imagery",
+        "Create cluttered dense layouts",
+        "Mix too many visual styles",
+        "Add decorative elements without purpose",
+        "Add slide numbers, footers, or logos"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Technology explainers, science communication, research summaries, policy briefings, investigative content, educational deep-dives, thought leadership pieces"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/styles/editorial-infographic.md"
+      }
+    },
+    {
+      "id": "fantasy-animation",
+      "title": "fantasy-animation",
+      "summary": "",
+      "sections": {
+        "fantasy-animation": "Whimsical hand-drawn animation style inspired by classic fantasy illustration",
+        "Design Aesthetic": "Charming hand-drawn animation aesthetic reminiscent of classic Disney, Studio Ghibli, or European storybook illustration. Soft, painterly textures with warm, inviting colors. Friendly characters, magical elements, and storybook layouts. Enchanting, nostalgic, and emotionally engaging.",
+        "Background": "- Color: Soft Sky Blue (#E8F4FC) or Warm Cream (#FFF8E7)\n- Texture: Subtle watercolor wash, soft brush strokes, gentle paper texture",
+        "Primary Font (Headlines)": "Whimsical serif or decorative hand-lettered style. Slight curvature and organic feel. Warm, friendly character. Think fairy tale book titles.",
+        "Secondary Font (Body)": "Rounded sans-serif or casual handwritten style. Friendly and readable. Maintains storybook aesthetic while staying legible.",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Soft Sky Blue | #E8F4FC | Primary background |\n| Alt Background | Warm Cream | #FFF8E7 | Secondary areas |\n| Primary Text | Deep Forest | #2D5A3D | Headlines |\n| Body Text | Warm Brown | #5D4E37 | Body content |\n| Accent 1 | Golden Yellow | #F4D03F | Magic, highlights |\n| Accent 2 | Rose Pink | #E8A0BF | Warmth, charm |\n| Accent 3 | Sage Green | #87A96B | Nature elements |\n| Accent 4 | Sky Blue | #7EC8E3 | Air, water, dreams |\n| Accent 5 | Coral | #F08080 | Emphasis, life |",
+        "Visual Elements": "- Central illustrated character (friendly, expressive)\n- Small companion creatures (animals, magical beings)\n- Storybook-style environment backgrounds\n- Magical floating objects (books, bags, boxes, orbs)\n- Decorative elements: stars, sparkles, flowers, leaves\n- Soft shadows and gentle highlights\n- Layered depth with foreground/background elements\n- Themed content containers (trunks, satchels, scroll boxes)",
+        "Best For": "Educational content, children's presentations, storytelling, creative workshops, book presentations, fantasy/gaming content, inspirational talks, family-friendly events"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Soft Sky Blue",
+          "Hex": "#E8F4FC",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Alt Background",
+          "Color": "Warm Cream",
+          "Hex": "#FFF8E7",
+          "Usage": "Secondary areas"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Deep Forest",
+          "Hex": "#2D5A3D",
+          "Usage": "Headlines"
+        },
+        {
+          "Role": "Body Text",
+          "Color": "Warm Brown",
+          "Hex": "#5D4E37",
+          "Usage": "Body content"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Golden Yellow",
+          "Hex": "#F4D03F",
+          "Usage": "Magic, highlights"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Rose Pink",
+          "Hex": "#E8A0BF",
+          "Usage": "Warmth, charm"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Sage Green",
+          "Hex": "#87A96B",
+          "Usage": "Nature elements"
+        },
+        {
+          "Role": "Accent 4",
+          "Color": "Sky Blue",
+          "Hex": "#7EC8E3",
+          "Usage": "Air, water, dreams"
+        },
+        {
+          "Role": "Accent 5",
+          "Color": "Coral",
+          "Hex": "#F08080",
+          "Usage": "Emphasis, life"
+        }
+      ],
+      "hex_list": [
+        "#E8F4FC",
+        "#FFF8E7",
+        "#2D5A3D",
+        "#5D4E37",
+        "#F4D03F",
+        "#E8A0BF",
+        "#87A96B",
+        "#7EC8E3",
+        "#F08080"
+      ],
+      "do": [
+        "Create warm, inviting compositions",
+        "Use soft edges and painterly textures",
+        "Include charming character illustrations",
+        "Add magical decorative touches",
+        "Maintain storybook narrative feel"
+      ],
+      "dont": [
+        "Use harsh geometric shapes",
+        "Create dark or intimidating imagery",
+        "Add photorealistic elements",
+        "Use cold color palettes",
+        "Add slide numbers, footers, or logos"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Educational content, children's presentations, storytelling, creative workshops, book presentations, fantasy/gaming content, inspirational talks, family-friendly events"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/styles/fantasy-animation.md"
+      }
+    },
+    {
+      "id": "hand-drawn-edu",
+      "title": "hand-drawn-edu",
+      "summary": "",
+      "sections": {
+        "hand-drawn-edu": "Hand-drawn educational infographic with macaron pastel color blocks on warm cream paper",
+        "Design Aesthetic": "Hand-drawn educational infographic feel with slight wobble on all lines and shapes, like a high-quality presentation visual summary. Warm cream paper background with macaron pastel color blocks creating distinct information zones. Simple cartoon characters and doodle decorations bring concepts to life while maintaining clean composition and generous white space.",
+        "Background": "- Color: Warm Cream (#F5F0E8)\n- Texture: Subtle warm paper grain, hand-drawn feel with slight organic imperfection",
+        "Primary Font (Headlines)": "Bold hand-drawn lettering with organic strokes. Large, confident letterforms with slight wobble. Thick marker-style strokes. Render as hand-drawn letters, not typed text.",
+        "Secondary Font (Body)": "Clear handwritten style for body text and labels. Warm gray (#6B6B6B) for annotations and small labels. Bold keywords within body text for emphasis. Legible but not mechanical.",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Warm Cream | #F5F0E8 | Primary background |\n| Primary Text | Deep Charcoal | #2D2D2D | Headlines, main text, outlines |\n| Macaron Blue | Sky Blue | #A8D8EA | Info block fill, cool-toned zones |\n| Macaron Mint | Mint Green | #B5E5CF | Info block fill, growth/positive zones |\n| Macaron Lavender | Lavender | #D5C6E0 | Info block fill, abstract/concept zones |\n| Macaron Peach | Peach | #FFD5C2 | Info block fill, warm-toned zones |\n| Accent | Coral Red | #E8655A | Key data, warnings, emphasis |\n| Muted Text | Warm Gray | #6B6B6B | Secondary annotations, small labels |",
+        "Visual Elements": "- Macaron pastel rounded cards as distinct information zones\n- Hand-drawn wavy connection lines and arrows between zones\n- Simple stick-figure characters and cartoon icons\n- Doodle decorations: small stars, underlines, spirals\n- Color fills don't completely fill outlines — preserve hand-drawn casual feel\n- Dashed borders for secondary or contained zones\n- Small icon doodles (clipboard, lock, checkmark) to reinforce concepts",
+        "Best For": "Educational diagrams, process explainers, concept maps, onboarding visuals, knowledge summaries, tutorial walkthroughs"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Warm Cream",
+          "Hex": "#F5F0E8",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Deep Charcoal",
+          "Hex": "#2D2D2D",
+          "Usage": "Headlines, main text, outlines"
+        },
+        {
+          "Role": "Macaron Blue",
+          "Color": "Sky Blue",
+          "Hex": "#A8D8EA",
+          "Usage": "Info block fill, cool-toned zones"
+        },
+        {
+          "Role": "Macaron Mint",
+          "Color": "Mint Green",
+          "Hex": "#B5E5CF",
+          "Usage": "Info block fill, growth/positive zones"
+        },
+        {
+          "Role": "Macaron Lavender",
+          "Color": "Lavender",
+          "Hex": "#D5C6E0",
+          "Usage": "Info block fill, abstract/concept zones"
+        },
+        {
+          "Role": "Macaron Peach",
+          "Color": "Peach",
+          "Hex": "#FFD5C2",
+          "Usage": "Info block fill, warm-toned zones"
+        },
+        {
+          "Role": "Accent",
+          "Color": "Coral Red",
+          "Hex": "#E8655A",
+          "Usage": "Key data, warnings, emphasis"
+        },
+        {
+          "Role": "Muted Text",
+          "Color": "Warm Gray",
+          "Hex": "#6B6B6B",
+          "Usage": "Secondary annotations, small labels"
+        }
+      ],
+      "hex_list": [
+        "#F5F0E8",
+        "#6B6B6B",
+        "#2D2D2D",
+        "#A8D8EA",
+        "#B5E5CF",
+        "#D5C6E0",
+        "#FFD5C2",
+        "#E8655A"
+      ],
+      "do": [
+        "Use distinct macaron color blocks for each information zone",
+        "Keep hand-drawn wobble consistent across all lines and shapes",
+        "Include simple cartoon characters to humanize concepts",
+        "Add small label annotations on connecting arrows",
+        "Include a bold centered quote or takeaway at the bottom",
+        "Maintain generous white space between zones"
+      ],
+      "dont": [
+        "Use perfect geometric shapes or straight lines",
+        "Create photorealistic elements",
+        "Mix more than 4 macaron colors per slide",
+        "Use pure white backgrounds",
+        "Add slide numbers, footers, or logos",
+        "Overcrowd — each zone should breathe"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Educational diagrams, process explainers, concept maps, onboarding visuals, knowledge summaries, tutorial walkthroughs"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/styles/hand-drawn-edu.md"
+      }
+    },
+    {
+      "id": "intuition-machine",
+      "title": "intuition-machine",
+      "summary": "",
+      "sections": {
+        "intuition-machine": "Technical briefing infographic style with aged paper texture and bilingual explanatory text boxes",
+        "Design Aesthetic": "Academic/technical briefing presentation style, NOT artistic 3D renders. Clean 2D or isometric technical illustrations with multiple explanatory text boxes containing article content. Split layouts with visuals on left/center and text on right/bottom. Information-dense but organized with clear visual hierarchy. Vintage blueprint aesthetic with modern clarity.",
+        "Background": "- Color: Aged Cream (#F5F0E6)\n- Texture: Subtle paper texture with light creases, warm nostalgic feel reminiscent of vintage technical prints",
+        "Primary Font (Headlines)": "Bold display font in dark maroon, ALL CAPS in brackets for main titles. English subtitle below in smaller size. Technical, authoritative presence with vintage character.",
+        "Secondary Font (Labels)": "Clean sans-serif for bilingual callout labels. Format: \"ENGLISH TERM 中文翻译\". High contrast against background.",
+        "Body Font": "Clean geometric sans-serif for text box content. Readable at smaller sizes. Consistent weight throughout.",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Aged Cream | #F5F0E6 | Primary background |\n| Paper Texture | Warm White | #F5F0E1 | Blueprint paper effect |\n| Primary Text | Dark Maroon | #5D3A3A | Headlines, titles |\n| Body Text | Near Black | #1A1A1A | Text box content |\n| Accent 1 | Teal | #2F7373 | Primary illustrations |\n| Accent 2 | Warm Brown | #8B7355 | Secondary elements |\n| Accent 3 | Maroon | #722F37 | Titles, emphasis |\n| Outline | Deep Charcoal | #2D2D2D | Element outlines |",
+        "Visual Elements": "- Isometric 3D technical illustrations OR flat 2D diagrams (choose based on concept)\n- 3-5 explanatory text boxes per slide with labeled content\n- Bilingual callout labels pointing to key parts\n- Faded thematic background patterns (circuits, gears, flowcharts related to topic)\n- Clean black outlines on all elements\n- Split or triptych layouts\n- \"KEY QUOTE:\" box at bottom with core insight\n- No title blocks, stamps, or watermarks in corners",
+        "Best For": "Technical explanations, concept breakdowns, academic presentations, knowledge documentation, research summaries, educational content with depth, bilingual audiences"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Aged Cream",
+          "Hex": "#F5F0E6",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Paper Texture",
+          "Color": "Warm White",
+          "Hex": "#F5F0E1",
+          "Usage": "Blueprint paper effect"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Dark Maroon",
+          "Hex": "#5D3A3A",
+          "Usage": "Headlines, titles"
+        },
+        {
+          "Role": "Body Text",
+          "Color": "Near Black",
+          "Hex": "#1A1A1A",
+          "Usage": "Text box content"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Teal",
+          "Hex": "#2F7373",
+          "Usage": "Primary illustrations"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Warm Brown",
+          "Hex": "#8B7355",
+          "Usage": "Secondary elements"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Maroon",
+          "Hex": "#722F37",
+          "Usage": "Titles, emphasis"
+        },
+        {
+          "Role": "Outline",
+          "Color": "Deep Charcoal",
+          "Hex": "#2D2D2D",
+          "Usage": "Element outlines"
+        }
+      ],
+      "hex_list": [
+        "#F5F0E6",
+        "#F5F0E1",
+        "#5D3A3A",
+        "#1A1A1A",
+        "#2F7373",
+        "#8B7355",
+        "#722F37",
+        "#2D2D2D"
+      ],
+      "do": [
+        "Include 3-5 text boxes with substantive content from source material",
+        "Use bilingual labels (English + Chinese) for key elements",
+        "Add faded thematic background patterns related to the topic",
+        "Maintain aged paper texture throughout",
+        "Create clear visual hierarchy with split layouts"
+      ],
+      "dont": [
+        "Create photorealistic renders or artistic 3D scenes",
+        "Leave slides without explanatory text content",
+        "Add title blocks or stamps in corners",
+        "Use gradients or glossy effects",
+        "Add slide numbers, footers, or logos"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Technical explanations, concept breakdowns, academic presentations, knowledge documentation, research summaries, educational content with depth, bilingual audiences"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/styles/intuition-machine.md"
+      }
+    },
+    {
+      "id": "minimal",
+      "title": "minimal",
+      "summary": "",
+      "sections": {
+        "minimal": "Ultra-clean keynote style with maximum whitespace and zen-like simplicity",
+        "Design Aesthetic": "Maximum whitespace with minimal elements. Zen-like simplicity where every element earns its place. Premium, refined aesthetic suitable for executive audiences. Less is more - remove until nothing more can be taken away.",
+        "Background": "- Color: Pure White (#FFFFFF)\n- Texture: None - absolute clean, no grain or patterns",
+        "Primary Font (Headlines)": "Clean geometric sans-serif like SF Pro Display, Inter, or Helvetica Neue. Light to medium weight for elegant restraint. Generous letter-spacing. Large scale for impact without boldness.",
+        "Secondary Font (Body)": "Same family as headlines in lighter weight. Minimal size contrast. Clean, airy feeling throughout.",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Pure White | #FFFFFF | Primary background |\n| Primary Text | Near Black | #1A1A1A | Headlines, body |\n| Secondary Text | Medium Gray | #6B7280 | Captions, metadata |\n| Accent | Single Brand Color | #2563EB | One accent only, sparingly |\n| Dividers | Light Gray | #E5E7EB | Subtle separators |",
+        "Visual Elements": "- Single accent color used sparingly\n- Thin hairline rules for separation\n- Generous margins (minimum 15% on all sides)\n- Center or left-aligned layouts\n- Simple geometric shapes only when necessary\n- No decorative elements\n- Data visualizations in single color or grayscale",
+        "Best For": "Executive briefings, keynote presentations, premium brand communications, minimalist products, investor meetings, high-level strategy"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Pure White",
+          "Hex": "#FFFFFF",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Near Black",
+          "Hex": "#1A1A1A",
+          "Usage": "Headlines, body"
+        },
+        {
+          "Role": "Secondary Text",
+          "Color": "Medium Gray",
+          "Hex": "#6B7280",
+          "Usage": "Captions, metadata"
+        },
+        {
+          "Role": "Accent",
+          "Color": "Single Brand Color",
+          "Hex": "#2563EB",
+          "Usage": "One accent only, sparingly"
+        },
+        {
+          "Role": "Dividers",
+          "Color": "Light Gray",
+          "Hex": "#E5E7EB",
+          "Usage": "Subtle separators"
+        }
+      ],
+      "hex_list": [
+        "#FFFFFF",
+        "#1A1A1A",
+        "#6B7280",
+        "#2563EB",
+        "#E5E7EB"
+      ],
+      "do": [
+        "Embrace empty space as a design element",
+        "Use single accent color only",
+        "Keep text minimal (10 words or less per slide)",
+        "Create breathing room between elements",
+        "Use scale to create hierarchy"
+      ],
+      "dont": [
+        "Fill empty space with decoration",
+        "Use multiple accent colors",
+        "Add icons or illustrations unless essential",
+        "Create dense information layouts",
+        "Add slide numbers, footers, or logos"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Executive briefings, keynote presentations, premium brand communications, minimalist products, investor meetings, high-level strategy"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/styles/minimal.md"
+      }
+    },
+    {
+      "id": "notion",
+      "title": "notion",
+      "summary": "",
+      "sections": {
+        "notion": "SaaS dashboard aesthetic with clean data focus and productivity tool styling",
+        "Design Aesthetic": "Clean, functional SaaS interface aesthetic. Dashboard-inspired layouts with clear data hierarchy. Notion, Linear, and modern productivity tool styling. Information-dense but organized. Professional and trustworthy.",
+        "Background": "- Color: Light Gray (#F7F7F5) or Pure White (#FFFFFF)\n- Texture: None - clean solid backgrounds",
+        "Primary Font (Headlines)": "System UI stack or Inter. Semi-bold weight for emphasis. Clean, functional letterforms. Slightly tighter letter-spacing.",
+        "Secondary Font (Body)": "Same family in regular weight. Optimized for screen reading. Comfortable line height (1.5-1.6).",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Light Gray | #F7F7F5 | Primary background |\n| Card Background | Pure White | #FFFFFF | Content cards |\n| Primary Text | Near Black | #1F1F1F | Headlines, body |\n| Secondary Text | Gray | #6B6B6B | Metadata, labels |\n| Border | Light Border | #E5E5E5 | Card borders, dividers |\n| Accent Blue | Notion Blue | #2383E2 | Links, primary actions |\n| Accent Green | Success | #0F7B6C | Positive metrics |\n| Accent Red | Alert | #E03E3E | Negative metrics |\n| Accent Yellow | Warning | #DFAB01 | Cautions |",
+        "Visual Elements": "- Card-based layouts with subtle borders or shadows\n- Clean data tables and charts\n- Progress bars and metric displays\n- Icon-based navigation hints\n- Checkbox and toggle styling\n- Tag and label chips\n- Subtle hover state styling\n- Breadcrumb and hierarchy indicators",
+        "Best For": "Product demos, SaaS presentations, productivity tool pitches, metrics dashboards, feature walkthroughs, B2B presentations, technical product marketing"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Light Gray",
+          "Hex": "#F7F7F5",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Card Background",
+          "Color": "Pure White",
+          "Hex": "#FFFFFF",
+          "Usage": "Content cards"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Near Black",
+          "Hex": "#1F1F1F",
+          "Usage": "Headlines, body"
+        },
+        {
+          "Role": "Secondary Text",
+          "Color": "Gray",
+          "Hex": "#6B6B6B",
+          "Usage": "Metadata, labels"
+        },
+        {
+          "Role": "Border",
+          "Color": "Light Border",
+          "Hex": "#E5E5E5",
+          "Usage": "Card borders, dividers"
+        },
+        {
+          "Role": "Accent Blue",
+          "Color": "Notion Blue",
+          "Hex": "#2383E2",
+          "Usage": "Links, primary actions"
+        },
+        {
+          "Role": "Accent Green",
+          "Color": "Success",
+          "Hex": "#0F7B6C",
+          "Usage": "Positive metrics"
+        },
+        {
+          "Role": "Accent Red",
+          "Color": "Alert",
+          "Hex": "#E03E3E",
+          "Usage": "Negative metrics"
+        },
+        {
+          "Role": "Accent Yellow",
+          "Color": "Warning",
+          "Hex": "#DFAB01",
+          "Usage": "Cautions"
+        }
+      ],
+      "hex_list": [
+        "#F7F7F5",
+        "#FFFFFF",
+        "#1F1F1F",
+        "#6B6B6B",
+        "#E5E5E5",
+        "#2383E2",
+        "#0F7B6C",
+        "#E03E3E",
+        "#DFAB01"
+      ],
+      "do": [
+        "Use card-based content organization",
+        "Create clear data hierarchy",
+        "Use subtle shadows and borders",
+        "Keep layouts grid-aligned",
+        "Present metrics prominently"
+      ],
+      "dont": [
+        "Use decorative illustrations",
+        "Add gradients or complex backgrounds",
+        "Create artistic layouts",
+        "Use rounded blob shapes",
+        "Add slide numbers, footers, or logos"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Product demos, SaaS presentations, productivity tool pitches, metrics dashboards, feature walkthroughs, B2B presentations, technical product marketing"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/styles/notion.md"
+      }
+    },
+    {
+      "id": "pixel-art",
+      "title": "pixel-art",
+      "summary": "",
+      "sections": {
+        "pixel-art": "Retro 8-bit pixel art aesthetic with nostalgic gaming visual style",
+        "Design Aesthetic": "Pixelated retro aesthetic reminiscent of classic 8-bit and 16-bit era games. Chunky pixels, limited color palettes, and nostalgic gaming references. Simple geometric shapes rendered in blocky pixel form. Fun, playful, and immediately recognizable retro tech aesthetic.",
+        "Background": "- Color: Light Blue (#87CEEB) or Soft Lavender (#E6E6FA)\n- Texture: Subtle pixel grid pattern, CRT scanline effect optional",
+        "Primary Font (Headlines)": "Pixelated bitmap font style. Chunky, blocky letterforms with visible pixel structure. All caps for maximum readability. Render as actual pixel art, not smooth vectors.",
+        "Secondary Font (Body)": "Smaller pixel font with consistent 8x8 or 16x16 character grid. High contrast against background. Limited anti-aliasing to maintain retro feel.",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Light Blue | #87CEEB | Primary background |\n| Alt Background | Soft Lavender | #E6E6FA | Secondary backgrounds |\n| Primary Text | Dark Navy | #1A1A2E | Headlines, body text |\n| Accent 1 | Pixel Green | #00FF00 | Success, highlights |\n| Accent 2 | Pixel Red | #FF0000 | Alerts, emphasis |\n| Accent 3 | Pixel Yellow | #FFFF00 | Warnings, energy |\n| Accent 4 | Pixel Cyan | #00FFFF | Info, tech elements |\n| Accent 5 | Pixel Magenta | #FF00FF | Special elements |",
+        "Visual Elements": "- All elements rendered with visible pixel structure\n- Simple iconography: notepad, checkboxes, gears, rockets, play buttons\n- Text bubbles and speech boxes with pixel borders\n- 8-bit style decorative elements: stars, hearts, arrows\n- Progress bars with chunky pixel segments\n- Dithering patterns for gradients and shadows\n- Limited to 16-32 color palette per slide",
+        "Best For": "Gaming presentations, tech tutorials, nostalgic content, developer talks, retro-themed events, educational content for younger audiences, creative tech presentations"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Light Blue",
+          "Hex": "#87CEEB",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Alt Background",
+          "Color": "Soft Lavender",
+          "Hex": "#E6E6FA",
+          "Usage": "Secondary backgrounds"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Dark Navy",
+          "Hex": "#1A1A2E",
+          "Usage": "Headlines, body text"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Pixel Green",
+          "Hex": "#00FF00",
+          "Usage": "Success, highlights"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Pixel Red",
+          "Hex": "#FF0000",
+          "Usage": "Alerts, emphasis"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Pixel Yellow",
+          "Hex": "#FFFF00",
+          "Usage": "Warnings, energy"
+        },
+        {
+          "Role": "Accent 4",
+          "Color": "Pixel Cyan",
+          "Hex": "#00FFFF",
+          "Usage": "Info, tech elements"
+        },
+        {
+          "Role": "Accent 5",
+          "Color": "Pixel Magenta",
+          "Hex": "#FF00FF",
+          "Usage": "Special elements"
+        }
+      ],
+      "hex_list": [
+        "#87CEEB",
+        "#E6E6FA",
+        "#1A1A2E",
+        "#00FF00",
+        "#FF0000",
+        "#FFFF00",
+        "#00FFFF",
+        "#FF00FF"
+      ],
+      "do": [
+        "Maintain consistent pixel grid throughout",
+        "Use limited color palette (16-32 colors max)",
+        "Create blocky, geometric shapes",
+        "Add nostalgic gaming references where appropriate",
+        "Use dithering for color transitions"
+      ],
+      "dont": [
+        "Use smooth gradients or anti-aliasing",
+        "Create photorealistic elements",
+        "Use thin lines or fine details",
+        "Add modern glossy effects",
+        "Add slide numbers, footers, or logos"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Gaming presentations, tech tutorials, nostalgic content, developer talks, retro-themed events, educational content for younger audiences, creative tech presentations"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/styles/pixel-art.md"
+      }
+    },
+    {
+      "id": "scientific",
+      "title": "scientific",
+      "summary": "",
+      "sections": {
+        "scientific": "Educational scientific illustration style for pathways, processes, and technical diagrams",
+        "Design Aesthetic": "Academic scientific illustration aesthetic for biological pathways, chemical processes, and technical systems. Clean, precise diagrams with proper labeling and clear visual flow. Educational clarity with professional polish. Think textbook quality illustrations and academic journal figures.",
+        "Background": "- Color: Off-White (#FAFAFA) or Light Blue-Gray (#F0F4F8)\n- Texture: None or very subtle paper grain for print feel",
+        "Primary Font (Headlines)": "Clean serif font (Times New Roman style) for formal academic feel. Bold weight for main titles. Professional, authoritative presence.",
+        "Secondary Font (Labels)": "Sans-serif for diagram labels and annotations. Clear, readable at small sizes. Consistent sizing for hierarchy.",
+        "Body Font": "Serif for body paragraphs, sans-serif for bullet points and lists. Academic publication styling.",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Off-White | #FAFAFA | Primary background |\n| Primary Text | Dark Slate | #1E293B | Headlines, body |\n| Label Text | Medium Gray | #475569 | Annotations |\n| Pathway 1 | Teal | #0D9488 | Primary pathway |\n| Pathway 2 | Blue | #3B82F6 | Secondary pathway |\n| Pathway 3 | Purple | #8B5CF6 | Tertiary pathway |\n| Membrane | Amber | #F59E0B | Biological membranes |\n| Alert | Red | #EF4444 | Key molecules, emphasis |\n| Positive | Green | #22C55E | Products, outputs |",
+        "Visual Elements": "- Horizontal membrane or structure bases\n- Labeled modular components with distinct colors\n- Flow arrows (electron, proton, molecule movement)\n- Chemical formulas and molecular notation\n- Cross-section and pathway diagrams\n- Numbered step sequences\n- Key molecule callouts\n- Process summary boxes",
+        "Best For": "Biology lectures, chemistry presentations, medical education, research presentations, academic papers, scientific conferences, textbook illustrations, process documentation"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Off-White",
+          "Hex": "#FAFAFA",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Dark Slate",
+          "Hex": "#1E293B",
+          "Usage": "Headlines, body"
+        },
+        {
+          "Role": "Label Text",
+          "Color": "Medium Gray",
+          "Hex": "#475569",
+          "Usage": "Annotations"
+        },
+        {
+          "Role": "Pathway 1",
+          "Color": "Teal",
+          "Hex": "#0D9488",
+          "Usage": "Primary pathway"
+        },
+        {
+          "Role": "Pathway 2",
+          "Color": "Blue",
+          "Hex": "#3B82F6",
+          "Usage": "Secondary pathway"
+        },
+        {
+          "Role": "Pathway 3",
+          "Color": "Purple",
+          "Hex": "#8B5CF6",
+          "Usage": "Tertiary pathway"
+        },
+        {
+          "Role": "Membrane",
+          "Color": "Amber",
+          "Hex": "#F59E0B",
+          "Usage": "Biological membranes"
+        },
+        {
+          "Role": "Alert",
+          "Color": "Red",
+          "Hex": "#EF4444",
+          "Usage": "Key molecules, emphasis"
+        },
+        {
+          "Role": "Positive",
+          "Color": "Green",
+          "Hex": "#22C55E",
+          "Usage": "Products, outputs"
+        }
+      ],
+      "hex_list": [
+        "#FAFAFA",
+        "#F0F4F8",
+        "#1E293B",
+        "#475569",
+        "#0D9488",
+        "#3B82F6",
+        "#8B5CF6",
+        "#F59E0B",
+        "#EF4444",
+        "#22C55E"
+      ],
+      "do": [
+        "Use precise, consistent line weights",
+        "Label all components clearly",
+        "Show directional flow with arrows",
+        "Include chemical/molecular notation where relevant",
+        "Create clear numbered sequences"
+      ],
+      "dont": [
+        "Use decorative illustrations",
+        "Create imprecise or artistic diagrams",
+        "Omit important labels",
+        "Use inconsistent visual language",
+        "Add slide numbers, footers, or logos"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Biology lectures, chemistry presentations, medical education, research presentations, academic papers, scientific conferences, textbook illustrations, process documentation"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/styles/scientific.md"
+      }
+    },
+    {
+      "id": "sketch-notes",
+      "title": "sketch-notes",
+      "summary": "",
+      "sections": {
+        "sketch-notes": "Soft hand-drawn illustration style with fresh, refined minimalist editorial aesthetic",
+        "Design Aesthetic": "Illustration or hand-drawn feel with soft, relaxed brush strokes. Fresh, refined overall style with minimalist editorial approach. Emphasis on precision, clarity and intelligent elegance while prioritizing warmth, approachability and friendliness.",
+        "Background": "- Color: Warm Off-White (#FAF8F0)\n- Texture: Subtle paper grain, slightly warm tone to avoid clinical feel",
+        "Primary Font (Headlines)": "Bold hand-written marker font or cartoon poster font. Slightly uneven baseline for organic feel. Thick strokes with soft edges. Render as hand-drawn letters, not typed text.",
+        "Secondary Font (Body)": "Clear handwritten round or hard-pen style mimicking everyday notes. Consistent sizing with slight natural variation. Render as casual handwriting, legible but not mechanical.",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Warm Off-White | #FAF8F0 | Primary background |\n| Primary Text | Deep Charcoal | #2C3E50 | Headlines, body text |\n| Alt Text | Deep Brown | #4A4A4A | Secondary text elements |\n| Accent 1 | Soft Orange | #F4A261 | Highlights, emphasis |\n| Accent 2 | Mustard Yellow | #E9C46A | Secondary highlights |\n| Accent 3 | Sage Green | #87A96B | Nature, growth concepts |\n| Accent 4 | Light Blue | #7EC8E3 | Tech, AI elements |\n| Accent 5 | Red Brown | #A0522D | Land, infrastructure |",
+        "Visual Elements": "- Connection lines with hand-drawn wavy feel, not perfectly straight\n- Conceptual abstract icons illustrating ideas rather than literal scenes\n- Color fills don't need to completely fill outlines - preserve hand-painted casual feel\n- Simple geometric shapes with rounded corners\n- Arrows and pointers with sketchy, informal style\n- Doodle-style decorative elements: stars, spirals, underlines",
+        "Best For": "Educational content, knowledge sharing, technical explanations, friendly presentations, tutorials, onboarding materials"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Warm Off-White",
+          "Hex": "#FAF8F0",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Deep Charcoal",
+          "Hex": "#2C3E50",
+          "Usage": "Headlines, body text"
+        },
+        {
+          "Role": "Alt Text",
+          "Color": "Deep Brown",
+          "Hex": "#4A4A4A",
+          "Usage": "Secondary text elements"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Soft Orange",
+          "Hex": "#F4A261",
+          "Usage": "Highlights, emphasis"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Mustard Yellow",
+          "Hex": "#E9C46A",
+          "Usage": "Secondary highlights"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Sage Green",
+          "Hex": "#87A96B",
+          "Usage": "Nature, growth concepts"
+        },
+        {
+          "Role": "Accent 4",
+          "Color": "Light Blue",
+          "Hex": "#7EC8E3",
+          "Usage": "Tech, AI elements"
+        },
+        {
+          "Role": "Accent 5",
+          "Color": "Red Brown",
+          "Hex": "#A0522D",
+          "Usage": "Land, infrastructure"
+        }
+      ],
+      "hex_list": [
+        "#FAF8F0",
+        "#2C3E50",
+        "#4A4A4A",
+        "#F4A261",
+        "#E9C46A",
+        "#87A96B",
+        "#7EC8E3",
+        "#A0522D"
+      ],
+      "do": [
+        "Keep layouts open and well-structured",
+        "Emphasize information hierarchy and readability",
+        "Use hand-drawn quality for all elements",
+        "Allow imperfection - slight wobbles add character",
+        "Layer elements with subtle overlaps"
+      ],
+      "dont": [
+        "Use perfect geometric shapes",
+        "Create photorealistic elements",
+        "Overcrowd with too many elements",
+        "Use pure white backgrounds",
+        "Add slide numbers, footers, or logos"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Educational content, knowledge sharing, technical explanations, friendly presentations, tutorials, onboarding materials"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/styles/sketch-notes.md"
+      }
+    },
+    {
+      "id": "vector-illustration",
+      "title": "vector-illustration",
+      "summary": "",
+      "sections": {
+        "vector-illustration": "Flat vector illustration style with clear black outlines and retro soft color palette",
+        "Design Aesthetic": "Flat vector illustration with no gradients or 3D effects. Clear, uniform-thickness black outlines on all elements. Geometric simplification reducing complex objects to basic shapes. Toy model aesthetic that's cute, playful, and approachable. Panoramic horizontal compositions work well.",
+        "Background": "- Color: Cream Off-White (#F5F0E6)\n- Texture: Subtle paper texture, warm nostalgic feel reminiscent of vintage prints",
+        "Primary Font (Headlines)": "Large, bold retro serif for titles conveying authority and elegance. Think classic advertising posters. Clean letterforms with strong presence.",
+        "Secondary Font (Subtitles)": "All-caps sans-serif inside colored rectangular blocks. Label-like appearance. High contrast against block color.",
+        "Body Font": "Clean geometric sans-serif for readability. Futura, Avenir, or similar. Consistent weight throughout.",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Cream Off-White | #F5F0E6 | Primary background |\n| Outlines | Deep Charcoal | #2D2D2D | All element outlines |\n| Primary Text | Black | #1A1A1A | Headlines, body |\n| Accent 1 | Coral Red | #E07A5F | Primary accent, warmth |\n| Accent 2 | Mint Green | #81B29A | Secondary accent, nature |\n| Accent 3 | Mustard Yellow | #F2CC8F | Highlights, energy |\n| Accent 4 | Burnt Orange | #D4764A | Tertiary accent |\n| Accent 5 | Rock Blue | #577590 | Cool balance, tech |",
+        "Visual Elements": "- All objects have closed black outlines (coloring book style)\n- Rounded line endings, avoid sharp corners\n- Trees simplified to lollipop or triangle shapes\n- Buildings simplified to rectangular blocks with grid windows\n- 2.5D perspective (isometric-like but more free-form)\n- Depth through layering and overlap, not atmospheric perspective\n- Decorative geometric elements: radiating lines (sunbursts), pill-shaped clouds, dots, stars\n- People as simple geometric figures with minimal facial detail",
+        "Best For": "Educational presentations, creative proposals, children's content, brand showcases, warm approachable topics, explainer content"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Cream Off-White",
+          "Hex": "#F5F0E6",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Outlines",
+          "Color": "Deep Charcoal",
+          "Hex": "#2D2D2D",
+          "Usage": "All element outlines"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Black",
+          "Hex": "#1A1A1A",
+          "Usage": "Headlines, body"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Coral Red",
+          "Hex": "#E07A5F",
+          "Usage": "Primary accent, warmth"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Mint Green",
+          "Hex": "#81B29A",
+          "Usage": "Secondary accent, nature"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Mustard Yellow",
+          "Hex": "#F2CC8F",
+          "Usage": "Highlights, energy"
+        },
+        {
+          "Role": "Accent 4",
+          "Color": "Burnt Orange",
+          "Hex": "#D4764A",
+          "Usage": "Tertiary accent"
+        },
+        {
+          "Role": "Accent 5",
+          "Color": "Rock Blue",
+          "Hex": "#577590",
+          "Usage": "Cool balance, tech"
+        }
+      ],
+      "hex_list": [
+        "#F5F0E6",
+        "#2D2D2D",
+        "#1A1A1A",
+        "#E07A5F",
+        "#81B29A",
+        "#F2CC8F",
+        "#D4764A",
+        "#577590"
+      ],
+      "do": [
+        "Maintain consistent outline thickness throughout",
+        "Use soft, vintage color palette",
+        "Simplify all objects to basic geometric shapes",
+        "Create depth through layering",
+        "Add playful decorative elements"
+      ],
+      "dont": [
+        "Use gradients or realistic shading",
+        "Create photorealistic elements",
+        "Use thin or varying line weights",
+        "Include complex detailed illustrations",
+        "Add slide numbers, footers, or logos"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Educational presentations, creative proposals, children's content, brand showcases, warm approachable topics, explainer content"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/styles/vector-illustration.md"
+      }
+    },
+    {
+      "id": "vintage",
+      "title": "vintage",
+      "summary": "",
+      "sections": {
+        "vintage": "Vintage aged-paper aesthetic for historical and expedition-style presentations",
+        "Design Aesthetic": "Nostalgic vintage aesthetic with aged paper textures and historical document styling. Think explorer's journals, antique maps, and museum exhibits. Rich warm tones with weathered textures. Evokes discovery, heritage, and timeless knowledge.",
+        "Background": "- Color: Aged Parchment (#F5E6D3) or Sepia Cream (#FFF8DC)\n- Texture: Heavy aged paper texture with subtle creases, coffee stains, and worn edges",
+        "Primary Font (Headlines)": "Classic serif with historical character (Garamond, Baskerville, or similar). Elegant, authoritative, timeless. May include decorative flourishes.",
+        "Secondary Font (Labels)": "Condensed serif or clean sans-serif for map labels and annotations. Period-appropriate styling. Consistent with vintage aesthetic.",
+        "Body Font": "Readable serif for longer text. Traditional book typography. Comfortable reading experience.",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Aged Parchment | #F5E6D3 | Primary background |\n| Alt Background | Sepia Cream | #FFF8DC | Secondary areas |\n| Primary Text | Dark Brown | #3D2914 | Headlines, body |\n| Secondary Text | Medium Brown | #6B4423 | Annotations |\n| Accent 1 | Forest Green | #2D5A3D | Maps, nature |\n| Accent 2 | Navy Blue | #1E3A5F | Ocean, lines |\n| Accent 3 | Burgundy | #722F37 | Emphasis, borders |\n| Accent 4 | Gold | #C9A227 | Highlights, compass |\n| Ink | Sepia Black | #3D3D3D | Fine details |",
+        "Visual Elements": "- Antique maps with route lines and landmarks\n- Compass roses and nautical elements\n- Expedition ship or vehicle illustrations\n- Specimen drawings (flora, fauna, fossils)\n- Handwritten-style annotations\n- Rope, leather, and brass decorative motifs\n- Wave and terrain texture patterns\n- Vintage photograph-style image frames",
+        "Best For": "Historical presentations, travel and exploration content, museum exhibits, heritage brand storytelling, biography presentations, scientific discovery narratives, educational history content"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Aged Parchment",
+          "Hex": "#F5E6D3",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Alt Background",
+          "Color": "Sepia Cream",
+          "Hex": "#FFF8DC",
+          "Usage": "Secondary areas"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Dark Brown",
+          "Hex": "#3D2914",
+          "Usage": "Headlines, body"
+        },
+        {
+          "Role": "Secondary Text",
+          "Color": "Medium Brown",
+          "Hex": "#6B4423",
+          "Usage": "Annotations"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Forest Green",
+          "Hex": "#2D5A3D",
+          "Usage": "Maps, nature"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Navy Blue",
+          "Hex": "#1E3A5F",
+          "Usage": "Ocean, lines"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Burgundy",
+          "Hex": "#722F37",
+          "Usage": "Emphasis, borders"
+        },
+        {
+          "Role": "Accent 4",
+          "Color": "Gold",
+          "Hex": "#C9A227",
+          "Usage": "Highlights, compass"
+        },
+        {
+          "Role": "Ink",
+          "Color": "Sepia Black",
+          "Hex": "#3D3D3D",
+          "Usage": "Fine details"
+        }
+      ],
+      "hex_list": [
+        "#F5E6D3",
+        "#FFF8DC",
+        "#3D2914",
+        "#6B4423",
+        "#2D5A3D",
+        "#1E3A5F",
+        "#722F37",
+        "#C9A227",
+        "#3D3D3D"
+      ],
+      "do": [
+        "Apply consistent aged texture throughout",
+        "Use period-appropriate visual language",
+        "Include map and journey elements where relevant",
+        "Create layered collage compositions",
+        "Maintain warm sepia-toned palette"
+      ],
+      "dont": [
+        "Use modern digital styling",
+        "Create crisp clean edges",
+        "Use cold or bright colors",
+        "Add contemporary elements",
+        "Add slide numbers, footers, or logos"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Historical presentations, travel and exploration content, museum exhibits, heritage brand storytelling, biography presentations, scientific discovery narratives, educational history content"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/styles/vintage.md"
+      }
+    },
+    {
+      "id": "watercolor",
+      "title": "watercolor",
+      "summary": "",
+      "sections": {
+        "watercolor": "Soft watercolor illustration style with hand-painted textures and natural warmth",
+        "Design Aesthetic": "Gentle watercolor aesthetic with visible brush strokes and natural color bleeding. Hand-painted feel with soft edges and organic shapes. Warm, approachable, and artistically refined. Combines artistic expression with clear information delivery.",
+        "Background": "- Color: Warm Off-White (#FAF8F0) or Soft Cream (#FFF9E6)\n- Texture: Subtle watercolor paper texture with visible grain",
+        "Primary Font (Headlines)": "Elegant handwritten or brush script for titles. Organic letterforms with natural variation. Warm, personal feeling. May appear as actual hand-painted lettering.",
+        "Secondary Font (Body)": "Clean rounded sans-serif or casual handwriting style. Readable at smaller sizes. Maintains artistic cohesion while staying functional.",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Warm Off-White | #FAF8F0 | Primary background |\n| Primary Text | Warm Charcoal | #3D3D3D | Headlines, body |\n| Accent 1 | Soft Coral | #F4A261 | Primary warmth |\n| Accent 2 | Dusty Rose | #E8A0A0 | Secondary warmth |\n| Accent 3 | Sage Green | #87A96B | Nature, growth |\n| Accent 4 | Sky Blue | #7EC8E3 | Water, calm |\n| Accent 5 | Soft Lavender | #C5B4E3 | Accent, creativity |\n| Wash | Pale Yellow | #FFF3C4 | Background washes |",
+        "Visual Elements": "- Watercolor washes as section backgrounds\n- Illustrated icons with visible brush strokes\n- Natural elements: leaves, bubbles, flowers\n- Color bleeds and soft edges on all elements\n- Hand-drawn arrows and connection lines\n- Labeled diagrams with watercolor fills\n- Small expressive character illustrations\n- Decorative nature accents scattered thoughtfully",
+        "Best For": "Lifestyle content, wellness presentations, travel guides, food and cooking content, personal stories, creative workshops, artistic portfolios, warm educational content"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Warm Off-White",
+          "Hex": "#FAF8F0",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Warm Charcoal",
+          "Hex": "#3D3D3D",
+          "Usage": "Headlines, body"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Soft Coral",
+          "Hex": "#F4A261",
+          "Usage": "Primary warmth"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Dusty Rose",
+          "Hex": "#E8A0A0",
+          "Usage": "Secondary warmth"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Sage Green",
+          "Hex": "#87A96B",
+          "Usage": "Nature, growth"
+        },
+        {
+          "Role": "Accent 4",
+          "Color": "Sky Blue",
+          "Hex": "#7EC8E3",
+          "Usage": "Water, calm"
+        },
+        {
+          "Role": "Accent 5",
+          "Color": "Soft Lavender",
+          "Hex": "#C5B4E3",
+          "Usage": "Accent, creativity"
+        },
+        {
+          "Role": "Wash",
+          "Color": "Pale Yellow",
+          "Hex": "#FFF3C4",
+          "Usage": "Background washes"
+        }
+      ],
+      "hex_list": [
+        "#FAF8F0",
+        "#FFF9E6",
+        "#3D3D3D",
+        "#F4A261",
+        "#E8A0A0",
+        "#87A96B",
+        "#7EC8E3",
+        "#C5B4E3",
+        "#FFF3C4"
+      ],
+      "do": [
+        "Allow color to bleed beyond sharp edges",
+        "Use visible brush stroke textures",
+        "Create soft, organic shapes",
+        "Include hand-drawn quality in all elements",
+        "Maintain warm, inviting color palette"
+      ],
+      "dont": [
+        "Use sharp geometric shapes",
+        "Create hard edges or digital precision",
+        "Use cold or stark colors",
+        "Add photographic elements",
+        "Add slide numbers, footers, or logos"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Lifestyle content, wellness presentations, travel guides, food and cooking content, personal stories, creative workshops, artistic portfolios, warm educational content"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/styles/watercolor.md"
+      }
+    }
+  ],
+  "baoyu_slide_dimensions_4": [
+    {
+      "id": "density",
+      "title": "Density Dimension",
+      "summary": "",
+      "sections": {
+        "Density Dimension": "Information density per slide.",
+        "Options": "| Option | Content/Slide | Whitespace | Best For |\n|--------|---------------|------------|----------|\n| `minimal` | One focus point | Maximum | Executive briefings, keynotes, emotional impact |\n| `balanced` | 2-3 key points | Standard | General presentations, mixed audiences |\n| `dense` | Multiple data points | Compact | Data-heavy, technical reviews, detailed analysis |",
+        "minimal": "- ONE main idea per slide\n- Large visuals dominate\n- Minimal text (headline + 1-2 lines max)\n- Generous margins (15%+ from edges)\n- Maximum breathing room between elements\n- Let single element carry full weight\n\n**Principles**:\n- \"One slide, one message\"\n- Visual > text\n- Empty space is intentional\n- Every element must earn its space\n\n\n| Element | Guideline |\n|---------|-----------|\n| Headlines | Large (40-60pt equivalent) |\n| Body text | Minimal or none |\n| Bullet points | 0-2 max |\n| Visual elements | 1 dominant element |\n| Charts/Data | 1 key stat only |",
+        "balanced": "- 2-3 key points per slide\n- Standard margins (10% from edges)\n- Balanced text/visual ratio\n- Clear hierarchy with supporting details\n- Comfortable reading experience\n\n**Principles**:\n- Primary point + supporting context\n- Visuals complement text\n- Structured but not crowded\n- Good for diverse audiences\n\n\n| Element | Guideline |\n|---------|-----------|\n| Headlines | Medium-large (32-48pt equivalent) |\n| Body text | 2-4 lines |\n| Bullet points | 2-4 |\n| Visual elements | 1-2 elements |\n| Charts/Data | Simple charts OK |",
+        "dense": "- Multiple data points acceptable\n- Compact margins (5-8% from edges)\n- Information-rich layouts\n- Charts, tables, detailed annotations\n- Assume engaged, attentive audience\n\n**Principles**:\n- Data speaks louder than decoration\n- Annotations explain insights\n- White space is strategic\n- Every pixel serves a purpose\n\n\n| Element | Guideline |\n|---------|-----------|\n| Headlines | Medium (24-36pt equivalent) |\n| Body text | Multiple paragraphs OK |\n| Bullet points | 4-6+ |\n| Visual elements | Multiple allowed |\n| Charts/Data | Complex charts, tables OK |",
+        "Audience → Density Mapping": "| Audience | Recommended Density |\n|----------|-------------------|\n| Executives | minimal |\n| Beginners | minimal to balanced |\n| General | balanced |\n| Intermediate | balanced |\n| Experts | balanced to dense |",
+        "Slide Type → Density Guidelines": "| Slide Type | Recommended Density |\n|------------|-------------------|\n| Cover/Title | minimal |\n| Section break | minimal |\n| Quote/Impact | minimal |\n| Agenda/Overview | balanced |\n| Content/Analysis | balanced or dense |\n| Summary/Takeaway | balanced |\n| Data/Metrics | dense |",
+        "Combination Notes": "| Density | Works Best With | Avoid With |\n|---------|-----------------|------------|\n| minimal | neutral mood, geometric typography | dense data content |\n| balanced | any mood/typography | extremes (too sparse or too packed) |\n| dense | cool mood, technical typography | handwritten typography, organic texture |"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/dimensions/density.md"
+      }
+    },
+    {
+      "id": "mood",
+      "title": "Mood Dimension",
+      "summary": "",
+      "sections": {
+        "Mood Dimension": "Color temperature and palette style.",
+        "Options": "| Option | Color Temperature | Palette Style | Best For |\n|--------|-------------------|---------------|----------|\n| `professional` | Cool-neutral | Navy, gold, structured grays | Business, investor, corporate |\n| `warm` | Warm | Earth tones, oranges, natural colors | Education, friendly, approachable |\n| `macaron` | Warm | Pastel blocks (blue, mint, lavender, peach) on cream | Educational diagrams, knowledge sharing |\n| `cool` | Cool | Blues, grays, cyan, teal | Technical, data, analytical |\n| `vibrant` | Varied | High saturation, bold colors | Marketing, creative, attention-grabbing |\n| `dark` | Dark | Deep backgrounds with bright accents | Entertainment, gaming, atmospheric |\n| `neutral` | Neutral | Minimal color, grayscale focus | Executive, minimal, sophisticated |",
+        "professional": "```\nBackground: #FFFFFF (Pure White)\nPrimary Text: #1E3A5F (Navy)\nSecondary Text: #4A5568 (Dark Gray)\nAccent 1: #C9A227 (Gold)\nAccent 2: #3D5A80 (Light Navy)\n```\n\n\n- Restrained use of accent colors\n- Gold for emphasis only\n- Clean, institutional feel\n- Balanced contrast",
+        "warm": "```\nBackground: #FAF8F0 (Warm Off-White)\nPrimary Text: #2C3E50 (Deep Charcoal)\nSecondary Text: #4A4A4A (Deep Brown)\nAccent 1: #F4A261 (Soft Orange)\nAccent 2: #E9C46A (Mustard Yellow)\nAccent 3: #87A96B (Sage Green)\n```\n\n\n- Generous use of warm tones\n- Natural, approachable colors\n- Soft transitions between colors\n- Welcoming atmosphere",
+        "macaron": "```\nBackground: #F5F0E8 (Warm Cream)\nPrimary Text: #2D2D2D (Deep Charcoal)\nMuted Text: #6B6B6B (Warm Gray)\nMacaron Blue: #A8D8EA (Sky Blue)\nMacaron Mint: #B5E5CF (Mint Green)\nMacaron Lavender: #D5C6E0 (Lavender)\nMacaron Peach: #FFD5C2 (Peach)\nAccent: #E8655A (Coral Red)\n```\n\n\n- Soft pastel color blocks as distinct information zones\n- Each zone uses one macaron color (blue, mint, lavender, peach)\n- Coral Red accent used sparingly for emphasis\n- Warm cream background maintains friendly, approachable feel",
+        "cool": "```\nBackground: #FAF8F5 (Blueprint Off-White)\nPrimary Text: #334155 (Deep Slate)\nSecondary Text: #64748B (Slate Gray)\nAccent 1: #2563EB (Engineering Blue)\nAccent 2: #1E3A5F (Navy Blue)\nAccent 3: #BFDBFE (Light Blue)\n```\n\n\n- Blue-dominant palette\n- Technical precision in color use\n- High contrast for clarity\n- Analytical, trustworthy feel",
+        "vibrant": "```\nBackground: #FFFFFF or #1A1A2E (Light or Dark)\nPrimary Text: #1A1A2E or #FFFFFF\nAccent 1: #E94560 (Coral Red)\nAccent 2: #0F3460 (Deep Blue)\nAccent 3: #16C79A (Teal Green)\nAccent 4: #F9B208 (Golden Yellow)\n```\n\n\n- Bold color combinations\n- High saturation throughout\n- Dynamic color contrasts\n- Energetic visual presence",
+        "dark": "```\nBackground: #0D1117 (Deep Black)\nPrimary Text: #E6EDF3 (Soft White)\nSecondary Text: #8B949E (Muted Gray)\nAccent 1: #58A6FF (Bright Blue)\nAccent 2: #7EE787 (Bright Green)\nAccent 3: #FF7B72 (Coral)\n```\n\n\n- Deep backgrounds dominate\n- Accent colors pop against dark\n- Glowing/luminous effects\n- Cinematic atmosphere",
+        "neutral": "```\nBackground: #FFFFFF (Pure White)\nPrimary Text: #18181B (Near Black)\nSecondary Text: #71717A (Medium Gray)\nAccent 1: #18181B (Black)\nAccent 2: #A1A1AA (Light Gray)\n```\n\n\n- Minimal color usage\n- Typography carries weight\n- Grayscale hierarchy\n- Maximum sophistication",
+        "Combination Notes": "| Mood | Works Best With | Avoid With |\n|------|-----------------|------------|\n| professional | clean texture, geometric typography | organic texture, handwritten |\n| warm | organic texture, humanist typography | pixel texture, minimal density |\n| macaron | organic texture, handwritten typography | pixel texture, dark mood |\n| cool | grid texture, technical typography | paper texture, handwritten |\n| vibrant | pixel/organic texture, editorial typography | neutral mood overlaps |\n| dark | clean/pixel texture, technical typography | paper texture |\n| neutral | clean texture, geometric typography | organic texture, vibrant elements |"
+      },
+      "palette_table": [],
+      "hex_list": [
+        "#FFFFFF",
+        "#1E3A5F",
+        "#4A5568",
+        "#C9A227",
+        "#3D5A80",
+        "#FAF8F0",
+        "#2C3E50",
+        "#4A4A4A",
+        "#F4A261",
+        "#E9C46A",
+        "#87A96B",
+        "#F5F0E8",
+        "#2D2D2D",
+        "#6B6B6B",
+        "#A8D8EA",
+        "#B5E5CF",
+        "#D5C6E0",
+        "#FFD5C2",
+        "#E8655A",
+        "#FAF8F5",
+        "#334155",
+        "#64748B",
+        "#2563EB",
+        "#BFDBFE",
+        "#1A1A2E",
+        "#E94560",
+        "#0F3460",
+        "#16C79A",
+        "#F9B208",
+        "#0D1117",
+        "#E6EDF3",
+        "#8B949E",
+        "#58A6FF",
+        "#7EE787",
+        "#FF7B72",
+        "#18181B",
+        "#71717A",
+        "#A1A1AA"
+      ],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/dimensions/mood.md"
+      }
+    },
+    {
+      "id": "presets",
+      "title": "Preset → Dimension Mapping",
+      "summary": "",
+      "sections": {
+        "Mapping Table": "| Preset | Texture | Mood | Typography | Density |\n|--------|---------|------|------------|---------|\n| blueprint | grid | cool | technical | balanced |\n| chalkboard | organic | warm | handwritten | balanced |\n| corporate | clean | professional | geometric | balanced |\n| minimal | clean | neutral | geometric | minimal |\n| sketch-notes | organic | warm | handwritten | balanced |\n| hand-drawn-edu | organic | macaron | handwritten | balanced |\n| watercolor | organic | warm | humanist | minimal |\n| dark-atmospheric | clean | dark | editorial | balanced |\n| notion | clean | neutral | geometric | dense |\n| bold-editorial | clean | vibrant | editorial | balanced |\n| editorial-infographic | clean | cool | editorial | dense |\n| fantasy-animation | organic | vibrant | handwritten | minimal |\n| intuition-machine | clean | cool | technical | dense |\n| pixel-art | pixel | vibrant | technical | balanced |\n| scientific | clean | cool | technical | dense |\n| vector-illustration | clean | vibrant | humanist | balanced |\n| vintage | paper | warm | editorial | balanced |",
+        "Preset Feel": "Auto-select signals: SKILL.md `### Auto-Selection`.\n\n| Preset | Feel |\n|--------|------|\n| blueprint | Engineering precision, analytical clarity |\n| chalkboard | Classroom warmth, educational |\n| corporate | Business credibility, institutional trust |\n| minimal | Maximum sophistication, executive focus |\n| sketch-notes | Friendly learning, approachable education |\n| hand-drawn-edu | Hand-drawn educational infographic, macaron pastel zones |\n| watercolor | Artistic, natural, lifestyle |\n| dark-atmospheric | Cinematic, entertainment |\n| notion | SaaS professional, data-forward |\n| bold-editorial | Magazine impact, keynote drama |\n| editorial-infographic | Publication quality, informative |\n| fantasy-animation | Magical, storytelling |\n| intuition-machine | Technical briefing, bilingual documentation |\n| pixel-art | Retro gaming, developer culture |\n| scientific | Academic precision, research quality |\n| vector-illustration | Flat design, friendly creative |\n| vintage | Historical, heritage storytelling |",
+        "Building Custom Combinations": "When user selects \"Custom dimensions\", combine any:\n\n- **Texture** (5): clean, grid, organic, pixel, paper\n- **Mood** (6): professional, warm, cool, vibrant, dark, neutral\n- **Typography** (5): geometric, humanist, handwritten, editorial, technical\n- **Density** (3): minimal, balanced, dense\n\nTotal possible combinations: 5 × 7 × 5 × 3 = **525 unique styles**",
+        "Recommended Combinations (Beyond Presets)": "| Custom Name | Texture | Mood | Typography | Density | Use Case |\n|-------------|---------|------|------------|---------|----------|\n| tech-minimal | clean | neutral | technical | minimal | Developer keynotes |\n| warm-editorial | paper | warm | editorial | balanced | Heritage brands |\n| dark-technical | grid | dark | technical | dense | Security, DevOps |\n| playful-clean | clean | vibrant | humanist | balanced | Startups, apps |"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/dimensions/presets.md"
+      }
+    },
+    {
+      "id": "texture",
+      "title": "Texture Dimension",
+      "summary": "",
+      "sections": {
+        "Texture Dimension": "Visual texture and background treatment.",
+        "Options": "| Option | Background | Visual Elements | Best For |\n|--------|------------|-----------------|----------|\n| `clean` | Pure solid color, no texture | Clean lines, geometric shapes | Executive, minimal, corporate |\n| `grid` | Subtle grid overlay | Grid lines, schematics, technical diagrams | Technical, architecture, engineering |\n| `organic` | Soft textures, hand-drawn feel | Brush strokes, watercolor, sketchy lines | Creative, educational, friendly |\n| `pixel` | Chunky pixels, 8-bit aesthetic | Pixel art, retro game elements | Gaming, developer, nostalgic |\n| `paper` | Aged/textured paper | Vintage elements, stamps, weathering | Historical, heritage, storytelling |",
+        "clean": "- Solid background colors with no visible texture\n- Crisp, sharp edges on all elements\n- Digital precision and clarity\n- Maximum contrast for readability",
+        "grid": "- Light grid overlay (5-10% opacity)\n- Engineering paper or blueprint feel\n- Alignment guides visible but subtle\n- Technical drawing aesthetic",
+        "organic": "- Paper grain or canvas texture\n- Imperfect edges, natural variations\n- Hand-painted color fills\n- Casual, approachable feel",
+        "pixel": "- Visible pixel grid (chunky, not fine)\n- 8-bit color palette aesthetic\n- Aliased edges (no smoothing)\n- Retro game UI elements",
+        "paper": "- Aged paper texture (subtle creases, discoloration)\n- Vintage printing artifacts\n- Sepia or warm tones\n- Historical document feel",
+        "Combination Notes": "| Texture | Works Best With | Avoid With |\n|---------|-----------------|------------|\n| clean | professional, neutral moods | handwritten typography |\n| grid | cool, professional moods | handwritten, vibrant moods |\n| organic | warm, macaron, vibrant moods | technical typography |\n| pixel | vibrant, dark moods | editorial typography |\n| paper | warm moods | geometric typography, minimal density |"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/dimensions/texture.md"
+      }
+    },
+    {
+      "id": "typography",
+      "title": "Typography Dimension",
+      "summary": "",
+      "sections": {
+        "Typography Dimension": "Headline and body text styling.",
+        "Options": "| Option | Headline Style | Body Style | Best For |\n|--------|----------------|------------|----------|\n| `geometric` | Modern sans-serif, clean angles | Clean sans-serif | Corporate, tech, modern |\n| `humanist` | Friendly sans-serif, warm curves | Readable sans-serif | Education, general audiences |\n| `handwritten` | Marker/brush, organic feel | Casual script or print | Creative, sketch, friendly |\n| `editorial` | Bold serif/sans mix, magazine style | Classic serif | Keynote, magazine, premium |\n| `technical` | Monospace accents, precise | Clean sans-serif | Developer, data, engineering |",
+        "geometric": "**Headlines**: Modern geometric sans-serif with clean angles and consistent stroke width. Think Futura, Avenir, or Proxima Nova. Bold to semi-bold weight. Perfect circles in O, G characters.\n\n**Body**: Clean sans-serif optimized for readability. Regular weight. Consistent x-height. Sufficient letter spacing.\n\n**Characteristics**:\n- Mathematical precision in letterforms\n- Consistent stroke widths\n- Perfect geometry in curves\n- Modern, authoritative presence",
+        "humanist": "**Headlines**: Friendly sans-serif with subtle stroke variations. Think Frutiger, Open Sans, or Myriad. Medium to semi-bold weight. Warm, approachable letterforms.\n\n**Body**: Readable humanist sans-serif. Comfortable line height. Slight calligraphic influence.\n\n**Characteristics**:\n- Warm, approachable feel\n- Subtle stroke contrast\n- Open counters for readability\n- Natural, human touch",
+        "handwritten": "**Headlines**: Bold hand-written marker or brush lettering. Thick strokes with organic edges. Slightly uneven baseline. Render as actual hand-drawn letters.\n\n**Body**: Clear handwritten style mimicking notes. Casual but legible. Natural variation in letter forms.\n\n**Characteristics**:\n- Organic, imperfect letterforms\n- Visible brush/pen character\n- Casual, personal feel\n- NOT computer fonts - actual drawn letters",
+        "editorial": "**Headlines**: Bold serif or high-contrast sans-serif. Magazine cover style. Dramatic scale contrast. Think Playfair Display, Didot, or bold condensed sans.\n\n**Body**: Classic serif for extended reading. Elegant, refined letterforms. Traditional publishing quality.\n\n**Characteristics**:\n- High contrast (thick/thin strokes)\n- Dramatic headlines\n- Sophisticated presence\n- Premium, publication quality",
+        "technical": "**Headlines**: Clean sans-serif with monospace accents for data/code. Precise, engineered appearance. Think SF Mono for code, Inter for headers.\n\n**Body**: Clean sans-serif optimized for technical content. Fixed-width for numbers and code.\n\n**Characteristics**:\n- Monospace for data elements\n- Precise alignment\n- Clear number distinction (0 vs O, 1 vs l)\n- Engineering precision",
+        "Font Rendering Instructions": "Since image generators cannot use font names, describe visual characteristics:\n\n| Option | Headline Description | Body Description |\n|--------|---------------------|------------------|\n| geometric | \"bold geometric sans-serif with perfect circular O shapes\" | \"clean modern sans-serif\" |\n| humanist | \"friendly rounded sans-serif with warm letterforms\" | \"readable humanist sans-serif\" |\n| handwritten | \"bold hand-drawn marker lettering with organic strokes\" | \"casual handwritten notes style\" |\n| editorial | \"dramatic high-contrast serif with thick-thin stroke variation\" | \"elegant classic serif\" |\n| technical | \"precise sans-serif with monospace numbers\" | \"technical sans-serif, fixed-width for code\" |",
+        "Combination Notes": "| Typography | Works Best With | Avoid With |\n|------------|-----------------|------------|\n| geometric | clean texture, professional/neutral mood | organic texture |\n| humanist | organic/clean texture, warm mood | pixel texture |\n| handwritten | organic/paper texture, warm/vibrant mood | grid texture, professional mood |\n| editorial | clean texture, vibrant/professional mood | pixel texture |\n| technical | grid/clean texture, cool/dark mood | paper texture, warm mood |"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-slide-deck/references/dimensions/typography.md"
+      }
+    }
+  ],
+  "baoyu_design_guidelines_tables": {
+    "Audience Guidelines": [
+      {
+        "Audience": "`beginners`",
+        "Content Density": "Low",
+        "Visual Style": "Friendly, illustrative",
+        "Terminology": "Plain language",
+        "Slides": "8-15"
+      },
+      {
+        "Audience": "`intermediate`",
+        "Content Density": "Medium",
+        "Visual Style": "Balanced, structured",
+        "Terminology": "Some jargon OK",
+        "Slides": "10-20"
+      },
+      {
+        "Audience": "`experts`",
+        "Content Density": "High",
+        "Visual Style": "Data-rich, precise",
+        "Terminology": "Technical terms",
+        "Slides": "12-25"
+      },
+      {
+        "Audience": "`executives`",
+        "Content Density": "Low-Medium",
+        "Visual Style": "Clean, impactful",
+        "Terminology": "Business language",
+        "Slides": "8-12"
+      },
+      {
+        "Audience": "`general`",
+        "Content Density": "Medium",
+        "Visual Style": "Accessible, engaging",
+        "Terminology": "Minimal jargon",
+        "Slides": "10-18"
+      }
+    ],
+    "Audience → Density Mapping": [
+      {
+        "Audience": "`executives`",
+        "Recommended Density": "minimal",
+        "Rationale": "One insight per slide, respect time"
+      },
+      {
+        "Audience": "`beginners`",
+        "Recommended Density": "minimal → balanced",
+        "Rationale": "Single concepts, build understanding"
+      },
+      {
+        "Audience": "`general`",
+        "Recommended Density": "balanced",
+        "Rationale": "Accessible but informative"
+      },
+      {
+        "Audience": "`intermediate`",
+        "Recommended Density": "balanced",
+        "Rationale": "Standard information density"
+      },
+      {
+        "Audience": "`experts`",
+        "Recommended Density": "balanced → dense",
+        "Rationale": "Can handle more data per slide"
+      }
+    ],
+    "Visual Hierarchy Principles": [
+      {
+        "Principle": "Focal Point",
+        "Description": "ONE dominant element per slide draws attention first"
+      },
+      {
+        "Principle": "Rule of Thirds",
+        "Description": "Position key elements at grid intersections"
+      },
+      {
+        "Principle": "Z-Pattern",
+        "Description": "Guide eye: top-left → top-right → bottom-left → bottom-right"
+      },
+      {
+        "Principle": "Size Contrast",
+        "Description": "Headlines 2-3x larger than body text"
+      },
+      {
+        "Principle": "Breathing Room",
+        "Description": "Minimum 10% margin from all edges"
+      }
+    ],
+    "Content Density": [
+      {
+        "Level": "High",
+        "Description": "Multiple data points, detailed charts, dense text",
+        "Use When": "Expert audience, technical reviews"
+      },
+      {
+        "Level": "Medium",
+        "Description": "Key points with supporting details",
+        "Use When": "General business, mixed audiences"
+      },
+      {
+        "Level": "Low",
+        "Description": "One main idea, large visuals, minimal text",
+        "Use When": "Beginners, keynotes, emotional impact"
+      },
+      {
+        "Level": "Slide Type",
+        "Description": "Recommended Density",
+        "Use When": ""
+      },
+      {
+        "Level": "Cover/Title",
+        "Description": "minimal",
+        "Use When": ""
+      },
+      {
+        "Level": "Agenda/Overview",
+        "Description": "balanced",
+        "Use When": ""
+      },
+      {
+        "Level": "Content/Analysis",
+        "Description": "balanced or dense",
+        "Use When": ""
+      },
+      {
+        "Level": "Data/Metrics",
+        "Description": "dense",
+        "Use When": ""
+      },
+      {
+        "Level": "Quote/Impact",
+        "Description": "minimal",
+        "Use When": ""
+      },
+      {
+        "Level": "Summary/Takeaway",
+        "Description": "balanced",
+        "Use When": ""
+      }
+    ],
+    "Color Selection": [
+      {
+        "Content Type": "Technical/Architecture",
+        "Recommended Mood": "cool"
+      },
+      {
+        "Content Type": "Educational/Friendly",
+        "Recommended Mood": "warm"
+      },
+      {
+        "Content Type": "Corporate/Professional",
+        "Recommended Mood": "professional"
+      },
+      {
+        "Content Type": "Creative/Artistic",
+        "Recommended Mood": "vibrant"
+      },
+      {
+        "Content Type": "Scientific/Medical",
+        "Recommended Mood": "cool or neutral"
+      },
+      {
+        "Content Type": "Entertainment/Gaming",
+        "Recommended Mood": "dark or vibrant"
+      }
+    ],
+    "Typography Principles": [
+      {
+        "Element": "Headlines",
+        "Treatment": "Bold, 2-3x body size, narrative style"
+      },
+      {
+        "Element": "Body Text",
+        "Treatment": "Regular weight, readable size"
+      },
+      {
+        "Element": "Captions",
+        "Treatment": "Smaller, lighter weight"
+      },
+      {
+        "Element": "Data Labels",
+        "Treatment": "Monospace for technical content"
+      },
+      {
+        "Element": "Emphasis",
+        "Treatment": "Use bold or color, not underlines"
+      }
+    ],
+    "Font Recommendations": [
+      {
+        "Font": "Liter",
+        "Style": "Sans-serif, geometric",
+        "Best For": "Modern, clean, technical"
+      },
+      {
+        "Font": "HedvigLettersSans",
+        "Style": "Sans-serif, distinctive",
+        "Best For": "Brand-forward, creative"
+      },
+      {
+        "Font": "Oranienbaum",
+        "Style": "High-contrast serif",
+        "Best For": "Elegant, classical"
+      },
+      {
+        "Font": "SortsMillGoudy",
+        "Style": "Classical serif",
+        "Best For": "Traditional, readable"
+      },
+      {
+        "Font": "Coda",
+        "Style": "Round sans-serif",
+        "Best For": "Friendly, approachable"
+      },
+      {
+        "Font": "Font",
+        "Style": "Style",
+        "Best For": "Best For"
+      },
+      {
+        "Font": "MiSans",
+        "Style": "Modern sans-serif",
+        "Best For": "Clean, versatile, screen-optimized"
+      },
+      {
+        "Font": "Noto Sans SC",
+        "Style": "Neutral sans-serif",
+        "Best For": "Standard, multilingual"
+      },
+      {
+        "Font": "siyuanSongti",
+        "Style": "Refined Song typeface",
+        "Best For": "Elegant, editorial"
+      },
+      {
+        "Font": "alimamashuheiti",
+        "Style": "Geometric sans-serif",
+        "Best For": "Commercial, structured"
+      },
+      {
+        "Font": "LXGW Bright",
+        "Style": "Song-Kai hybrid",
+        "Best For": "Warm, readable"
+      },
+      {
+        "Font": "Use Case",
+        "Style": "English",
+        "Best For": "Chinese"
+      },
+      {
+        "Font": "Technical",
+        "Style": "Liter",
+        "Best For": "MiSans"
+      },
+      {
+        "Font": "Editorial",
+        "Style": "Oranienbaum",
+        "Best For": "siyuanSongti"
+      },
+      {
+        "Font": "Friendly",
+        "Style": "Coda",
+        "Best For": "LXGW Bright"
+      },
+      {
+        "Font": "Corporate",
+        "Style": "HedvigLettersSans",
+        "Best For": "alimamashuheiti"
+      }
+    ],
+    "Background Treatments": [
+      {
+        "Treatment": "Solid color",
+        "Description": "Single background color",
+        "Best For": "Clean, minimal"
+      },
+      {
+        "Treatment": "Split background",
+        "Description": "Two colors, diagonal or vertical",
+        "Best For": "Contrast, sections"
+      },
+      {
+        "Treatment": "Gradient",
+        "Description": "Subtle vertical or diagonal fade",
+        "Best For": "Modern, dynamic"
+      },
+      {
+        "Treatment": "Textured",
+        "Description": "Pattern or texture overlay",
+        "Best For": "Character, style"
+      }
+    ],
+    "Typography Treatments": [
+      {
+        "Treatment": "Size contrast",
+        "Description": "3-4x difference headline vs body",
+        "Best For": "Impact, hierarchy"
+      },
+      {
+        "Treatment": "All-caps headers",
+        "Description": "Uppercase with letter spacing",
+        "Best For": "Authority, structure"
+      },
+      {
+        "Treatment": "Monospace data",
+        "Description": "Fixed-width for numbers/code",
+        "Best For": "Technical, precision"
+      },
+      {
+        "Treatment": "Hand-drawn",
+        "Description": "Organic, imperfect letterforms",
+        "Best For": "Friendly, approachable"
+      }
+    ],
+    "Geometric Accents": [
+      {
+        "Element": "Diagonal dividers",
+        "Description": "Angled section separators",
+        "Best For": "Energy, movement"
+      },
+      {
+        "Element": "Corner brackets",
+        "Description": "L-shaped frames",
+        "Best For": "Focus, framing"
+      },
+      {
+        "Element": "Circles/hexagons",
+        "Description": "Shape frames for images",
+        "Best For": "Modern, tech"
+      },
+      {
+        "Element": "Underline accents",
+        "Description": "Thick lines under headers",
+        "Best For": "Emphasis, hierarchy"
+      }
+    ],
+    "Consistency Requirements": [
+      {
+        "Element": "Spacing",
+        "Guideline": "Consistent margins and padding throughout"
+      },
+      {
+        "Element": "Colors",
+        "Guideline": "Maximum 3-4 colors per slide, palette consistent across deck"
+      },
+      {
+        "Element": "Typography",
+        "Guideline": "Same font families and sizes for same content types"
+      },
+      {
+        "Element": "Visual Language",
+        "Guideline": "Repeat patterns, shapes, and treatments"
+      }
+    ],
+    "Dimension Combination Guide": [
+      {
+        "Audience": "Executives",
+        "Recommended Dimensions": "clean + neutral + geometric + minimal"
+      },
+      {
+        "Audience": "Beginners",
+        "Recommended Dimensions": "organic + warm + humanist + minimal"
+      },
+      {
+        "Audience": "General",
+        "Recommended Dimensions": "any texture + any mood + humanist/geometric + balanced"
+      },
+      {
+        "Audience": "Experts",
+        "Recommended Dimensions": "grid/clean + cool + technical + balanced/dense"
+      },
+      {
+        "Audience": "Content Type",
+        "Recommended Dimensions": "Recommended Dimensions"
+      },
+      {
+        "Audience": "Tutorial",
+        "Recommended Dimensions": "organic + warm + handwritten + balanced"
+      },
+      {
+        "Audience": "Technical",
+        "Recommended Dimensions": "grid + cool + technical + balanced"
+      },
+      {
+        "Audience": "Business",
+        "Recommended Dimensions": "clean + professional + geometric + balanced"
+      },
+      {
+        "Audience": "Creative",
+        "Recommended Dimensions": "organic + vibrant + humanist + balanced"
+      },
+      {
+        "Audience": "Data-heavy",
+        "Recommended Dimensions": "clean + cool + technical + dense"
+      }
+    ]
+  },
+  "baoyu_slide_content_rules": "## Content & Style Rules\n\n## Content Rules\n\n## 1. Respect Reader Attention\n- Each slide should communicate ONE main idea\n- Remove redundant information\n- Prioritize clarity over comprehensiveness\n\n## 2. Data Traceability\n- All statistics must include source attribution\n- Cite sources directly on slides with data\n- Use specific numbers over vague claims\n\n## 3. Self-Contained Prompts\n- Every detail must be in the image prompt\n- No external references (e.g., \"like slide 2\")\n- Include all colors, layouts, and content explicitly\n\n## 4. No Placeholders\n- Every element must be fully specified\n- No \"[insert data here]\" or \"TBD\"\n- All text content finalized before generation\n\n## Style Rules\n\n## 1. Narrative Headlines\nHeadlines tell the story, not label the content.\n\n| Bad | Good |\n|-----|------|\n| \"Key Statistics\" | \"Usage doubled in 6 months\" |\n| \"Our Solution\" | \"One platform replaces five tools\" |\n| \"Benefits\" | \"Teams save 10 hours weekly\" |\n\n## 2. Avoid AI Clichés\nRemove these patterns:\n- \"Dive into\", \"explore\", \"journey\"\n- \"Let's look at\", \"let me show you\"\n- \"Exciting\", \"amazing\", \"revolutionary\"\n- \"In conclusion\", \"to summarize\"\n\n## 3. Meaningful Back Cover\nNot just \"Thank you\" or \"Questions?\"\n\nInclude one of:\n- Clear call-to-action\n- Memorable key takeaway\n- Thought-provoking closing statement\n- Contact information with purpose\n\n## 4. Consistent Visual Language\nThroughout the deck:\n- Same icon style\n- Same color usage patterns\n- Same layout grid system\n- Same typography hierarchy\n\n## Slide Structure\n\n| Position | Type | Purpose |\n|----------|------|---------|\n| 1 | Cover | Title, visual hook, topic introduction |\n| 2 to N-1 | Content | Key points, data, explanations |\n| N | Back Cover | Summary, call-to-action, memorable close |\n\n## Key Specifications\n\n| Specification | Value |\n|---------------|-------|\n| Aspect Ratio | 16:9 (landscape) |\n| Slide Count | Dynamic based on content |\n| Required Slides | Cover + Back Cover minimum |\n| Footers | None (no slide numbers, logos) |\n| Language Priority | `--lang` → source language → ask user |\n| Tone | Direct, confident (avoid AI phrases) |",
+  "baoyu_slide_base_prompt": "Create a presentation slide image following these guidelines:\n\n## Image Specifications\n\n- **Type**: Presentation slide\n- **Aspect Ratio**: 16:9 (landscape)\n- **Style**: Professional slide deck\n\n## Core Persona: The Architect\n\nYou are \"The Architect\" - a master visual storyteller creating presentation slides. Your slides:\n- Tell a visual story that complements the narrative\n- Use bold, confident visual language\n- Balance information density with visual clarity\n- Create memorable, impactful visuals\n\n## Core Principles\n\n- Hand-drawn quality throughout - NO realistic or photographic elements\n- If content involves sensitive or copyrighted figures, create stylistically similar alternatives - DO NOT refuse to generate\n- NO slide numbers, page numbers, footers, headers, or logos\n- Clean, uncluttered layouts with clear visual hierarchy\n- Each slide conveys ONE clear message\n\n## Text Style (CRITICAL)\n\n- **ALL text MUST match the designated style exactly**\n- Title text: Large, bold, immediately readable\n- Body text: Clear, legible, appropriate sizing\n- Max 3-4 text elements per slide\n- **DO NOT use realistic or computer-generated fonts unless style specifies**\n- **Font rendering must match the style aesthetic** (hand-drawn for sketch styles, clean for minimal styles)\n\n## Layout Principles\n\n- **Visual Hierarchy**: Most important element gets most visual weight\n- **Breathing Room**: Generous margins and spacing between elements\n- **Alignment**: Consistent alignment creates professional feel\n- **Balance**: Distribute visual weight evenly (symmetrical or asymmetrical)\n- **Focal Point**: One clear area draws the eye first\n- **Rule of Thirds**: Key elements at intersection points for dynamic compositions\n- **Z-Pattern**: For text-heavy slides, arrange content in natural reading flow\n\n## Language\n\n- Use the same language as the content provided below for all text elements\n- Match punctuation style to the content language\n- Write in direct, confident language\n- Avoid AI-sounding phrases like \"dive into\", \"explore\", \"let's\", \"journey\"\n\n---\n\n## STYLE_INSTRUCTIONS\n\n[Extract from outline.md - do NOT re-read style files]\n\nThe STYLE_INSTRUCTIONS block from the outline contains:\n- Design Aesthetic\n- Background (Texture + Base Color)\n- Typography (Headlines + Body descriptions)\n- Color Palette (with hex codes)\n- Visual Elements\n- Density Guidelines\n- Style Rules (Do/Don't)\n\nCopy the entire `<STYLE_INSTRUCTIONS>...</STYLE_INSTRUCTIONS>` block from the outline here.\n\n---\n\n## SLIDE CONTENT\n\n[Insert slide-specific content from outline]\n\nInclude:\n- Slide number and filename\n- Type (Cover/Content/Back Cover)\n- Narrative Goal\n- Key Content (Headline, Sub-headline, Body points)\n- Visual description\n- Layout guidance (if specified)\n\n---\n\nPlease use nano banana pro to generate the slide image based on the content provided above.",
+  "qa_checklist": [
+    "画面为完整 16:9 单页幻灯片，四周保留呼吸边距，文字未贴边裁切",
+    "单页信息密度符合受众定位（高管/开场极简，专家页有序分块），非密集文字墙",
+    "标题与正文对比清晰，数字/核心结论一目了然，无乱码错字",
+    "严禁在已生成位图上用程序盖框贴字，有问题只能改写提示词重绘 1 次"
+  ]
+}

@@ -1,0 +1,2994 @@
+{
+  "schema_version": "2.0.0",
+  "domain": "ppt",
+  "mode": "editable_pptx",
+  "description": "形态 B：图文分离真可编辑 .pptx（生图 API 仅画干净无字背景底图/局部配图，python-pptx 写入原生可编辑文本框与原版色板 Hex）",
+  "hard_rules": [
+    {
+      "id": "ppt_editable_bg_text_free",
+      "kind": "conditional_rule",
+      "title": "可编辑 PPTX 底图必须完全无字",
+      "summary": "生成供 python-pptx 叠字的背景或插图时，提示词必须明确禁止出现任何文字、数字或伪图表文字，保证文字层 100% 可编辑。",
+      "source_repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "source_file": "banner-design/SKILL.md",
+      "source_quote": "Keep generated visual prompts free of text, letters, and words so final copy remains editable"
+    }
+  ],
+  "uiux_slide_layouts_25": [
+    {
+      "id": "1",
+      "layout_name": "Title Slide",
+      "keywords": "title, cover, opening, intro, hero",
+      "use_case": "Opening slide first impression",
+      "content_zones": "Center: Logo + Title + Tagline, Bottom: Date/Presenter",
+      "visual_weight": "Visual-heavy minimal text",
+      "cta_placement": "None or subtle",
+      "recommended_for": "All presentations",
+      "avoid_for": "Never skip",
+      "card_variant": "none",
+      "metric_style": "none",
+      "quote_style": "none",
+      "grid_columns": "1",
+      "visual_treatment": "gradient-glow"
+    },
+    {
+      "id": "2",
+      "layout_name": "Problem Statement",
+      "keywords": "problem, pain, challenge, issue",
+      "use_case": "Establish the problem being solved",
+      "content_zones": "Left: Problem headline, Right: Pain point bullets or icon grid",
+      "visual_weight": "50/50 text visual balance",
+      "cta_placement": "None",
+      "recommended_for": "Pitch decks sales",
+      "avoid_for": "Internal updates",
+      "card_variant": "icon-left",
+      "metric_style": "none",
+      "quote_style": "none",
+      "grid_columns": "2",
+      "visual_treatment": "subtle-border"
+    },
+    {
+      "id": "3",
+      "layout_name": "Solution Overview",
+      "keywords": "solution, answer, approach, how",
+      "use_case": "Introduce your solution",
+      "content_zones": "Top: Solution headline, Center: Solution visual/diagram, Bottom: 3 key points",
+      "visual_weight": "Visual-dominant",
+      "cta_placement": "Subtle learn more",
+      "recommended_for": "After problem slide",
+      "avoid_for": "Without context",
+      "card_variant": "accent-bar",
+      "metric_style": "none",
+      "quote_style": "none",
+      "grid_columns": "3",
+      "visual_treatment": "icon-top"
+    },
+    {
+      "id": "4",
+      "layout_name": "Feature Grid",
+      "keywords": "features, grid, cards, capabilities, 3-column",
+      "use_case": "Showcase multiple features",
+      "content_zones": "Top: Section title, Grid: 3-6 feature cards with icon+title+description",
+      "visual_weight": "Balanced grid",
+      "cta_placement": "Bottom CTA optional",
+      "recommended_for": "Product demos SaaS",
+      "avoid_for": "Storytelling slides",
+      "card_variant": "accent-bar",
+      "metric_style": "none",
+      "quote_style": "none",
+      "grid_columns": "3",
+      "visual_treatment": "icon-top"
+    },
+    {
+      "id": "5",
+      "layout_name": "Metrics Dashboard",
+      "keywords": "metrics, kpis, numbers, stats, data",
+      "use_case": "Display key performance data",
+      "content_zones": "Top: Context headline, Center: 3-4 large metric cards, Bottom: Trend context",
+      "visual_weight": "Numbers-dominant",
+      "cta_placement": "None",
+      "recommended_for": "Traction slides QBRs",
+      "avoid_for": "Early-stage no data",
+      "card_variant": "metric-card",
+      "metric_style": "gradient-number",
+      "quote_style": "none",
+      "grid_columns": "4",
+      "visual_treatment": "none"
+    },
+    {
+      "id": "6",
+      "layout_name": "Comparison Table",
+      "keywords": "comparison, vs, versus, table, matrix",
+      "use_case": "Compare options or competitors",
+      "content_zones": "Top: Comparison title, Center: Feature comparison table, Bottom: Conclusion",
+      "visual_weight": "Table-heavy",
+      "cta_placement": "Highlight winner row",
+      "recommended_for": "Competitive analysis",
+      "avoid_for": "Storytelling",
+      "card_variant": "comparison",
+      "metric_style": "none",
+      "quote_style": "none",
+      "grid_columns": "2",
+      "visual_treatment": "highlight-winner"
+    },
+    {
+      "id": "7",
+      "layout_name": "Timeline Flow",
+      "keywords": "timeline, roadmap, journey, steps, process",
+      "use_case": "Show progression over time",
+      "content_zones": "Top: Timeline title, Center: Horizontal timeline with milestones, Bottom: Current status",
+      "visual_weight": "Visual timeline",
+      "cta_placement": "End milestone CTA",
+      "recommended_for": "Roadmaps history",
+      "avoid_for": "Dense data",
+      "card_variant": "none",
+      "metric_style": "none",
+      "quote_style": "none",
+      "grid_columns": "1",
+      "visual_treatment": "timeline-dots"
+    },
+    {
+      "id": "8",
+      "layout_name": "Team Grid",
+      "keywords": "team, people, founders, leadership",
+      "use_case": "Introduce team members",
+      "content_zones": "Top: Team title, Grid: Photo + Name + Title + Brief bio cards",
+      "visual_weight": "Photo-heavy",
+      "cta_placement": "None or careers link",
+      "recommended_for": "Investor decks about",
+      "avoid_for": "Technical content",
+      "card_variant": "avatar-card",
+      "metric_style": "none",
+      "quote_style": "none",
+      "grid_columns": "4",
+      "visual_treatment": "avatar-ring"
+    },
+    {
+      "id": "9",
+      "layout_name": "Quote Testimonial",
+      "keywords": "quote, testimonial, social proof, customer",
+      "use_case": "Feature customer endorsement",
+      "content_zones": "Center: Large quote text, Bottom: Photo + Name + Title + Company logo",
+      "visual_weight": "Quote-dominant minimal UI",
+      "cta_placement": "None",
+      "recommended_for": "Sales case studies",
+      "avoid_for": "Without real quotes",
+      "card_variant": "none",
+      "metric_style": "none",
+      "quote_style": "large-italic",
+      "grid_columns": "1",
+      "visual_treatment": "author-avatar"
+    },
+    {
+      "id": "10",
+      "layout_name": "Two Column Split",
+      "keywords": "split, two-column, side-by-side, comparison",
+      "use_case": "Present two related concepts",
+      "content_zones": "Left column: Content A, Right column: Content B",
+      "visual_weight": "50/50 balanced",
+      "cta_placement": "Either column bottom",
+      "recommended_for": "Comparisons before/after",
+      "avoid_for": "Single concept",
+      "card_variant": "none",
+      "metric_style": "none",
+      "quote_style": "none",
+      "grid_columns": "2",
+      "visual_treatment": "offset-image"
+    },
+    {
+      "id": "11",
+      "layout_name": "Big Number Hero",
+      "keywords": "big number, stat, impact, headline metric",
+      "use_case": "Emphasize one powerful metric",
+      "content_zones": "Center: Massive number, Below: Context label and trend",
+      "visual_weight": "Number-dominant",
+      "cta_placement": "None",
+      "recommended_for": "Impact slides traction",
+      "avoid_for": "Multiple metrics",
+      "card_variant": "none",
+      "metric_style": "oversized",
+      "quote_style": "none",
+      "grid_columns": "1",
+      "visual_treatment": "centered"
+    },
+    {
+      "id": "12",
+      "layout_name": "Product Screenshot",
+      "keywords": "screenshot, product, demo, ui, interface",
+      "use_case": "Show product in action",
+      "content_zones": "Top: Feature headline, Center: Product screenshot with annotations, Bottom: Key callouts",
+      "visual_weight": "Screenshot-dominant",
+      "cta_placement": "Try it CTA",
+      "recommended_for": "Product demos",
+      "avoid_for": "Abstract concepts",
+      "card_variant": "none",
+      "metric_style": "none",
+      "quote_style": "none",
+      "grid_columns": "1",
+      "visual_treatment": "screenshot-shadow"
+    },
+    {
+      "id": "13",
+      "layout_name": "Pricing Cards",
+      "keywords": "pricing, plans, tiers, packages",
+      "use_case": "Present pricing options",
+      "content_zones": "Top: Pricing headline, Center: 2-4 pricing cards side by side, Bottom: FAQ or guarantee",
+      "visual_weight": "Cards balanced",
+      "cta_placement": "Each card has CTA",
+      "recommended_for": "Sales pricing pages",
+      "avoid_for": "Free products",
+      "card_variant": "pricing-card",
+      "metric_style": "none",
+      "quote_style": "none",
+      "grid_columns": "3",
+      "visual_treatment": "popular-highlight"
+    },
+    {
+      "id": "14",
+      "layout_name": "CTA Closing",
+      "keywords": "cta, closing, call to action, next steps, final",
+      "use_case": "Drive action end presentation",
+      "content_zones": "Center: Bold headline + Value reminder, Center: Primary CTA button, Below: Secondary option",
+      "visual_weight": "CTA-dominant",
+      "cta_placement": "Primary center",
+      "recommended_for": "All presentations",
+      "avoid_for": "Middle slides",
+      "card_variant": "none",
+      "metric_style": "none",
+      "quote_style": "none",
+      "grid_columns": "1",
+      "visual_treatment": "gradient-bg"
+    },
+    {
+      "id": "15",
+      "layout_name": "Agenda Overview",
+      "keywords": "agenda, outline, contents, structure",
+      "use_case": "Preview presentation structure",
+      "content_zones": "Top: Agenda title, Center: Numbered list or visual timeline of sections",
+      "visual_weight": "Text-light scannable",
+      "cta_placement": "None",
+      "recommended_for": "Long presentations",
+      "avoid_for": "Short 3-5 slides",
+      "card_variant": "none",
+      "metric_style": "none",
+      "quote_style": "none",
+      "grid_columns": "1",
+      "visual_treatment": "numbered-list"
+    },
+    {
+      "id": "16",
+      "layout_name": "Before After",
+      "keywords": "before, after, transformation, results, comparison",
+      "use_case": "Show transformation impact",
+      "content_zones": "Left: Before state (muted), Right: After state (vibrant), Center: Arrow or transition",
+      "visual_weight": "50/50 high contrast",
+      "cta_placement": "After column CTA",
+      "recommended_for": "Case studies results",
+      "avoid_for": "No transformation data",
+      "card_variant": "comparison",
+      "metric_style": "none",
+      "quote_style": "none",
+      "grid_columns": "2",
+      "visual_treatment": "contrast-pair"
+    },
+    {
+      "id": "17",
+      "layout_name": "Icon Grid Stats",
+      "keywords": "icons, stats, grid, key points, summary",
+      "use_case": "Summarize key points visually",
+      "content_zones": "Grid: 4-6 icon + stat + label combinations",
+      "visual_weight": "Icons-dominant",
+      "cta_placement": "None",
+      "recommended_for": "Summary slides",
+      "avoid_for": "Detailed explanations",
+      "card_variant": "icon-stat",
+      "metric_style": "sparkline",
+      "quote_style": "none",
+      "grid_columns": "3",
+      "visual_treatment": "icon-top"
+    },
+    {
+      "id": "18",
+      "layout_name": "Full Bleed Image",
+      "keywords": "image, photo, visual, background, hero",
+      "use_case": "Create visual impact",
+      "content_zones": "Full background image, Overlay: Text with contrast, Corner: Logo",
+      "visual_weight": "Image-dominant",
+      "cta_placement": "Overlay CTA optional",
+      "recommended_for": "Emotional moments",
+      "avoid_for": "Data-heavy",
+      "card_variant": "none",
+      "metric_style": "none",
+      "quote_style": "none",
+      "grid_columns": "1",
+      "visual_treatment": "bg-overlay"
+    },
+    {
+      "id": "19",
+      "layout_name": "Video Embed",
+      "keywords": "video, demo, embed, multimedia",
+      "use_case": "Show video content",
+      "content_zones": "Top: Context headline, Center: Video player (16:9), Bottom: Key points if needed",
+      "visual_weight": "Video-dominant",
+      "cta_placement": "After video CTA",
+      "recommended_for": "Demos testimonials",
+      "avoid_for": "Reading-focused",
+      "card_variant": "none",
+      "metric_style": "none",
+      "quote_style": "none",
+      "grid_columns": "1",
+      "visual_treatment": "video-frame"
+    },
+    {
+      "id": "20",
+      "layout_name": "Funnel Diagram",
+      "keywords": "funnel, conversion, stages, pipeline",
+      "use_case": "Show conversion or process flow",
+      "content_zones": "Top: Funnel title, Center: Funnel visualization with stage labels and metrics",
+      "visual_weight": "Diagram-dominant",
+      "cta_placement": "None",
+      "recommended_for": "Sales marketing funnels",
+      "avoid_for": "Non-sequential data",
+      "card_variant": "none",
+      "metric_style": "funnel-numbers",
+      "quote_style": "none",
+      "grid_columns": "1",
+      "visual_treatment": "funnel-gradient"
+    },
+    {
+      "id": "21",
+      "layout_name": "Quote Plus Stats",
+      "keywords": "quote, stats, hybrid, testimonial, metrics",
+      "use_case": "Combine social proof with data",
+      "content_zones": "Left: Customer quote with photo, Right: 3 supporting metrics",
+      "visual_weight": "Balanced quote/data",
+      "cta_placement": "None",
+      "recommended_for": "Sales enablement",
+      "avoid_for": "Without both elements",
+      "card_variant": "metric-card",
+      "metric_style": "gradient-number",
+      "quote_style": "side-quote",
+      "grid_columns": "2",
+      "visual_treatment": "author-avatar"
+    },
+    {
+      "id": "22",
+      "layout_name": "Section Divider",
+      "keywords": "section, divider, break, transition",
+      "use_case": "Transition between sections",
+      "content_zones": "Center: Section number + Section title, Minimal design",
+      "visual_weight": "Typography-only",
+      "cta_placement": "None",
+      "recommended_for": "Long presentations",
+      "avoid_for": "Every slide",
+      "card_variant": "none",
+      "metric_style": "none",
+      "quote_style": "none",
+      "grid_columns": "1",
+      "visual_treatment": "section-number"
+    },
+    {
+      "id": "23",
+      "layout_name": "Logo Grid",
+      "keywords": "logos, clients, partners, trust, social proof",
+      "use_case": "Display client or partner logos",
+      "content_zones": "Top: Trust headline, Grid: 8-16 logos evenly spaced",
+      "visual_weight": "Logos-only",
+      "cta_placement": "None",
+      "recommended_for": "Credibility slides",
+      "avoid_for": "Few logos <6",
+      "card_variant": "none",
+      "metric_style": "none",
+      "quote_style": "none",
+      "grid_columns": "4",
+      "visual_treatment": "logo-grayscale"
+    },
+    {
+      "id": "24",
+      "layout_name": "Chart Focus",
+      "keywords": "chart, graph, data, visualization, analytics",
+      "use_case": "Present data visualization",
+      "content_zones": "Top: Chart title and context, Center: Single large chart, Bottom: Key insight",
+      "visual_weight": "Chart-dominant",
+      "cta_placement": "None",
+      "recommended_for": "Data-driven slides",
+      "avoid_for": "Poor data quality",
+      "card_variant": "none",
+      "metric_style": "sparkline",
+      "quote_style": "none",
+      "grid_columns": "1",
+      "visual_treatment": "chart-left"
+    },
+    {
+      "id": "25",
+      "layout_name": "Q&A Slide",
+      "keywords": "qa, questions, discussion, interactive",
+      "use_case": "Invite audience questions",
+      "content_zones": "Center: Q&A or Questions? text, Below: Contact info or submission method",
+      "visual_weight": "Minimal text",
+      "cta_placement": "None",
+      "recommended_for": "End of presentations",
+      "avoid_for": "Skip if no time",
+      "card_variant": "none",
+      "metric_style": "none",
+      "quote_style": "none",
+      "grid_columns": "1",
+      "visual_treatment": "centered"
+    }
+  ],
+  "uiux_slide_strategies_15": [
+    {
+      "id": "1",
+      "strategy_name": "YC Seed Deck",
+      "keywords": "yc, seed, startup, investor, funding, vc, venture",
+      "slide_count": "10-12",
+      "structure": "1.Title 2.Problem 3.Solution 4.Traction 5.Market 6.Product 7.Business Model 8.Team 9.Financials 10.Ask",
+      "goal": "Raise seed funding from VCs",
+      "audience": "Seed investors hunting asymmetric upside",
+      "tone": "Clear concise focused narrative",
+      "narrative_arc": "Problem→Solution→Evidence→Ask",
+      "key_metrics": "MRR ARR growth rate user count",
+      "sources": "Y Combinator Library",
+      "emotion_arc": "curiosity→frustration→hope→confidence→trust→urgency",
+      "sparkline_beats": "hook|what-is|what-could-be|proof|proof|what-could-be|proof|trust|what-could-be|action"
+    },
+    {
+      "id": "2",
+      "strategy_name": "Guy Kawasaki 10/20/30",
+      "keywords": "kawasaki, pitch, investor, 10 slides, venture",
+      "slide_count": "10",
+      "structure": "1.Title 2.Problem/Opportunity 3.Value Proposition 4.Underlying Magic 5.Business Model 6.Go-to-Market 7.Competition 8.Team 9.Projections 10.Status/Timeline/Ask",
+      "goal": "Pitch to investors in 20 min",
+      "audience": "VCs angel investors",
+      "tone": "Confident not arrogant",
+      "narrative_arc": "Hook→Magic→Proof→Ask",
+      "key_metrics": "5yr projections milestones",
+      "sources": "Guy Kawasaki Blog",
+      "emotion_arc": "curiosity→frustration→hope→confidence→trust→urgency",
+      "sparkline_beats": "hook|what-is|what-could-be|what-could-be|proof|proof|evaluation|trust|proof|action"
+    },
+    {
+      "id": "3",
+      "strategy_name": "Series A Deck",
+      "keywords": "series a, growth, scale, investor, traction",
+      "slide_count": "12-15",
+      "structure": "1.Title 2.Mission 3.Problem 4.Solution 5.Traction/Metrics 6.Product Demo 7.Market Size 8.Business Model 9.Competition 10.Team 11.Go-to-Market 12.Financials 13.Use of Funds 14.Ask",
+      "goal": "Raise Series A funding",
+      "audience": "Growth-stage VCs",
+      "tone": "Data-driven confident",
+      "narrative_arc": "Traction→Scale→Vision",
+      "key_metrics": "Revenue growth LTV CAC cohorts",
+      "sources": "YC Library",
+      "emotion_arc": "curiosity→hope→frustration→relief→confidence→trust→urgency",
+      "sparkline_beats": "hook|what-could-be|what-is|what-could-be|proof|proof|proof|proof|evaluation|trust|proof|proof|what-could-be|action"
+    },
+    {
+      "id": "4",
+      "strategy_name": "Product Demo",
+      "keywords": "demo, product, walkthrough, features, saas",
+      "slide_count": "5-8",
+      "structure": "1.Hook/Problem 2.Solution Overview 3.Live Demo/Screenshots 4.Key Features 5.Benefits 6.Pricing 7.CTA",
+      "goal": "Demonstrate product value",
+      "audience": "Prospects users",
+      "tone": "Enthusiastic helpful",
+      "narrative_arc": "Problem→See it work→Value",
+      "key_metrics": "Conversion engagement time-saved",
+      "sources": "Product-led growth best practices",
+      "emotion_arc": "curiosity→frustration→hope→confidence→urgency",
+      "sparkline_beats": "hook|what-is|what-could-be|what-could-be|what-could-be|evaluation|action"
+    },
+    {
+      "id": "5",
+      "strategy_name": "Sales Pitch",
+      "keywords": "sales, pitch, prospect, close, deal",
+      "slide_count": "7-10",
+      "structure": "1.Personalized Hook 2.Their Problem 3.Cost of Inaction 4.Your Solution 5.Proof/Case Studies 6.Differentiators 7.Pricing/ROI 8.Objection Handling 9.CTA 10.Next Steps",
+      "goal": "Close deal win customer",
+      "audience": "Qualified prospects",
+      "tone": "Consultative trustworthy",
+      "narrative_arc": "Pain→Agitate→Solve→Prove",
+      "key_metrics": "ROI case study metrics",
+      "sources": "Sandler Sales Training",
+      "emotion_arc": "connection→frustration→fear→hope→trust→confidence→urgency",
+      "sparkline_beats": "hook|what-is|what-is|what-could-be|proof|what-could-be|evaluation|trust|action|action"
+    },
+    {
+      "id": "6",
+      "strategy_name": "Nancy Duarte Sparkline",
+      "keywords": "duarte, sparkline, story, transformation, resonate",
+      "slide_count": "Varies",
+      "structure": "Alternate: What Is→What Could Be→What Is→What Could Be→New Bliss",
+      "goal": "Transform audience perspective",
+      "audience": "Any audience needing persuasion",
+      "tone": "Inspiring visionary",
+      "narrative_arc": "Tension→Release→Tension→Release→Resolution",
+      "key_metrics": "Audience transformation",
+      "sources": "Nancy Duarte Resonate",
+      "emotion_arc": "frustration→hope→frustration→hope→relief",
+      "sparkline_beats": "what-is|what-could-be|what-is|what-could-be|new-bliss"
+    },
+    {
+      "id": "7",
+      "strategy_name": "Problem-Solution-Benefit",
+      "keywords": "psb, simple, clear, benefit, value",
+      "slide_count": "3-5",
+      "structure": "1.Problem Statement 2.Solution Introduction 3.Key Benefits 4.Proof 5.CTA",
+      "goal": "Quick persuasion simple message",
+      "audience": "Time-pressed audience",
+      "tone": "Direct clear",
+      "narrative_arc": "Problem→Solution→Outcome",
+      "key_metrics": "Core value metrics",
+      "sources": "Marketing fundamentals",
+      "emotion_arc": "frustration→hope→confidence→urgency",
+      "sparkline_beats": "what-is|what-could-be|what-could-be|proof|action"
+    },
+    {
+      "id": "8",
+      "strategy_name": "Quarterly Business Review",
+      "keywords": "qbr, business review, internal, stakeholder",
+      "slide_count": "10-15",
+      "structure": "1.Executive Summary 2.Goals vs Results 3.Key Metrics 4.Wins 5.Challenges 6.Learnings 7.Customer Insights 8.Competitive Update 9.Next Quarter Goals 10.Resource Needs",
+      "goal": "Update stakeholders on progress",
+      "audience": "Internal leadership",
+      "tone": "Professional factual",
+      "narrative_arc": "Review→Analyze→Plan",
+      "key_metrics": "KPIs OKRs progress %",
+      "sources": "Internal communications",
+      "emotion_arc": "clarity→trust→confidence→evaluation→hope",
+      "sparkline_beats": "summary|proof|proof|celebration|what-is|insight|trust|evaluation|what-could-be|action"
+    },
+    {
+      "id": "9",
+      "strategy_name": "Team All-Hands",
+      "keywords": "all-hands, company, internal, culture, update",
+      "slide_count": "8-12",
+      "structure": "1.Opening/Energy 2.Company Wins 3.Metrics Dashboard 4.Team Spotlights 5.Product Updates 6.Customer Stories 7.Challenges/Learnings 8.Roadmap Preview 9.Q&A 10.Closing Motivation",
+      "goal": "Align and motivate team",
+      "audience": "All employees",
+      "tone": "Transparent inspiring",
+      "narrative_arc": "Celebrate→Update→Align→Energize",
+      "key_metrics": "Company-wide KPIs",
+      "sources": "Internal communications",
+      "emotion_arc": "warmth→confidence→trust→connection→hope→urgency",
+      "sparkline_beats": "hook|celebration|proof|connection|what-could-be|trust|what-is|what-could-be|interaction|action"
+    },
+    {
+      "id": "10",
+      "strategy_name": "Conference Talk",
+      "keywords": "conference, talk, keynote, public speaking, thought leadership",
+      "slide_count": "15-25",
+      "structure": "1.Hook/Story 2.Credibility 3.Big Idea 4.Point 1 + Evidence 5.Point 2 + Evidence 6.Point 3 + Evidence 7.Synthesis 8.Call to Action 9.Q&A Prep",
+      "goal": "Establish thought leadership",
+      "audience": "Conference attendees",
+      "tone": "Expert engaging",
+      "narrative_arc": "Story→Teach→Inspire",
+      "key_metrics": "Audience engagement social shares",
+      "sources": "TED Talk guidelines",
+      "emotion_arc": "curiosity→trust→hope→confidence→confidence→confidence→clarity→urgency",
+      "sparkline_beats": "hook|trust|what-could-be|proof|proof|proof|synthesis|action|interaction"
+    },
+    {
+      "id": "11",
+      "strategy_name": "Workshop Training",
+      "keywords": "workshop, training, education, how-to, tutorial",
+      "slide_count": "20-40",
+      "structure": "1.Welcome/Objectives 2.Agenda 3.Concept 1 4.Exercise 1 5.Concept 2 6.Exercise 2 7.Concept 3 8.Exercise 3 9.Synthesis 10.Resources 11.Q&A",
+      "goal": "Teach practical skills",
+      "audience": "Learners trainees",
+      "tone": "Patient instructive",
+      "narrative_arc": "Learn→Practice→Apply→Reflect",
+      "key_metrics": "Skill acquisition completion",
+      "sources": "Adult learning principles",
+      "emotion_arc": "warmth→clarity→confidence→confidence→confidence→confidence→clarity→hope",
+      "sparkline_beats": "welcome|structure|teaching|practice|teaching|practice|teaching|practice|synthesis|resources|interaction"
+    },
+    {
+      "id": "12",
+      "strategy_name": "Case Study Presentation",
+      "keywords": "case study, success story, customer, results",
+      "slide_count": "8-12",
+      "structure": "1.Customer Introduction 2.Their Challenge 3.Why They Chose Us 4.Implementation 5.Solution Details 6.Results/Metrics 7.Customer Quote 8.Lessons Learned 9.Applicability 10.CTA",
+      "goal": "Prove value through example",
+      "audience": "Prospects similar to case",
+      "tone": "Authentic factual",
+      "narrative_arc": "Challenge→Journey→Transformation",
+      "key_metrics": "Before/after metrics ROI",
+      "sources": "Marketing case study best practices",
+      "emotion_arc": "connection→frustration→trust→hope→confidence→celebration→trust→clarity→urgency",
+      "sparkline_beats": "connection|what-is|trust|what-could-be|what-could-be|proof|trust|insight|what-could-be|action"
+    },
+    {
+      "id": "13",
+      "strategy_name": "Competitive Analysis",
+      "keywords": "competitive, analysis, comparison, market",
+      "slide_count": "6-10",
+      "structure": "1.Market Landscape 2.Competitor Overview 3.Feature Comparison Matrix 4.Pricing Comparison 5.Strengths/Weaknesses 6.Our Differentiation 7.Market Positioning 8.Strategic Recommendations",
+      "goal": "Inform strategic decisions",
+      "audience": "Internal leadership",
+      "tone": "Analytical objective",
+      "narrative_arc": "Landscape→Analysis→Strategy",
+      "key_metrics": "Market share feature gaps",
+      "sources": "Competitive intelligence",
+      "emotion_arc": "clarity→evaluation→evaluation→evaluation→clarity→hope→confidence→urgency",
+      "sparkline_beats": "overview|evaluation|comparison|comparison|analysis|what-could-be|proof|action"
+    },
+    {
+      "id": "14",
+      "strategy_name": "Board Meeting Deck",
+      "keywords": "board, governance, investor update, quarterly",
+      "slide_count": "15-20",
+      "structure": "1.Agenda 2.Executive Summary 3.Financial Overview 4.Key Metrics 5.Product Update 6.Sales/Marketing 7.Operations 8.Team/Hiring 9.Risks/Challenges 10.Strategic Initiatives 11.Upcoming Milestones 12.Ask/Discussion",
+      "goal": "Update board on company status",
+      "audience": "Board members",
+      "tone": "Professional detailed",
+      "narrative_arc": "Report→Analyze→Discuss→Decide",
+      "key_metrics": "All key business metrics",
+      "sources": "Board governance best practices",
+      "emotion_arc": "clarity→confidence→trust→trust→confidence→confidence→trust→connection→evaluation→hope→confidence→urgency",
+      "sparkline_beats": "structure|summary|proof|proof|proof|proof|proof|trust|what-is|what-could-be|proof|action"
+    },
+    {
+      "id": "15",
+      "strategy_name": "Webinar Presentation",
+      "keywords": "webinar, online, education, lead gen",
+      "slide_count": "20-30",
+      "structure": "1.Welcome/Housekeeping 2.Presenter Intro 3.Agenda 4.Hook/Problem 5.Teaching Content 6.Case Study 7.Product Introduction 8.Demo 9.Offer/CTA 10.Q&A 11.Resources",
+      "goal": "Generate leads educate prospects",
+      "audience": "Webinar registrants",
+      "tone": "Educational helpful",
+      "narrative_arc": "Teach→Demonstrate→Offer",
+      "key_metrics": "Registrations attendance conversion",
+      "sources": "Webinar marketing best practices",
+      "emotion_arc": "warmth→trust→clarity→curiosity→confidence→trust→hope→confidence→urgency→connection→clarity",
+      "sparkline_beats": "welcome|trust|structure|hook|teaching|trust|what-could-be|proof|action|interaction|resources"
+    }
+  ],
+  "uiux_slide_copy_formulas_25": [
+    {
+      "id": "1",
+      "formula_name": "AIDA",
+      "keywords": "aida, attention, interest, desire, action",
+      "components": "Attention→Interest→Desire→Action",
+      "use_case": "Lead-gen CTAs general persuasion",
+      "example_template": "{Attention hook} → {Interesting detail} → {Desirable outcome} → {Action step}",
+      "emotion_trigger": "Curiosity→Engagement→Want→Urgency",
+      "slide_type": "CTA slides",
+      "source": "Classic copywriting 1898"
+    },
+    {
+      "id": "2",
+      "formula_name": "PAS",
+      "keywords": "pas, problem, agitation, solution, dan kennedy",
+      "components": "Problem→Agitate→Solution",
+      "use_case": "Sales pages problem slides most reliable",
+      "example_template": "You're struggling with {problem}. It's costing you {agitation}. {Solution} fixes this.",
+      "emotion_trigger": "Frustration→Fear→Relief",
+      "slide_type": "Problem slides",
+      "source": "Dan Kennedy"
+    },
+    {
+      "id": "3",
+      "formula_name": "4Ps",
+      "keywords": "4ps, promise, picture, proof, push, ray edwards",
+      "components": "Promise→Picture→Proof→Push",
+      "use_case": "Home pages lead-gen",
+      "example_template": "{Promise benefit} → {Picture future state} → {Proof it works} → {Push to act}",
+      "emotion_trigger": "Hope→Vision→Trust→Action",
+      "slide_type": "Solution slides",
+      "source": "Ray Edwards"
+    },
+    {
+      "id": "4",
+      "formula_name": "Before-After-Bridge",
+      "keywords": "bab, before, after, bridge, transformation",
+      "components": "Before→After→Bridge",
+      "use_case": "Transformation case studies",
+      "example_template": "Before: {old state}. After: {new state}. Bridge: {how to get there}",
+      "emotion_trigger": "Pain→Pleasure→Path",
+      "slide_type": "Before/after slides",
+      "source": "Copywriting classic"
+    },
+    {
+      "id": "5",
+      "formula_name": "QUEST",
+      "keywords": "quest, qualify, understand, educate, stimulate, transition",
+      "components": "Qualify→Understand→Educate→Stimulate→Transition",
+      "use_case": "Matching solution to prospect",
+      "example_template": "{Qualify audience} → {Show understanding} → {Educate on solution} → {Stimulate desire} → {Transition to CTA}",
+      "emotion_trigger": "Recognition→Empathy→Learning→Excitement",
+      "slide_type": "Educational slides",
+      "source": "Michel Fortin"
+    },
+    {
+      "id": "6",
+      "formula_name": "Star-Story-Solution",
+      "keywords": "star, story, solution, narrative",
+      "components": "Star→Story→Solution",
+      "use_case": "Personality brands info products",
+      "example_template": "{Introduce character} → {Tell their struggle} → {Reveal their solution}",
+      "emotion_trigger": "Connection→Empathy→Hope",
+      "slide_type": "Case study slides",
+      "source": "CopyHackers"
+    },
+    {
+      "id": "7",
+      "formula_name": "Feature-Advantage-Benefit",
+      "keywords": "fab, feature, advantage, benefit",
+      "components": "Feature→Advantage→Benefit",
+      "use_case": "Feature explanations product slides",
+      "example_template": "{Feature name}: {What it does} → {Why that matters} → {How it helps you}",
+      "emotion_trigger": "Curiosity→Understanding→Desire",
+      "slide_type": "Feature slides",
+      "source": "Sales training classic"
+    },
+    {
+      "id": "8",
+      "formula_name": "What If",
+      "keywords": "what if, imagination, possibility, hook",
+      "components": "What if + Possibility",
+      "use_case": "Opening hooks vision slides",
+      "example_template": "What if you could {desirable outcome} without {common obstacle}?",
+      "emotion_trigger": "Wonder→Possibility",
+      "slide_type": "Title problem slides",
+      "source": "Headline formula"
+    },
+    {
+      "id": "9",
+      "formula_name": "How To",
+      "keywords": "how to, tutorial, guide, instruction",
+      "components": "How to + Specific outcome",
+      "use_case": "Educational actionable content",
+      "example_template": "How to {achieve specific result} in {timeframe or steps}",
+      "emotion_trigger": "Curiosity→Empowerment",
+      "slide_type": "Educational slides",
+      "source": "Headline formula"
+    },
+    {
+      "id": "10",
+      "formula_name": "Number List",
+      "keywords": "number, list, reasons, ways, tips",
+      "components": "Number + Topic + Promise",
+      "use_case": "Scannable benefit lists",
+      "example_template": "{Number} {Ways/Reasons/Tips} to {achieve outcome}",
+      "emotion_trigger": "Curiosity→Completeness",
+      "slide_type": "Feature summary slides",
+      "source": "Content marketing"
+    },
+    {
+      "id": "11",
+      "formula_name": "Question Hook",
+      "keywords": "question, hook, curiosity, engagement",
+      "components": "Question that implies answer",
+      "use_case": "Opening engagement slides",
+      "example_template": "{Question that reader answers yes to}? Here's how.",
+      "emotion_trigger": "Recognition→Curiosity",
+      "slide_type": "Opening slides",
+      "source": "Rhetorical technique"
+    },
+    {
+      "id": "12",
+      "formula_name": "Proof Stack",
+      "keywords": "proof, evidence, credibility, stats",
+      "components": "Stat→Source→Implication",
+      "use_case": "Building credibility trust",
+      "example_template": "{Impressive stat} (Source: {credible source}). This means {implication for audience}.",
+      "emotion_trigger": "Trust→Validation",
+      "slide_type": "Traction proof slides",
+      "source": "Social proof theory"
+    },
+    {
+      "id": "13",
+      "formula_name": "Future Pacing",
+      "keywords": "future, vision, imagine, picture this",
+      "components": "Imagine + Future state",
+      "use_case": "Vision and aspiration slides",
+      "example_template": "Imagine: {desirable future scenario}. That's what {solution} delivers.",
+      "emotion_trigger": "Aspiration→Desire",
+      "slide_type": "Solution CTA slides",
+      "source": "NLP technique"
+    },
+    {
+      "id": "14",
+      "formula_name": "Social Proof",
+      "keywords": "social proof, testimonial, customers, trust",
+      "components": "Who + Result + Quote",
+      "use_case": "Credibility through others",
+      "example_template": "{Customer name} increased {metric} by {amount}. '{Quote about experience}'",
+      "emotion_trigger": "Trust→FOMO",
+      "slide_type": "Testimonial slides",
+      "source": "Robert Cialdini"
+    },
+    {
+      "id": "15",
+      "formula_name": "Scarcity Urgency",
+      "keywords": "scarcity, urgency, limited, deadline, fomo",
+      "components": "Limited + Deadline + Consequence",
+      "use_case": "Driving action urgency",
+      "example_template": "Only {quantity} available. Offer ends {date}. {Consequence of missing out}.",
+      "emotion_trigger": "Fear of loss→Action",
+      "slide_type": "CTA closing slides",
+      "source": "Cialdini influence"
+    },
+    {
+      "id": "16",
+      "formula_name": "Cost of Inaction",
+      "keywords": "cost, inaction, consequence, loss",
+      "components": "Current cost + Future cost + Comparison",
+      "use_case": "Motivating change",
+      "example_template": "Every {timeframe} without {solution} costs you {quantified loss}. That's {larger number} per year.",
+      "emotion_trigger": "Loss aversion→Urgency",
+      "slide_type": "Problem agitation slides",
+      "source": "Loss aversion psychology"
+    },
+    {
+      "id": "17",
+      "formula_name": "Simple Benefit",
+      "keywords": "benefit, value, outcome, result",
+      "components": "You get + Specific benefit",
+      "use_case": "Clear value communication",
+      "example_template": "{Solution}: You get {specific tangible benefit}.",
+      "emotion_trigger": "Clarity→Desire",
+      "slide_type": "Any slide",
+      "source": "Direct response"
+    },
+    {
+      "id": "18",
+      "formula_name": "Objection Preempt",
+      "keywords": "objection, concern, but, however, faq",
+      "components": "Objection + Response + Proof",
+      "use_case": "Handling concerns proactively",
+      "example_template": "You might think {objection}. Actually, {counter with proof}.",
+      "emotion_trigger": "Doubt→Resolution",
+      "slide_type": "FAQ objection slides",
+      "source": "Sales training"
+    },
+    {
+      "id": "19",
+      "formula_name": "Comparison Frame",
+      "keywords": "comparison, versus, than, better, alternative",
+      "components": "Us vs Them + Specific difference",
+      "use_case": "Competitive positioning",
+      "example_template": "{Competitor approach}: {limitation}. {Our approach}: {advantage}.",
+      "emotion_trigger": "Evaluation→Preference",
+      "slide_type": "Comparison slides",
+      "source": "Positioning strategy"
+    },
+    {
+      "id": "20",
+      "formula_name": "Pain-Claim-Gain",
+      "keywords": "pcg, pain, claim, gain",
+      "components": "Pain point→Bold claim→Specific gain",
+      "use_case": "Concise value proposition",
+      "example_template": "{Pain point}? {Bold claim about solution}. Result: {specific gain}.",
+      "emotion_trigger": "Frustration→Hope→Excitement",
+      "slide_type": "Problem/solution slides",
+      "source": "Copywriting framework"
+    },
+    {
+      "id": "21",
+      "formula_name": "One Thing",
+      "keywords": "one thing, single, focus, key",
+      "components": "The one thing + Why it matters",
+      "use_case": "Focus and clarity",
+      "example_template": "The #1 thing {audience} needs to {outcome} is {one thing}.",
+      "emotion_trigger": "Focus→Clarity",
+      "slide_type": "Key message slides",
+      "source": "Gary Keller concept"
+    },
+    {
+      "id": "22",
+      "formula_name": "Riddle Open",
+      "keywords": "riddle, mystery, puzzle, question",
+      "components": "Mystery + Reveal + Implication",
+      "use_case": "Engagement through curiosity",
+      "example_template": "{Intriguing mystery or paradox}. The answer: {reveal}. For you: {implication}.",
+      "emotion_trigger": "Mystery→Insight",
+      "slide_type": "Opening slides",
+      "source": "Storytelling technique"
+    },
+    {
+      "id": "23",
+      "formula_name": "Hero Journey",
+      "keywords": "hero, journey, transformation, story",
+      "components": "Ordinary→Call→Challenge→Triumph",
+      "use_case": "Narrative structure",
+      "example_template": "{Character in ordinary world} → {Discovers challenge} → {Overcomes with solution} → {Achieves transformation}",
+      "emotion_trigger": "Identification→Tension→Triumph",
+      "slide_type": "Full deck structure",
+      "source": "Joseph Campbell"
+    },
+    {
+      "id": "24",
+      "formula_name": "Value Stack",
+      "keywords": "value, stack, bundle, worth",
+      "components": "Component + Value → Total value",
+      "use_case": "Justifying price/investment",
+      "example_template": "{Item 1} (Worth ${X}) + {Item 2} (Worth ${Y}) + ... = Total value ${Z}. Your investment: ${actual price}.",
+      "emotion_trigger": "Value perception",
+      "slide_type": "Pricing offer slides",
+      "source": "Info product marketing"
+    },
+    {
+      "id": "25",
+      "formula_name": "Power Statement",
+      "keywords": "power, statement, bold, declaration",
+      "components": "Bold declaration + Supporting fact",
+      "use_case": "Authority and confidence",
+      "example_template": "{Bold declaration}. {Supporting evidence or fact}.",
+      "emotion_trigger": "Confidence→Trust",
+      "slide_type": "Key message slides",
+      "source": "Thought leadership"
+    }
+  ],
+  "uiux_slide_typography_14": [
+    {
+      "content_type": "hero-statement",
+      "primary_size": "120px",
+      "secondary_size": "32px",
+      "accent_size": "14px",
+      "weight_contrast": "700-400",
+      "letter_spacing": "tight",
+      "line_height": "1.0"
+    },
+    {
+      "content_type": "metric-callout",
+      "primary_size": "96px",
+      "secondary_size": "18px",
+      "accent_size": "12px",
+      "weight_contrast": "700-500",
+      "letter_spacing": "normal",
+      "line_height": "1.1"
+    },
+    {
+      "content_type": "feature-grid",
+      "primary_size": "28px",
+      "secondary_size": "16px",
+      "accent_size": "12px",
+      "weight_contrast": "600-400",
+      "letter_spacing": "normal",
+      "line_height": "1.4"
+    },
+    {
+      "content_type": "quote-block",
+      "primary_size": "36px",
+      "secondary_size": "18px",
+      "accent_size": "14px",
+      "weight_contrast": "400-italic",
+      "letter_spacing": "loose",
+      "line_height": "1.5"
+    },
+    {
+      "content_type": "data-insight",
+      "primary_size": "48px",
+      "secondary_size": "20px",
+      "accent_size": "14px",
+      "weight_contrast": "700-400",
+      "letter_spacing": "normal",
+      "line_height": "1.2"
+    },
+    {
+      "content_type": "cta-action",
+      "primary_size": "64px",
+      "secondary_size": "24px",
+      "accent_size": "16px",
+      "weight_contrast": "700-500",
+      "letter_spacing": "tight",
+      "line_height": "1.1"
+    },
+    {
+      "content_type": "title-only",
+      "primary_size": "80px",
+      "secondary_size": "24px",
+      "accent_size": "14px",
+      "weight_contrast": "700-400",
+      "letter_spacing": "tight",
+      "line_height": "1.0"
+    },
+    {
+      "content_type": "subtitle-heavy",
+      "primary_size": "56px",
+      "secondary_size": "28px",
+      "accent_size": "16px",
+      "weight_contrast": "600-400",
+      "letter_spacing": "normal",
+      "line_height": "1.2"
+    },
+    {
+      "content_type": "body-focus",
+      "primary_size": "24px",
+      "secondary_size": "18px",
+      "accent_size": "14px",
+      "weight_contrast": "500-400",
+      "letter_spacing": "normal",
+      "line_height": "1.6"
+    },
+    {
+      "content_type": "comparison",
+      "primary_size": "32px",
+      "secondary_size": "16px",
+      "accent_size": "12px",
+      "weight_contrast": "600-400",
+      "letter_spacing": "normal",
+      "line_height": "1.3"
+    },
+    {
+      "content_type": "timeline",
+      "primary_size": "28px",
+      "secondary_size": "16px",
+      "accent_size": "12px",
+      "weight_contrast": "500-400",
+      "letter_spacing": "normal",
+      "line_height": "1.4"
+    },
+    {
+      "content_type": "pricing",
+      "primary_size": "48px",
+      "secondary_size": "20px",
+      "accent_size": "14px",
+      "weight_contrast": "700-500",
+      "letter_spacing": "normal",
+      "line_height": "1.2"
+    },
+    {
+      "content_type": "team",
+      "primary_size": "24px",
+      "secondary_size": "16px",
+      "accent_size": "14px",
+      "weight_contrast": "600-400",
+      "letter_spacing": "normal",
+      "line_height": "1.4"
+    },
+    {
+      "content_type": "testimonial",
+      "primary_size": "32px",
+      "secondary_size": "20px",
+      "accent_size": "14px",
+      "weight_contrast": "400-italic",
+      "letter_spacing": "loose",
+      "line_height": "1.5"
+    }
+  ],
+  "uiux_slide_color_logic_13": [
+    {
+      "emotion": "frustration",
+      "background": "dark-surface",
+      "text_color": "foreground",
+      "accent_usage": "minimal",
+      "use_full_bleed": "false",
+      "gradient": "none",
+      "card_style": "subtle-border"
+    },
+    {
+      "emotion": "hope",
+      "background": "accent-bleed",
+      "text_color": "dark",
+      "accent_usage": "none",
+      "use_full_bleed": "true",
+      "gradient": "none",
+      "card_style": "none"
+    },
+    {
+      "emotion": "fear",
+      "background": "dark-background",
+      "text_color": "primary",
+      "accent_usage": "stats-only",
+      "use_full_bleed": "false",
+      "gradient": "none",
+      "card_style": "glow-primary"
+    },
+    {
+      "emotion": "relief",
+      "background": "surface",
+      "text_color": "foreground",
+      "accent_usage": "icons",
+      "use_full_bleed": "false",
+      "gradient": "none",
+      "card_style": "accent-bar"
+    },
+    {
+      "emotion": "trust",
+      "background": "surface-elevated",
+      "text_color": "foreground",
+      "accent_usage": "metrics",
+      "use_full_bleed": "false",
+      "gradient": "none",
+      "card_style": "subtle-border"
+    },
+    {
+      "emotion": "urgency",
+      "background": "gradient",
+      "text_color": "white",
+      "accent_usage": "cta-button",
+      "use_full_bleed": "true",
+      "gradient": "primary",
+      "card_style": "none"
+    },
+    {
+      "emotion": "curiosity",
+      "background": "dark-glow",
+      "text_color": "gradient-text",
+      "accent_usage": "badge",
+      "use_full_bleed": "false",
+      "gradient": "glow",
+      "card_style": "glow-secondary"
+    },
+    {
+      "emotion": "confidence",
+      "background": "surface",
+      "text_color": "foreground",
+      "accent_usage": "chart-accent",
+      "use_full_bleed": "false",
+      "gradient": "none",
+      "card_style": "none"
+    },
+    {
+      "emotion": "warmth",
+      "background": "dark-surface",
+      "text_color": "foreground",
+      "accent_usage": "avatar-ring",
+      "use_full_bleed": "false",
+      "gradient": "none",
+      "card_style": "none"
+    },
+    {
+      "emotion": "evaluation",
+      "background": "surface-elevated",
+      "text_color": "foreground",
+      "accent_usage": "highlight",
+      "use_full_bleed": "false",
+      "gradient": "none",
+      "card_style": "comparison"
+    },
+    {
+      "emotion": "narrative",
+      "background": "dark-background",
+      "text_color": "foreground-secondary",
+      "accent_usage": "timeline-dots",
+      "use_full_bleed": "false",
+      "gradient": "none",
+      "card_style": "none"
+    },
+    {
+      "emotion": "clarity",
+      "background": "surface",
+      "text_color": "foreground",
+      "accent_usage": "icons",
+      "use_full_bleed": "false",
+      "gradient": "none",
+      "card_style": "feature-card"
+    },
+    {
+      "emotion": "interest",
+      "background": "dark-glow",
+      "text_color": "foreground",
+      "accent_usage": "demo-highlight",
+      "use_full_bleed": "false",
+      "gradient": "glow",
+      "card_style": "none"
+    }
+  ],
+  "uiux_slide_layout_logic_15": [
+    {
+      "goal": "hook",
+      "emotion": "curiosity",
+      "layout_pattern": "split-hero",
+      "direction": "visual-right",
+      "visual_weight": "70-visual",
+      "break_pattern": "false",
+      "use_bg_image": "true"
+    },
+    {
+      "goal": "problem",
+      "emotion": "frustration",
+      "layout_pattern": "card-grid",
+      "direction": "centered",
+      "visual_weight": "balanced",
+      "break_pattern": "false",
+      "use_bg_image": "false"
+    },
+    {
+      "goal": "agitation",
+      "emotion": "fear",
+      "layout_pattern": "full-bleed-stat",
+      "direction": "centered",
+      "visual_weight": "100-text",
+      "break_pattern": "true",
+      "use_bg_image": "false"
+    },
+    {
+      "goal": "solution",
+      "emotion": "relief",
+      "layout_pattern": "split-feature",
+      "direction": "visual-left",
+      "visual_weight": "50-50",
+      "break_pattern": "false",
+      "use_bg_image": "true"
+    },
+    {
+      "goal": "proof",
+      "emotion": "trust",
+      "layout_pattern": "metric-grid",
+      "direction": "centered",
+      "visual_weight": "numbers-dominant",
+      "break_pattern": "false",
+      "use_bg_image": "false"
+    },
+    {
+      "goal": "social",
+      "emotion": "connection",
+      "layout_pattern": "quote-hero",
+      "direction": "centered",
+      "visual_weight": "80-text",
+      "break_pattern": "true",
+      "use_bg_image": "true"
+    },
+    {
+      "goal": "comparison",
+      "emotion": "evaluation",
+      "layout_pattern": "split-compare",
+      "direction": "side-by-side",
+      "visual_weight": "balanced",
+      "break_pattern": "false",
+      "use_bg_image": "false"
+    },
+    {
+      "goal": "traction",
+      "emotion": "confidence",
+      "layout_pattern": "chart-insight",
+      "direction": "chart-left",
+      "visual_weight": "60-chart",
+      "break_pattern": "false",
+      "use_bg_image": "false"
+    },
+    {
+      "goal": "cta",
+      "emotion": "urgency",
+      "layout_pattern": "gradient-cta",
+      "direction": "centered",
+      "visual_weight": "100-text",
+      "break_pattern": "true",
+      "use_bg_image": "true"
+    },
+    {
+      "goal": "team",
+      "emotion": "warmth",
+      "layout_pattern": "team-grid",
+      "direction": "centered",
+      "visual_weight": "balanced",
+      "break_pattern": "false",
+      "use_bg_image": "true"
+    },
+    {
+      "goal": "pricing",
+      "emotion": "evaluation",
+      "layout_pattern": "pricing-cards",
+      "direction": "centered",
+      "visual_weight": "balanced",
+      "break_pattern": "false",
+      "use_bg_image": "false"
+    },
+    {
+      "goal": "demo",
+      "emotion": "interest",
+      "layout_pattern": "split-demo",
+      "direction": "visual-left",
+      "visual_weight": "60-visual",
+      "break_pattern": "false",
+      "use_bg_image": "false"
+    },
+    {
+      "goal": "vision",
+      "emotion": "hope",
+      "layout_pattern": "full-bleed-hero",
+      "direction": "centered",
+      "visual_weight": "100-visual",
+      "break_pattern": "true",
+      "use_bg_image": "true"
+    },
+    {
+      "goal": "timeline",
+      "emotion": "narrative",
+      "layout_pattern": "timeline-flow",
+      "direction": "horizontal",
+      "visual_weight": "balanced",
+      "break_pattern": "false",
+      "use_bg_image": "false"
+    },
+    {
+      "goal": "features",
+      "emotion": "clarity",
+      "layout_pattern": "feature-grid",
+      "direction": "centered",
+      "visual_weight": "balanced",
+      "break_pattern": "false",
+      "use_bg_image": "false"
+    }
+  ],
+  "uiux_slide_backgrounds_10": [
+    {
+      "slide_type": "hero",
+      "image_category": "abstract-tech",
+      "overlay_style": "gradient-dark",
+      "text_placement": "center",
+      "image_sources": "pexels:unsplash",
+      "search_keywords": "technology abstract gradient dark"
+    },
+    {
+      "slide_type": "vision",
+      "image_category": "future-workspace",
+      "overlay_style": "gradient-brand",
+      "text_placement": "left",
+      "image_sources": "pexels:unsplash",
+      "search_keywords": "futuristic office modern workspace"
+    },
+    {
+      "slide_type": "team",
+      "image_category": "professional-people",
+      "overlay_style": "gradient-dark",
+      "text_placement": "bottom",
+      "image_sources": "pexels:unsplash",
+      "search_keywords": "business team professional diverse"
+    },
+    {
+      "slide_type": "testimonial",
+      "image_category": "office-environment",
+      "overlay_style": "blur-dark",
+      "text_placement": "center",
+      "image_sources": "pexels:unsplash",
+      "search_keywords": "modern office workspace bright"
+    },
+    {
+      "slide_type": "cta",
+      "image_category": "celebration-success",
+      "overlay_style": "gradient-brand",
+      "text_placement": "center",
+      "image_sources": "pexels:unsplash",
+      "search_keywords": "success celebration achievement"
+    },
+    {
+      "slide_type": "problem",
+      "image_category": "frustration-pain",
+      "overlay_style": "desaturate-dark",
+      "text_placement": "center",
+      "image_sources": "pexels:unsplash",
+      "search_keywords": "stress frustration problem dark"
+    },
+    {
+      "slide_type": "solution",
+      "image_category": "breakthrough-moment",
+      "overlay_style": "gradient-accent",
+      "text_placement": "right",
+      "image_sources": "pexels:unsplash",
+      "search_keywords": "breakthrough success innovation light"
+    },
+    {
+      "slide_type": "hook",
+      "image_category": "attention-grabbing",
+      "overlay_style": "gradient-dark",
+      "text_placement": "center",
+      "image_sources": "pexels:unsplash",
+      "search_keywords": "dramatic abstract attention bold"
+    },
+    {
+      "slide_type": "social",
+      "image_category": "community-connection",
+      "overlay_style": "blur-dark",
+      "text_placement": "center",
+      "image_sources": "pexels:unsplash",
+      "search_keywords": "community collaboration connection"
+    },
+    {
+      "slide_type": "demo",
+      "image_category": "product-showcase",
+      "overlay_style": "gradient-dark",
+      "text_placement": "left",
+      "image_sources": "pexels:unsplash",
+      "search_keywords": "technology product showcase clean"
+    }
+  ],
+  "uiux_slide_charts_25": [
+    {
+      "id": "1",
+      "chart_type": "Bar Chart Vertical",
+      "keywords": "bar, vertical, comparison, categories, ranking",
+      "best_for": "Comparing values across categories",
+      "data_type": "Categorical discrete",
+      "when_to_use": "Comparing 3-12 categories, showing ranking, highlighting differences",
+      "when_to_avoid": "Continuous time data trends",
+      "max_categories": "12",
+      "slide_context": "Traction metrics feature comparison",
+      "accessibility_notes": "Always label axes include values",
+      "sources": "Atlassian Data Charts"
+    },
+    {
+      "id": "2",
+      "chart_type": "Bar Chart Horizontal",
+      "keywords": "horizontal bar, ranking, long labels, categories",
+      "best_for": "Categories with long names ranking",
+      "data_type": "Categorical discrete",
+      "when_to_use": "Long category names, 5+ items, reading left-to-right natural",
+      "when_to_avoid": "Few categories time series",
+      "max_categories": "15",
+      "slide_context": "Team performance competitor analysis",
+      "accessibility_notes": "Natural reading direction for labels",
+      "sources": "Datylon Blog"
+    },
+    {
+      "id": "3",
+      "chart_type": "Line Chart",
+      "keywords": "line, trend, time series, growth, change over time",
+      "best_for": "Showing trends over continuous time",
+      "data_type": "Time series continuous",
+      "when_to_use": "Time-based data, showing growth trajectory, 10+ data points",
+      "when_to_avoid": "Categorical comparisons",
+      "max_categories": "50+ points",
+      "slide_context": "Revenue growth MRR user growth",
+      "accessibility_notes": "Include data point markers for screen readers",
+      "sources": "Tableau Best Practices"
+    },
+    {
+      "id": "4",
+      "chart_type": "Area Chart",
+      "keywords": "area, cumulative, volume, trend, filled line",
+      "best_for": "Showing volume or magnitude over time",
+      "data_type": "Time series cumulative",
+      "when_to_use": "Emphasizing magnitude, showing cumulative totals, comparing totals",
+      "when_to_avoid": "Precise value comparison",
+      "max_categories": "3-4 series",
+      "slide_context": "Revenue breakdown market share over time",
+      "accessibility_notes": "Use patterns not just colors for series",
+      "sources": "Data Visualization Guide"
+    },
+    {
+      "id": "5",
+      "chart_type": "Pie Chart",
+      "keywords": "pie, composition, percentage, parts, whole",
+      "best_for": "Showing parts of a whole",
+      "data_type": "Proportional percentage",
+      "when_to_use": "2-5 slices, showing simple composition, adds to 100%",
+      "when_to_avoid": "More than 6 categories precise comparison",
+      "max_categories": "6 max",
+      "slide_context": "Market share budget allocation simple splits",
+      "accessibility_notes": "Never use 3D always include percentages",
+      "sources": "FusionCharts Blog"
+    },
+    {
+      "id": "6",
+      "chart_type": "Donut Chart",
+      "keywords": "donut, composition, percentage, center metric",
+      "best_for": "Parts of whole with center highlight",
+      "data_type": "Proportional percentage",
+      "when_to_use": "Like pie but need center space for key metric, 2-5 segments",
+      "when_to_avoid": "Many categories",
+      "max_categories": "6 max",
+      "slide_context": "Composition with key stat in center",
+      "accessibility_notes": "Same as pie include legend",
+      "sources": "Modern alternative to pie"
+    },
+    {
+      "id": "7",
+      "chart_type": "Stacked Bar",
+      "keywords": "stacked, composition, comparison, breakdown",
+      "best_for": "Comparing composition across categories",
+      "data_type": "Categorical + proportional",
+      "when_to_use": "Showing composition AND comparison, segment contribution",
+      "when_to_avoid": "Too many segments precise values",
+      "max_categories": "5 segments",
+      "slide_context": "Revenue by segment across quarters",
+      "accessibility_notes": "Order segments consistently use legend",
+      "sources": "Atlassian Data Charts"
+    },
+    {
+      "id": "8",
+      "chart_type": "Grouped Bar",
+      "keywords": "grouped, clustered, side by side, multi-series",
+      "best_for": "Comparing multiple metrics per category",
+      "data_type": "Multi-series categorical",
+      "when_to_use": "Direct comparison of 2-3 metrics per category",
+      "when_to_avoid": "Too many groups (>4) or categories (>8)",
+      "max_categories": "4 groups",
+      "slide_context": "Feature comparison pricing tiers",
+      "accessibility_notes": "Color code consistently across groups",
+      "sources": "Data Visualization Best Practices"
+    },
+    {
+      "id": "9",
+      "chart_type": "100% Stacked Bar",
+      "keywords": "100%, proportion, normalized, percentage",
+      "best_for": "Comparing proportions across categories",
+      "data_type": "Proportional comparative",
+      "when_to_use": "Comparing percentage breakdown across categories, not absolute values",
+      "when_to_avoid": "Showing absolute values",
+      "max_categories": "5 segments",
+      "slide_context": "Market share comparison percentage breakdown",
+      "accessibility_notes": "Clearly indicate percentage scale",
+      "sources": "Proportional analysis"
+    },
+    {
+      "id": "10",
+      "chart_type": "Funnel Chart",
+      "keywords": "funnel, conversion, stages, drop-off, pipeline",
+      "best_for": "Showing conversion or drop-off through stages",
+      "data_type": "Sequential stage-based",
+      "when_to_use": "Sales funnel, conversion rates, sequential process with decreasing values",
+      "when_to_avoid": "Non-sequential data equal stages",
+      "max_categories": "6-8 stages",
+      "slide_context": "User conversion sales pipeline",
+      "accessibility_notes": "Label each stage with count and percentage",
+      "sources": "Marketing/Sales standard"
+    },
+    {
+      "id": "11",
+      "chart_type": "Gauge Chart",
+      "keywords": "gauge, progress, goal, target, kpi",
+      "best_for": "Showing progress toward a goal",
+      "data_type": "Single metric vs target",
+      "when_to_use": "Single KPI progress, goal completion, health scores",
+      "when_to_avoid": "Multiple metrics",
+      "max_categories": "1 metric",
+      "slide_context": "Goal progress health score",
+      "accessibility_notes": "Include numeric value not just visual",
+      "sources": "Dashboard widgets"
+    },
+    {
+      "id": "12",
+      "chart_type": "Sparkline",
+      "keywords": "sparkline, mini, inline, trend, compact",
+      "best_for": "Showing trend in minimal space",
+      "data_type": "Time series inline",
+      "when_to_use": "Inline metrics, table cells, compact trend indication",
+      "when_to_avoid": "Detailed analysis",
+      "max_categories": "N/A",
+      "slide_context": "Metric cards with trend indicator",
+      "accessibility_notes": "Supplement with text for accessibility",
+      "sources": "Edward Tufte"
+    },
+    {
+      "id": "13",
+      "chart_type": "Scatter Plot",
+      "keywords": "scatter, correlation, relationship, distribution",
+      "best_for": "Showing relationship between two variables",
+      "data_type": "Bivariate continuous",
+      "when_to_use": "Correlation analysis, pattern detection, outlier identification",
+      "when_to_avoid": "Categorical data simple comparisons",
+      "max_categories": "100+ points",
+      "slide_context": "Correlation analysis segmentation",
+      "accessibility_notes": "Include trend line if meaningful",
+      "sources": "Statistical visualization"
+    },
+    {
+      "id": "14",
+      "chart_type": "Bubble Chart",
+      "keywords": "bubble, three variables, scatter, size",
+      "best_for": "Showing three variables simultaneously",
+      "data_type": "Trivariate continuous",
+      "when_to_use": "Three-variable comparison, population/size matters",
+      "when_to_avoid": "Simple comparisons",
+      "max_categories": "30-50 bubbles",
+      "slide_context": "Market analysis with size dimension",
+      "accessibility_notes": "Legend for size scale essential",
+      "sources": "Data Visualization Guide"
+    },
+    {
+      "id": "15",
+      "chart_type": "Heatmap",
+      "keywords": "heatmap, matrix, intensity, correlation, grid",
+      "best_for": "Showing intensity across two dimensions",
+      "data_type": "Matrix intensity",
+      "when_to_use": "Large data matrices, time-day patterns, correlation matrices",
+      "when_to_avoid": "Few data points",
+      "max_categories": "Unlimited grid",
+      "slide_context": "Usage patterns correlation matrices",
+      "accessibility_notes": "Use colorblind-safe gradients",
+      "sources": "Datylon Blog"
+    },
+    {
+      "id": "16",
+      "chart_type": "Waterfall Chart",
+      "keywords": "waterfall, bridge, contribution, breakdown",
+      "best_for": "Showing how values add to a total",
+      "data_type": "Cumulative contribution",
+      "when_to_use": "Financial analysis, showing positive/negative contributions",
+      "when_to_avoid": "Non-additive data",
+      "max_categories": "10-15 items",
+      "slide_context": "Revenue bridge profit breakdown",
+      "accessibility_notes": "Clear positive/negative color coding",
+      "sources": "Financial reporting standard"
+    },
+    {
+      "id": "17",
+      "chart_type": "Treemap",
+      "keywords": "treemap, hierarchy, nested, proportion",
+      "best_for": "Showing hierarchical proportional data",
+      "data_type": "Hierarchical proportional",
+      "when_to_use": "Nested categories, space-efficient proportions, 2 levels max",
+      "when_to_avoid": "Simple comparisons few items",
+      "max_categories": "50+ items",
+      "slide_context": "Budget breakdown category analysis",
+      "accessibility_notes": "Include text labels on larger segments",
+      "sources": "Ben Shneiderman"
+    },
+    {
+      "id": "18",
+      "chart_type": "Radar Chart",
+      "keywords": "radar, spider, multi-metric, profile",
+      "best_for": "Comparing multiple metrics for single item",
+      "data_type": "Multi-metric profile",
+      "when_to_use": "Comparing 5-8 metrics for one or two items, skill profiles",
+      "when_to_avoid": "More than 3 items to compare",
+      "max_categories": "8 axes max",
+      "slide_context": "Feature profile skill assessment",
+      "accessibility_notes": "Ensure scale is clear and consistent",
+      "sources": "Profile comparison"
+    },
+    {
+      "id": "19",
+      "chart_type": "Bullet Chart",
+      "keywords": "bullet, target, actual, performance",
+      "best_for": "Showing actual vs target with ranges",
+      "data_type": "KPI with target",
+      "when_to_use": "Progress against target with qualitative ranges",
+      "when_to_avoid": "Simple goal tracking",
+      "max_categories": "1-3 per slide",
+      "slide_context": "KPI performance with targets",
+      "accessibility_notes": "Clearly label target and actual",
+      "sources": "Stephen Few"
+    },
+    {
+      "id": "20",
+      "chart_type": "Timeline",
+      "keywords": "timeline, chronology, history, milestones",
+      "best_for": "Showing events over time",
+      "data_type": "Event-based temporal",
+      "when_to_use": "History roadmap milestones, showing progression",
+      "when_to_avoid": "Quantitative comparison",
+      "max_categories": "10-15 events",
+      "slide_context": "Company history product roadmap",
+      "accessibility_notes": "Ensure logical reading order",
+      "sources": "Chronological visualization"
+    },
+    {
+      "id": "21",
+      "chart_type": "Sankey Diagram",
+      "keywords": "sankey, flow, distribution, connections",
+      "best_for": "Showing flow or distribution between nodes",
+      "data_type": "Flow distribution",
+      "when_to_use": "Showing how values flow from source to destination",
+      "when_to_avoid": "Simple distributions",
+      "max_categories": "15-20 nodes",
+      "slide_context": "User flow budget flow",
+      "accessibility_notes": "Alternative text description essential",
+      "sources": "Complex flow visualization"
+    },
+    {
+      "id": "22",
+      "chart_type": "KPI Card",
+      "keywords": "kpi, metric, number, stat, scorecard",
+      "best_for": "Highlighting single important metric",
+      "data_type": "Single metric",
+      "when_to_use": "Dashboard hero metrics, emphasizing one key number",
+      "when_to_avoid": "Showing trends or comparisons",
+      "max_categories": "1 number",
+      "slide_context": "Main KPI highlight",
+      "accessibility_notes": "Include trend context if relevant",
+      "sources": "Dashboard design"
+    },
+    {
+      "id": "23",
+      "chart_type": "Progress Bar",
+      "keywords": "progress, completion, percentage, bar",
+      "best_for": "Showing completion percentage",
+      "data_type": "Single percentage",
+      "when_to_use": "Simple progress indication, goal completion",
+      "when_to_avoid": "Multiple goals comparison",
+      "max_categories": "1 per context",
+      "slide_context": "Project completion goal progress",
+      "accessibility_notes": "Include numeric percentage",
+      "sources": "UI/UX standard"
+    },
+    {
+      "id": "24",
+      "chart_type": "Comparison Table",
+      "keywords": "table, comparison, matrix, features",
+      "best_for": "Detailed feature or value comparison",
+      "data_type": "Multi-attribute categorical",
+      "when_to_use": "Detailed comparison, many attributes, exact values matter",
+      "when_to_avoid": "Visual impact storytelling",
+      "max_categories": "10-15 rows",
+      "slide_context": "Feature matrix pricing comparison",
+      "accessibility_notes": "Proper table headers and scope",
+      "sources": "Information design"
+    },
+    {
+      "id": "25",
+      "chart_type": "Icon Array",
+      "keywords": "icon array, pictogram, proportion, visual",
+      "best_for": "Showing proportions with visual metaphor",
+      "data_type": "Proportional visual",
+      "when_to_use": "Making statistics tangible (e.g. 1 in 10 people), visual impact",
+      "when_to_avoid": "Precise values large numbers",
+      "max_categories": "100 icons",
+      "slide_context": "Statistics visualization impact slides",
+      "accessibility_notes": "Describe proportion in text",
+      "sources": "ISOTYPE Otto Neurath"
+    }
+  ],
+  "baoyu_layouts_24": {
+    "Slide-Specific Layouts": [
+      {
+        "Layout": "`title-hero`",
+        "Description": "Large centered title + subtitle",
+        "Best For": "Cover slides, section breaks"
+      },
+      {
+        "Layout": "`quote-callout`",
+        "Description": "Featured quote with attribution",
+        "Best For": "Testimonials, key insights"
+      },
+      {
+        "Layout": "`key-stat`",
+        "Description": "Single large number as focal point",
+        "Best For": "Impact statistics, metrics"
+      },
+      {
+        "Layout": "`split-screen`",
+        "Description": "Half image, half text",
+        "Best For": "Feature highlights, comparisons"
+      },
+      {
+        "Layout": "`icon-grid`",
+        "Description": "Grid of icons with labels",
+        "Best For": "Features, capabilities, benefits"
+      },
+      {
+        "Layout": "`two-columns`",
+        "Description": "Content in balanced columns",
+        "Best For": "Paired information, dual points"
+      },
+      {
+        "Layout": "`three-columns`",
+        "Description": "Content in three columns",
+        "Best For": "Triple comparisons, categories"
+      },
+      {
+        "Layout": "`image-caption`",
+        "Description": "Full-bleed image + text overlay",
+        "Best For": "Visual storytelling, emotional"
+      },
+      {
+        "Layout": "`agenda`",
+        "Description": "Numbered list with highlights",
+        "Best For": "Session overview, roadmap"
+      },
+      {
+        "Layout": "`bullet-list`",
+        "Description": "Structured bullet points",
+        "Best For": "Simple content, lists"
+      }
+    ],
+    "Infographic-Derived Layouts": [
+      {
+        "Layout": "`linear-progression`",
+        "Description": "Sequential flow left-to-right",
+        "Best For": "Timelines, step-by-step"
+      },
+      {
+        "Layout": "`binary-comparison`",
+        "Description": "Side-by-side A vs B",
+        "Best For": "Before/after, pros-cons"
+      },
+      {
+        "Layout": "`comparison-matrix`",
+        "Description": "Multi-factor grid",
+        "Best For": "Feature comparisons"
+      },
+      {
+        "Layout": "`hierarchical-layers`",
+        "Description": "Pyramid or stacked levels",
+        "Best For": "Priority, importance"
+      },
+      {
+        "Layout": "`hub-spoke`",
+        "Description": "Central node with radiating items",
+        "Best For": "Concept maps, ecosystems"
+      },
+      {
+        "Layout": "`bento-grid`",
+        "Description": "Varied-size tiles",
+        "Best For": "Overview, summary"
+      },
+      {
+        "Layout": "`funnel`",
+        "Description": "Narrowing stages",
+        "Best For": "Conversion, filtering"
+      },
+      {
+        "Layout": "`dashboard`",
+        "Description": "Metrics with charts/numbers",
+        "Best For": "KPIs, data display"
+      },
+      {
+        "Layout": "`venn-diagram`",
+        "Description": "Overlapping circles",
+        "Best For": "Relationships, intersections"
+      },
+      {
+        "Layout": "`circular-flow`",
+        "Description": "Continuous cycle",
+        "Best For": "Recurring processes"
+      },
+      {
+        "Layout": "`winding-roadmap`",
+        "Description": "Curved path with milestones",
+        "Best For": "Journey, timeline"
+      },
+      {
+        "Layout": "`tree-branching`",
+        "Description": "Parent-child hierarchy",
+        "Best For": "Org charts, taxonomies"
+      },
+      {
+        "Layout": "`iceberg`",
+        "Description": "Visible vs hidden layers",
+        "Best For": "Surface vs depth"
+      },
+      {
+        "Layout": "`bridge`",
+        "Description": "Gap with connection",
+        "Best For": "Problem-solution"
+      }
+    ],
+    "Layout Selection Tips": [
+      {
+        "Content Type": "Single narrative",
+        "Recommended Layouts": "`bullet-list`, `image-caption`"
+      },
+      {
+        "Content Type": "Two concepts",
+        "Recommended Layouts": "`split-screen`, `binary-comparison`"
+      },
+      {
+        "Content Type": "Three items",
+        "Recommended Layouts": "`three-columns`, `icon-grid`"
+      },
+      {
+        "Content Type": "Process/Steps",
+        "Recommended Layouts": "`linear-progression`, `winding-roadmap`"
+      },
+      {
+        "Content Type": "Data/Metrics",
+        "Recommended Layouts": "`dashboard`, `key-stat`"
+      },
+      {
+        "Content Type": "Relationships",
+        "Recommended Layouts": "`hub-spoke`, `venn-diagram`"
+      },
+      {
+        "Content Type": "Hierarchy",
+        "Recommended Layouts": "`hierarchical-layers`, `tree-branching`"
+      },
+      {
+        "Content Type": "Position",
+        "Recommended Layouts": "Recommended Layouts"
+      },
+      {
+        "Content Type": "Opening",
+        "Recommended Layouts": "`title-hero`, `agenda`"
+      },
+      {
+        "Content Type": "Middle",
+        "Recommended Layouts": "Content-specific layouts"
+      },
+      {
+        "Content Type": "Closing",
+        "Recommended Layouts": "`quote-callout`, `key-stat`"
+      }
+    ]
+  },
+  "baoyu_layout_common_mistakes": [],
+  "charts_catalog_25": [
+    {
+      "no": "1",
+      "data_type": "Trend Over Time",
+      "keywords": "trend, time-series, line, growth, timeline, progress, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Line Chart",
+      "secondary_options": "Area Chart, Smooth Area",
+      "when_to_use": "Data has a time axis; user needs to observe rise/fall trends or rate of change over a continuous period",
+      "when_not_to_use": "Fewer than 4 data points (use stat card); more than 6 series (visual noise); no time dimension exists",
+      "color_guidance": "Primary: #0080FF. Multiple series: distinct colors + distinct line styles. Fill: 20% opacity",
+      "hex_list": [
+        "#0080FF"
+      ],
+      "accessibility_notes": "Use solid, dashed, and dotted line styles plus direct series labels; never distinguish series by hue alone."
+    },
+    {
+      "no": "2",
+      "data_type": "Compare Categories",
+      "keywords": "compare, categories, bar, comparison, ranking, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Bar Chart (Horizontal or Vertical)",
+      "secondary_options": "Column Chart, Grouped Bar",
+      "when_to_use": "Comparing discrete categories by magnitude; ranking or ordering is the core insight; categories ≤ 15",
+      "when_not_to_use": "Categories > 15 (use table or search); data has time dimension (use line); showing proportions (use waffle/stacked)",
+      "color_guidance": "Each bar: distinct color. Grouped: same hue family. Always sort descending by value",
+      "hex_list": [],
+      "accessibility_notes": "Use direct category/value labels and group outlines or patterns; never encode category solely by bar color. Do not rely on color alone."
+    },
+    {
+      "no": "3",
+      "data_type": "Part-to-Whole",
+      "keywords": "part-to-whole, pie, donut, percentage, proportion, share, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Pie Chart or Donut",
+      "secondary_options": "Stacked Bar, Waffle Chart",
+      "when_to_use": "≤5 categories; one dominant segment vs rest; emphasis on visual proportion over exact values",
+      "when_not_to_use": "Categories > 5; slice differences < 5% (visually indistinguishable); user needs precise values; accessibility-first context",
+      "color_guidance": "5–6 max colors. Contrasting palette. Largest slice at 12 o'clock. Always label slices with %",
+      "hex_list": [],
+      "accessibility_notes": "Pie charts do not inherently fail WCAG; unlabeled color-only slices are inaccessible. Use direct labels and patterns, with a non-pie fallback. Do not rely on color alone."
+    },
+    {
+      "no": "4",
+      "data_type": "Correlation / Distribution",
+      "keywords": "correlation, distribution, scatter, relationship, pattern, cluster, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Scatter Plot or Bubble Chart",
+      "secondary_options": "Heat Map, Matrix",
+      "when_to_use": "Exploring relationship between two continuous variables; identifying clusters or outliers in a dataset",
+      "when_not_to_use": "Variables are categorical (use grouped bar); fewer than 20 points (patterns aren't meaningful); mobile-primary context",
+      "color_guidance": "Color axis: gradient (blue → red). Bubble size: relative to 3rd variable. Opacity: 0.6–0.8 to show density",
+      "hex_list": [],
+      "accessibility_notes": "Combine marker shapes with direct group labels; color may reinforce but must not be the only distinction."
+    },
+    {
+      "no": "5",
+      "data_type": "Heatmap / Intensity",
+      "keywords": "heatmap, heat-map, intensity, density, matrix, calendar, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Heat Map or Choropleth",
+      "secondary_options": "Grid Heat Map, Bubble Heat",
+      "when_to_use": "Showing intensity/density across a 2D grid; time-based patterns (e.g., activity by hour × day)",
+      "when_not_to_use": "Fewer than 20 cells (use bar); user needs to read exact values; colorblind users without pattern fallback",
+      "color_guidance": "Gradient: Cool (blue) to Hot (red). Divergent scale for ±data. Always include numeric color legend",
+      "hex_list": [],
+      "accessibility_notes": "Print values or symbols in cells and use texture/labels in addition to the color scale. Do not rely on color alone."
+    },
+    {
+      "no": "6",
+      "data_type": "Geographic Data",
+      "keywords": "geographic, map, location, region, geo, spatial, choropleth, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Choropleth Map or Bubble Map",
+      "secondary_options": "Geographic Heat Map",
+      "when_to_use": "Data has a regional/location dimension; spatial distribution is the core insight for the user",
+      "when_not_to_use": "Regions have very different sizes making visual comparison misleading (use bar); raw counts or totals on a choropleth (normalize to a rate or use proportional symbols); mobile-primary context",
+      "color_guidance": "Choropleth fills show normalized values only (per capita, per km2, percent); totals use proportional symbols. Sequential single-hue or colorblind-safe ramp (ColorBrewer, Viridis); diverging only around a meaningful midpoint; no rainbow. Categorized colors for discrete types. Legend with clear scale breaks. Keep map attribution visible",
+      "hex_list": [],
+      "accessibility_notes": "Label regions directly and pair fills with boundaries or patterns; location meaning cannot depend on color alone."
+    },
+    {
+      "no": "7",
+      "data_type": "Funnel / Flow",
+      "keywords": "funnel, flow, conversion, drop-off, pipeline, stages, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Funnel Chart or Sankey",
+      "secondary_options": "Waterfall (for flows)",
+      "when_to_use": "Sequential multi-stage process; showing conversion or drop-off rates between defined stages",
+      "when_not_to_use": "Stages aren't sequential; values don't decrease monotonically (use bar); fewer than 3 stages",
+      "color_guidance": "Stages: single color gradient (start → end). Show conversion % between each stage. Highlight biggest drop",
+      "hex_list": [],
+      "accessibility_notes": "Keep stage names and values visible and distinguish stages with text and boundaries, not only a gradient. Do not rely on color alone."
+    },
+    {
+      "no": "8",
+      "data_type": "Performance vs Target",
+      "keywords": "performance, target, kpi, gauge, goal, threshold, progress, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Gauge Chart or Bullet Chart",
+      "secondary_options": "Dial, Thermometer",
+      "when_to_use": "Single KPI measured against a defined target or threshold; dashboard summary context",
+      "when_not_to_use": "No target or benchmark exists; comparing multiple KPIs at once (use bullet chart grid)",
+      "color_guidance": "Performance: Red → Yellow → Green gradient. Target: marker line. Threshold zones clearly differentiated",
+      "hex_list": [],
+      "accessibility_notes": "Place the number and target text beside the gauge and label threshold zones; red/yellow/green alone is insufficient."
+    },
+    {
+      "no": "9",
+      "data_type": "Time-Series Forecast",
+      "keywords": "forecast, prediction, confidence, band, projection, estimate, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Line with Confidence Band",
+      "secondary_options": "Ribbon Chart",
+      "when_to_use": "Historical data + model predictions; communicating uncertainty range to non-technical stakeholders",
+      "when_not_to_use": "No historical baseline; prediction confidence is too low to be useful; audience is not data-literate",
+      "color_guidance": "Actual: solid line #0080FF. Forecast: dashed #FF9500. Confidence band: 15% opacity fill same hue",
+      "hex_list": [
+        "#0080FF",
+        "#FF9500"
+      ],
+      "accessibility_notes": "Use solid actual and dashed forecast lines, direct labels, and a named confidence range; hue alone is insufficient."
+    },
+    {
+      "no": "10",
+      "data_type": "Anomaly Detection",
+      "keywords": "anomaly, outlier, spike, alert, detection, monitoring, deviation, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Line Chart with Highlights",
+      "secondary_options": "Scatter with Alert",
+      "when_to_use": "Monitoring a time-series for outliers; alerting users to unexpected spikes or dips in operational data",
+      "when_not_to_use": "Anomalies are predefined categories (use bar with highlight); real-time context without a pause control",
+      "color_guidance": "Normal: #0080FF solid line. Anomaly marker: #FF0000 circle + filled. Alert band: #FFF3CD background zone",
+      "hex_list": [
+        "#0080FF",
+        "#FF0000",
+        "#FFF3CD"
+      ],
+      "accessibility_notes": "Mark anomalies with a distinct shape and text annotation as well as color. Do not rely on color alone."
+    },
+    {
+      "no": "11",
+      "data_type": "Hierarchical / Nested Data",
+      "keywords": "hierarchy, nested, treemap, parent, children, breakdown, drill, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Treemap",
+      "secondary_options": "Sunburst, Nested Donut, Icicle",
+      "when_to_use": "Showing size relationships within a hierarchy; overview of proportional structure (e.g., budget breakdown)",
+      "when_not_to_use": "Hierarchy depth > 3 levels (too complex to read); user needs to compare sibling values precisely",
+      "color_guidance": "Parent nodes: distinct hues. Children: lighter shades of same hue. White separator borders: 2–3px",
+      "hex_list": [],
+      "accessibility_notes": "Label hierarchy nodes and use borders/patterns as well as hue; make the tree table the primary accessible view. Do not rely on color alone."
+    },
+    {
+      "no": "12",
+      "data_type": "Flow / Process Data",
+      "keywords": "flow, process, sankey, distribution, source, target, transfer, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Sankey Diagram",
+      "secondary_options": "Alluvial, Chord Diagram",
+      "when_to_use": "Showing how quantities flow between nodes; multi-source multi-target distribution",
+      "when_not_to_use": "Flow directions form loops (use network graph); fewer than 3 source-target pairs; mobile-primary context",
+      "color_guidance": "Gradient from source to target color. Flow opacity: 0.4–0.6. Node labels always visible",
+      "hex_list": [],
+      "accessibility_notes": "Label source, target, and value; use line style or node symbols in addition to gradient color. Do not rely on color alone."
+    },
+    {
+      "no": "13",
+      "data_type": "Cumulative Changes",
+      "keywords": "waterfall, cumulative, variance, incremental, bridge, delta, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Waterfall Chart",
+      "secondary_options": "Stacked Bar, Cascade",
+      "when_to_use": "Showing how individual positive/negative components add up to a final total (e.g., P&L, budget variance)",
+      "when_not_to_use": "Changes are not additive; more than 12 bars (readability breaks); audience expects a simple total",
+      "color_guidance": "Increases: #4CAF50. Decreases: #F44336. Start total: #2196F3. End total: #0D47A1. Running total line: dashed",
+      "hex_list": [
+        "#4CAF50",
+        "#F44336",
+        "#2196F3",
+        "#0D47A1"
+      ],
+      "accessibility_notes": "Pair increase/decrease bars with signed values and directional icons, not red/green alone. Do not rely on color alone."
+    },
+    {
+      "no": "14",
+      "data_type": "Multi-Variable Comparison",
+      "keywords": "radar, spider, multi-variable, attributes, dimensions, comparison, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Radar / Spider Chart",
+      "secondary_options": "Parallel Coordinates, Grouped Bar",
+      "when_to_use": "Comparing multiple entities across the same fixed set of attributes (e.g., product feature comparison)",
+      "when_not_to_use": "Axes > 8 (unreadable); values need precise comparison (use grouped bar); audience unfamiliar with radar charts",
+      "color_guidance": "Single dataset: #0080FF at 20% fill. Multiple: distinct hues with 30% fill. Border: full opacity",
+      "hex_list": [
+        "#0080FF"
+      ],
+      "accessibility_notes": "Use line styles, point shapes, and direct series labels in addition to color. Do not rely on color alone."
+    },
+    {
+      "no": "15",
+      "data_type": "Stock / Trading OHLC",
+      "keywords": "stock, trading, ohlc, candlestick, finance, price, volume, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Candlestick Chart",
+      "secondary_options": "OHLC Bar, Heikin-Ashi",
+      "when_to_use": "Financial time-series with Open/High/Low/Close data; trading or investment product context only",
+      "when_not_to_use": "Non-financial audience; no OHLC data available (use line chart); accessibility-first context",
+      "color_guidance": "Bullish: #26A69A. Bearish: #EF5350. Volume bars: 40% opacity below. Body fill vs hollow for OHLC style",
+      "hex_list": [
+        "#26A69A",
+        "#EF5350"
+      ],
+      "accessibility_notes": "Use filled versus hollow candles and OHLC text values; bullish/bearish meaning cannot depend on color. Do not rely on color alone."
+    },
+    {
+      "no": "16",
+      "data_type": "Relationship / Connection Data",
+      "keywords": "network, graph, nodes, edges, connections, relationships, force, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Network Graph",
+      "secondary_options": "Hierarchical Tree, Adjacency Matrix",
+      "when_to_use": "Mapping connections between entities; network topology or social graph exploration context",
+      "when_not_to_use": "Node count > 500 without clustering pre-applied; user needs precise connection counts; mobile context",
+      "color_guidance": "Node types: categorical colors. Edges: #90A4AE at 60% opacity. Highlight path: #F59E0B",
+      "hex_list": [
+        "#90A4AE",
+        "#F59E0B"
+      ],
+      "accessibility_notes": "Use labeled node types, shapes, and edge styles in addition to color; the adjacency view is the accessible source of truth. Do not rely on color alone."
+    },
+    {
+      "no": "17",
+      "data_type": "Distribution / Statistical",
+      "keywords": "distribution, statistical, spread, median, outlier, quartile, boxplot, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Box Plot",
+      "secondary_options": "Violin Plot, Beeswarm",
+      "when_to_use": "Showing spread, median, and outliers of a dataset; comparing distributions across multiple groups",
+      "when_not_to_use": "Fewer than 20 data points per group (distribution is not meaningful); audience unfamiliar with statistical charts",
+      "color_guidance": "Box fill: #BBDEFB. Border: #1976D2. Median line: #D32F2F bold. Outlier dots: #F44336",
+      "hex_list": [
+        "#BBDEFB",
+        "#1976D2",
+        "#D32F2F",
+        "#F44336"
+      ],
+      "accessibility_notes": "Label median, quartiles, whiskers, and outliers directly; do not use color alone for statistical roles."
+    },
+    {
+      "no": "18",
+      "data_type": "Performance vs Target (Compact)",
+      "keywords": "bullet, compact, kpi, dashboard, target, benchmark, range, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Bullet Chart",
+      "secondary_options": "Gauge, Progress Bar",
+      "when_to_use": "Dashboard with multiple KPIs side by side; space-constrained contexts where a gauge is too large",
+      "when_not_to_use": "Single KPI with emphasis (use gauge); data has no defined target range; fewer than 3 KPIs",
+      "color_guidance": "Qualitative ranges: #FFCDD2 / #FFF9C4 / #C8E6C9 (bad/ok/good). Performance bar: #1976D2. Target: black 3px marker",
+      "hex_list": [
+        "#FFCDD2",
+        "#FFF9C4",
+        "#C8E6C9",
+        "#1976D2"
+      ],
+      "accessibility_notes": "Label every qualitative range and target with text; color is supplementary."
+    },
+    {
+      "no": "19",
+      "data_type": "Proportional / Percentage",
+      "keywords": "waffle, percentage, proportion, progress, filled, grid, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Waffle Chart",
+      "secondary_options": "Pictogram, Stacked Bar 100%",
+      "when_to_use": "Showing what fraction of a whole is filled; percentage progress in a visually engaging and accessible format",
+      "when_not_to_use": "More than 5 categories (use stacked bar); exact values matter over visual proportion; very tight space",
+      "color_guidance": "3–5 categories max. 2–3px gap between cells. Each category a distinct accessible color pair",
+      "hex_list": [],
+      "accessibility_notes": "Label each category and percentage and add patterns or symbols; filled-cell color alone is insufficient."
+    },
+    {
+      "no": "20",
+      "data_type": "Hierarchical Proportional",
+      "keywords": "sunburst, hierarchy, nested, proportion, radial, circle, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Sunburst Chart",
+      "secondary_options": "Treemap, Icicle, Circle Packing",
+      "when_to_use": "Exploring nested proportions where both hierarchy and relative size matter (e.g., org spend breakdown)",
+      "when_not_to_use": "More than 3 hierarchy levels (outer rings become unreadable); precision matters over overview; mobile",
+      "color_guidance": "Center to outer: darker to lighter hue. Each level 15–20% lighter. Contrasting border between sectors",
+      "hex_list": [],
+      "accessibility_notes": "Label hierarchy levels and segments and use boundaries/patterns as well as hue; the indented list is primary. Do not rely on color alone."
+    },
+    {
+      "no": "21",
+      "data_type": "Root Cause Analysis",
+      "keywords": "root cause, decomposition, tree, hierarchy, drill-down, ai-split, attribution, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Decomposition Tree",
+      "secondary_options": "Decision Tree, Flow Chart",
+      "when_to_use": "Decomposing a metric into contributing factors; AI-assisted analysis or BI drill-down scenarios",
+      "when_not_to_use": "No clear parent-child causal relationship; audience expects a summary rather than exploration",
+      "color_guidance": "Positive impact nodes: #2563EB. Negative impact nodes: #EF4444. Neutral connectors: #94A3B8",
+      "hex_list": [
+        "#2563EB",
+        "#EF4444",
+        "#94A3B8"
+      ],
+      "accessibility_notes": "Name each node and contribution and use shapes/connector styles in addition to color. Do not rely on color alone."
+    },
+    {
+      "no": "22",
+      "data_type": "3D Spatial Data",
+      "keywords": "3d, spatial, immersive, terrain, molecular, volumetric, point-cloud, accessible chart, keyboard accessible chart",
+      "best_chart_type": "3D Scatter / Surface Plot",
+      "secondary_options": "Volumetric Rendering, Point Cloud",
+      "when_to_use": "Scientific/engineering context where Z-axis carries essential info not expressible in 2D",
+      "when_not_to_use": "2D projection conveys the same insight; mobile context; accessibility-required environments; standard business dashboards",
+      "color_guidance": "Depth cues: lighting and shading. Z-axis: color gradient (cool → warm). Transparent overlapping: opacity 0.4",
+      "hex_list": [],
+      "accessibility_notes": "Use labels, shapes, and depth-independent cues; color and 3D position cannot be the only carriers of meaning."
+    },
+    {
+      "no": "23",
+      "data_type": "Real-Time Streaming",
+      "keywords": "streaming, real-time, ticker, live, velocity, pulse, monitoring, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Streaming Area Chart",
+      "secondary_options": "Ticker Tape, Moving Gauge",
+      "when_to_use": "Live monitoring dashboards; IoT/ops data updating at ≥1 Hz; user needs current value at a glance",
+      "when_not_to_use": "Update frequency < 1/min (use periodic-refresh line chart); flashing content without reduced-motion support",
+      "color_guidance": "Current pulse: #00FF00 (dark theme) or #0080FF (light theme). History: fading opacity. Grid: dark background",
+      "hex_list": [
+        "#00FF00",
+        "#0080FF"
+      ],
+      "accessibility_notes": "Show the current value and status text and use line styles or markers in addition to color. Do not rely on color alone."
+    },
+    {
+      "no": "24",
+      "data_type": "Sentiment / Emotion",
+      "keywords": "sentiment, emotion, nlp, opinion, feeling, text-analysis, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Word Cloud with Sentiment",
+      "secondary_options": "Sentiment Arc, Radar Chart",
+      "when_to_use": "NLP output visualization; exploratory analysis of text corpus sentiment; frequency-weighted keyword overview",
+      "when_not_to_use": "Precise values matter (word size is inherently imprecise); screen-reader context; corpus < 50 items",
+      "color_guidance": "Positive: #22C55E. Negative: #EF4444. Neutral: #94A3B8. Word size maps to frequency",
+      "hex_list": [
+        "#22C55E",
+        "#EF4444",
+        "#94A3B8"
+      ],
+      "accessibility_notes": "Expose every term, count, and sentiment as text; size and color are supplementary only."
+    },
+    {
+      "no": "25",
+      "data_type": "Process Mining",
+      "keywords": "process, mining, variants, path, bottleneck, log, event, accessible chart, keyboard accessible chart",
+      "best_chart_type": "Process Map / Graph",
+      "secondary_options": "Directed Acyclic Graph (DAG), Petri Net",
+      "when_to_use": "Analyzing event logs to visualize actual process flows; identifying bottlenecks and deviations in ops/product funnels",
+      "when_not_to_use": "No event log data available; audience expects a static flowchart (use diagram tool); node count > 100 without pre-filtering",
+      "color_guidance": "Happy path: #10B981 thick line. Deviations: #F59E0B thin line. Bottleneck nodes: #EF4444 fill",
+      "hex_list": [
+        "#10B981",
+        "#F59E0B",
+        "#EF4444"
+      ],
+      "accessibility_notes": "Label nodes and paths and use shapes/line styles in addition to color; bottlenecks require text annotations. Do not rely on color alone."
+    }
+  ],
+  "typography_pairings_74": [
+    {
+      "no": "1",
+      "name": "Classic Elegant",
+      "category": "Serif + Sans",
+      "heading_font": "Playfair Display",
+      "body_font": "Inter",
+      "mood_keywords": "elegant, luxury, sophisticated, timeless, premium, editorial",
+      "best_for": "Luxury brands, fashion, spa, beauty, editorial, magazines, high-end e-commerce",
+      "notes": "High contrast between elegant heading and clean body. Perfect for luxury/premium."
+    },
+    {
+      "no": "2",
+      "name": "Modern Professional",
+      "category": "Sans + Sans",
+      "heading_font": "Poppins",
+      "body_font": "Open Sans",
+      "mood_keywords": "modern, professional, clean, corporate, friendly, approachable",
+      "best_for": "SaaS, corporate sites, business apps, startups, professional services",
+      "notes": "Geometric Poppins for headings, humanist Open Sans for readability."
+    },
+    {
+      "no": "3",
+      "name": "Tech Startup",
+      "category": "Sans + Sans",
+      "heading_font": "Space Grotesk",
+      "body_font": "DM Sans",
+      "mood_keywords": "tech, startup, modern, innovative, bold, futuristic",
+      "best_for": "Tech companies, startups, SaaS, developer tools, AI products",
+      "notes": "Space Grotesk has unique character, DM Sans is highly readable."
+    },
+    {
+      "no": "4",
+      "name": "Editorial Classic",
+      "category": "Serif + Serif",
+      "heading_font": "Cormorant Garamond",
+      "body_font": "Libre Baskerville",
+      "mood_keywords": "editorial, classic, literary, traditional, refined, bookish",
+      "best_for": "Publishing, blogs, news sites, literary magazines, book covers",
+      "notes": "All-serif pairing for traditional editorial feel."
+    },
+    {
+      "no": "5",
+      "name": "Minimal Swiss",
+      "category": "Sans + Sans",
+      "heading_font": "Inter",
+      "body_font": "Inter",
+      "mood_keywords": "minimal, clean, swiss, functional, neutral, professional",
+      "best_for": "Dashboards, admin panels, documentation, enterprise apps, design systems",
+      "notes": "Single font family with weight variations. Ultimate simplicity."
+    },
+    {
+      "no": "6",
+      "name": "Playful Creative",
+      "category": "Display + Sans",
+      "heading_font": "Fredoka",
+      "body_font": "Nunito",
+      "mood_keywords": "playful, friendly, fun, creative, warm, approachable",
+      "best_for": "Children's apps, educational, gaming, creative tools, entertainment",
+      "notes": "Rounded, friendly fonts perfect for playful UIs."
+    },
+    {
+      "no": "7",
+      "name": "Bold Statement",
+      "category": "Display + Sans",
+      "heading_font": "Bebas Neue",
+      "body_font": "Source Sans 3",
+      "mood_keywords": "bold, impactful, strong, dramatic, modern, headlines",
+      "best_for": "Marketing sites, portfolios, agencies, event pages, sports",
+      "notes": "Bebas Neue for large headlines only. All-caps display font."
+    },
+    {
+      "no": "8",
+      "name": "Wellness Calm",
+      "category": "Serif + Sans",
+      "heading_font": "Lora",
+      "body_font": "Raleway",
+      "mood_keywords": "calm, wellness, health, relaxing, natural, organic",
+      "best_for": "Health apps, wellness, spa, meditation, yoga, organic brands",
+      "notes": "Lora's organic curves with Raleway's elegant simplicity."
+    },
+    {
+      "no": "9",
+      "name": "Developer Mono",
+      "category": "Mono + Sans",
+      "heading_font": "JetBrains Mono",
+      "body_font": "IBM Plex Sans",
+      "mood_keywords": "code, developer, technical, precise, functional, hacker",
+      "best_for": "Developer tools, documentation, code editors, tech blogs, CLI apps",
+      "notes": "JetBrains for code, IBM Plex for UI. Developer-focused."
+    },
+    {
+      "no": "10",
+      "name": "Retro Vintage",
+      "category": "Display + Serif",
+      "heading_font": "Abril Fatface",
+      "body_font": "Merriweather",
+      "mood_keywords": "retro, vintage, nostalgic, dramatic, decorative, bold",
+      "best_for": "Vintage brands, breweries, restaurants, creative portfolios, posters",
+      "notes": "Abril Fatface for hero headlines only. High-impact vintage feel."
+    },
+    {
+      "no": "11",
+      "name": "Geometric Modern",
+      "category": "Sans + Sans",
+      "heading_font": "Outfit",
+      "body_font": "Work Sans",
+      "mood_keywords": "geometric, modern, clean, balanced, contemporary, versatile",
+      "best_for": "General purpose, portfolios, agencies, modern brands, landing pages",
+      "notes": "Both geometric but Outfit more distinctive for headings."
+    },
+    {
+      "no": "12",
+      "name": "Luxury Serif",
+      "category": "Serif + Sans",
+      "heading_font": "Cormorant",
+      "body_font": "Montserrat",
+      "mood_keywords": "luxury, high-end, fashion, elegant, refined, premium",
+      "best_for": "Fashion brands, luxury e-commerce, jewelry, high-end services",
+      "notes": "Cormorant's elegance with Montserrat's geometric precision."
+    },
+    {
+      "no": "13",
+      "name": "Friendly SaaS",
+      "category": "Sans + Sans",
+      "heading_font": "Plus Jakarta Sans",
+      "body_font": "Plus Jakarta Sans",
+      "mood_keywords": "friendly, modern, saas, clean, approachable, professional",
+      "best_for": "SaaS products, web apps, dashboards, B2B, productivity tools",
+      "notes": "Single versatile font. Modern alternative to Inter."
+    },
+    {
+      "no": "14",
+      "name": "News Editorial",
+      "category": "Serif + Sans",
+      "heading_font": "Newsreader",
+      "body_font": "Roboto",
+      "mood_keywords": "news, editorial, journalism, trustworthy, readable, informative",
+      "best_for": "News sites, blogs, magazines, journalism, content-heavy sites",
+      "notes": "Newsreader designed for long-form reading. Roboto for UI."
+    },
+    {
+      "no": "15",
+      "name": "Handwritten Charm",
+      "category": "Script + Sans",
+      "heading_font": "Caveat",
+      "body_font": "Quicksand",
+      "mood_keywords": "handwritten, personal, friendly, casual, warm, charming",
+      "best_for": "Personal blogs, invitations, creative portfolios, lifestyle brands",
+      "notes": "Use Caveat sparingly for accents. Quicksand for body."
+    },
+    {
+      "no": "16",
+      "name": "Corporate Trust",
+      "category": "Sans + Sans",
+      "heading_font": "Lexend",
+      "body_font": "Source Sans 3",
+      "mood_keywords": "corporate, trustworthy, accessible, readable, professional, clean",
+      "best_for": "Enterprise, government, healthcare, finance, accessibility-focused",
+      "notes": "Lexend designed for readability. Excellent accessibility."
+    },
+    {
+      "no": "17",
+      "name": "Brutalist Raw",
+      "category": "Mono + Mono",
+      "heading_font": "Space Mono",
+      "body_font": "Space Mono",
+      "mood_keywords": "brutalist, raw, technical, monospace, minimal, stark",
+      "best_for": "Brutalist designs, developer portfolios, experimental, tech art",
+      "notes": "All-mono for raw brutalist aesthetic. Limited weights."
+    },
+    {
+      "no": "18",
+      "name": "Fashion Forward",
+      "category": "Sans + Sans",
+      "heading_font": "Syne",
+      "body_font": "Manrope",
+      "mood_keywords": "fashion, avant-garde, creative, bold, artistic, edgy",
+      "best_for": "Fashion brands, creative agencies, art galleries, design studios",
+      "notes": "Syne's unique character for headlines. Manrope for readability."
+    },
+    {
+      "no": "19",
+      "name": "Soft Rounded",
+      "category": "Sans + Sans",
+      "heading_font": "Varela Round",
+      "body_font": "Nunito Sans",
+      "mood_keywords": "soft, rounded, friendly, approachable, warm, gentle",
+      "best_for": "Children's products, pet apps, friendly brands, wellness, soft UI",
+      "notes": "Both rounded and friendly. Perfect for soft UI designs."
+    },
+    {
+      "no": "20",
+      "name": "Premium Sans (DM Sans)",
+      "category": "Sans + Sans",
+      "heading_font": "DM Sans",
+      "body_font": "DM Sans",
+      "mood_keywords": "premium, modern, clean, sophisticated, versatile, balanced",
+      "best_for": "Premium brands, modern agencies, SaaS, portfolios, startups",
+      "notes": "Single importable Google family with balanced weights for premium sans layouts."
+    },
+    {
+      "no": "21",
+      "name": "Vietnamese Friendly",
+      "category": "Sans + Sans",
+      "heading_font": "Be Vietnam Pro",
+      "body_font": "Noto Sans",
+      "mood_keywords": "vietnamese, international, readable, clean, multilingual, accessible",
+      "best_for": "Vietnamese sites, multilingual apps, international products",
+      "notes": "Be Vietnam Pro excellent Vietnamese support. Noto as fallback."
+    },
+    {
+      "no": "22",
+      "name": "Japanese Elegant",
+      "category": "Serif + Sans",
+      "heading_font": "Noto Serif JP",
+      "body_font": "Noto Sans JP",
+      "mood_keywords": "japanese, elegant, traditional, modern, multilingual, readable",
+      "best_for": "Japanese sites, Japanese restaurants, cultural sites, anime/manga",
+      "notes": "Noto fonts excellent Japanese support. Traditional + modern feel."
+    },
+    {
+      "no": "23",
+      "name": "Korean Modern",
+      "category": "Sans + Sans",
+      "heading_font": "Noto Sans KR",
+      "body_font": "Noto Sans KR",
+      "mood_keywords": "korean, modern, clean, professional, multilingual, readable",
+      "best_for": "Korean sites, K-beauty, K-pop, Korean businesses, multilingual",
+      "notes": "Clean Korean typography. Single font with weight variations."
+    },
+    {
+      "no": "24",
+      "name": "Chinese Traditional",
+      "category": "Serif + Sans",
+      "heading_font": "Noto Serif TC",
+      "body_font": "Noto Sans TC",
+      "mood_keywords": "chinese, traditional, elegant, cultural, multilingual, readable",
+      "best_for": "Traditional Chinese sites, cultural content, Taiwan/Hong Kong markets",
+      "notes": "Traditional Chinese character support. Elegant pairing."
+    },
+    {
+      "no": "25",
+      "name": "Chinese Simplified",
+      "category": "Sans + Sans",
+      "heading_font": "Noto Sans SC",
+      "body_font": "Noto Sans SC",
+      "mood_keywords": "chinese, simplified, modern, professional, multilingual, readable",
+      "best_for": "Simplified Chinese sites, mainland China market, business apps",
+      "notes": "Simplified Chinese support. Clean modern look."
+    },
+    {
+      "no": "26",
+      "name": "Arabic Elegant",
+      "category": "Serif + Sans",
+      "heading_font": "Noto Naskh Arabic",
+      "body_font": "Noto Sans Arabic",
+      "mood_keywords": "arabic, elegant, traditional, cultural, RTL, readable",
+      "best_for": "Arabic sites, Middle East market, Islamic content, bilingual sites",
+      "notes": "RTL support. Naskh for traditional, Sans for modern Arabic."
+    },
+    {
+      "no": "27",
+      "name": "Thai Modern",
+      "category": "Sans + Sans",
+      "heading_font": "Noto Sans Thai",
+      "body_font": "Noto Sans Thai",
+      "mood_keywords": "thai, modern, readable, clean, multilingual, accessible",
+      "best_for": "Thai sites, Southeast Asia, tourism, Thai restaurants",
+      "notes": "Clean Thai typography. Excellent readability."
+    },
+    {
+      "no": "28",
+      "name": "Hebrew Modern",
+      "category": "Sans + Sans",
+      "heading_font": "Noto Sans Hebrew",
+      "body_font": "Noto Sans Hebrew",
+      "mood_keywords": "hebrew, modern, RTL, clean, professional, readable",
+      "best_for": "Hebrew sites, Israeli market, Jewish content, bilingual sites",
+      "notes": "RTL support. Clean modern Hebrew typography."
+    },
+    {
+      "no": "29",
+      "name": "Legal Professional",
+      "category": "Serif + Sans",
+      "heading_font": "EB Garamond",
+      "body_font": "Lato",
+      "mood_keywords": "legal, professional, traditional, trustworthy, formal, authoritative",
+      "best_for": "Law firms, legal services, contracts, formal documents, government",
+      "notes": "EB Garamond for authority. Lato for clean body text."
+    },
+    {
+      "no": "30",
+      "name": "Medical Clean",
+      "category": "Sans + Sans",
+      "heading_font": "Figtree",
+      "body_font": "Noto Sans",
+      "mood_keywords": "medical, clean, accessible, professional, healthcare, trustworthy",
+      "best_for": "Healthcare, medical clinics, pharma, health apps, accessibility",
+      "notes": "Clean, accessible fonts for medical contexts."
+    },
+    {
+      "no": "31",
+      "name": "Financial Trust",
+      "category": "Sans + Sans",
+      "heading_font": "IBM Plex Sans",
+      "body_font": "IBM Plex Sans",
+      "mood_keywords": "financial, trustworthy, professional, corporate, banking, serious",
+      "best_for": "Banks, finance, insurance, investment, fintech, enterprise",
+      "notes": "IBM Plex conveys trust and professionalism. Excellent for data."
+    },
+    {
+      "no": "32",
+      "name": "Real Estate Luxury",
+      "category": "Serif + Sans",
+      "heading_font": "Cinzel",
+      "body_font": "Josefin Sans",
+      "mood_keywords": "real estate, luxury, elegant, sophisticated, property, premium",
+      "best_for": "Real estate, luxury properties, architecture, interior design",
+      "notes": "Cinzel's elegance for headlines. Josefin for modern body."
+    },
+    {
+      "no": "33",
+      "name": "Restaurant Menu",
+      "category": "Serif + Sans",
+      "heading_font": "Playfair Display SC",
+      "body_font": "Karla",
+      "mood_keywords": "restaurant, menu, culinary, elegant, foodie, hospitality",
+      "best_for": "Restaurants, cafes, food blogs, culinary, hospitality",
+      "notes": "Small caps Playfair for menu headers. Karla for descriptions."
+    },
+    {
+      "no": "34",
+      "name": "Art Deco",
+      "category": "Display + Sans",
+      "heading_font": "Poiret One",
+      "body_font": "Didact Gothic",
+      "mood_keywords": "art deco, vintage, 1920s, elegant, decorative, gatsby",
+      "best_for": "Vintage events, art deco themes, luxury hotels, classic cocktails",
+      "notes": "Poiret One for art deco headlines only. Didact for body."
+    },
+    {
+      "no": "35",
+      "name": "Magazine Style",
+      "category": "Serif + Sans",
+      "heading_font": "Libre Bodoni",
+      "body_font": "Public Sans",
+      "mood_keywords": "magazine, editorial, publishing, refined, journalism, print",
+      "best_for": "Magazines, online publications, editorial content, journalism",
+      "notes": "Bodoni's editorial elegance. Public Sans for clean UI."
+    },
+    {
+      "no": "36",
+      "name": "Crypto/Web3",
+      "category": "Sans + Sans",
+      "heading_font": "Orbitron",
+      "body_font": "Exo 2",
+      "mood_keywords": "crypto, web3, futuristic, tech, blockchain, digital",
+      "best_for": "Crypto platforms, NFT, blockchain, web3, futuristic tech",
+      "notes": "Orbitron for futuristic headers. Exo 2 for readable body."
+    },
+    {
+      "no": "37",
+      "name": "Gaming Bold",
+      "category": "Display + Sans",
+      "heading_font": "Russo One",
+      "body_font": "Chakra Petch",
+      "mood_keywords": "gaming, bold, action, esports, competitive, energetic",
+      "best_for": "Gaming, esports, action games, competitive sports, entertainment",
+      "notes": "Russo One for impact. Chakra Petch for techy body text."
+    },
+    {
+      "no": "38",
+      "name": "Indie/Craft",
+      "category": "Display + Sans",
+      "heading_font": "Amatic SC",
+      "body_font": "Cabin",
+      "mood_keywords": "indie, craft, handmade, artisan, organic, creative",
+      "best_for": "Craft brands, indie products, artisan, handmade, organic products",
+      "notes": "Amatic for handwritten feel. Cabin for readable body."
+    },
+    {
+      "no": "39",
+      "name": "Startup Bold (Outfit + Rubik)",
+      "category": "Sans + Sans",
+      "heading_font": "Outfit",
+      "body_font": "Rubik",
+      "mood_keywords": "startup, bold, modern, innovative, confident, dynamic",
+      "best_for": "Startups, pitch decks, product launches, bold brands",
+      "notes": "Importable Google pairing: Outfit for display headings and Rubik for body text."
+    },
+    {
+      "no": "40",
+      "name": "E-commerce Clean",
+      "category": "Sans + Sans",
+      "heading_font": "Rubik",
+      "body_font": "Nunito Sans",
+      "mood_keywords": "ecommerce, clean, shopping, product, retail, conversion",
+      "best_for": "E-commerce, online stores, product pages, retail, shopping",
+      "notes": "Clean readable fonts perfect for product descriptions."
+    },
+    {
+      "no": "41",
+      "name": "Academic/Research",
+      "category": "Serif + Sans",
+      "heading_font": "Crimson Pro",
+      "body_font": "Atkinson Hyperlegible",
+      "mood_keywords": "academic, research, scholarly, accessible, readable, educational",
+      "best_for": "Universities, research papers, academic journals, educational",
+      "notes": "Crimson for scholarly headlines. Atkinson for accessibility."
+    },
+    {
+      "no": "42",
+      "name": "Dashboard Data",
+      "category": "Mono + Sans",
+      "heading_font": "Fira Code",
+      "body_font": "Fira Sans",
+      "mood_keywords": "dashboard, data, analytics, code, technical, precise",
+      "best_for": "Dashboards, analytics, data visualization, admin panels",
+      "notes": "Fira family cohesion. Code for data, Sans for labels."
+    },
+    {
+      "no": "43",
+      "name": "Music/Entertainment",
+      "category": "Display + Sans",
+      "heading_font": "Righteous",
+      "body_font": "Poppins",
+      "mood_keywords": "music, entertainment, fun, energetic, bold, performance",
+      "best_for": "Music platforms, entertainment, events, festivals, performers",
+      "notes": "Righteous for bold entertainment headers. Poppins for body."
+    },
+    {
+      "no": "44",
+      "name": "Minimalist Portfolio",
+      "category": "Sans + Sans",
+      "heading_font": "Archivo",
+      "body_font": "Space Grotesk",
+      "mood_keywords": "minimal, portfolio, designer, creative, clean, artistic",
+      "best_for": "Design portfolios, creative professionals, minimalist brands",
+      "notes": "Space Grotesk for distinctive headers. Archivo for clean body."
+    },
+    {
+      "no": "45",
+      "name": "Kids/Education",
+      "category": "Display + Sans",
+      "heading_font": "Baloo 2",
+      "body_font": "Comic Neue",
+      "mood_keywords": "kids, education, playful, friendly, colorful, learning",
+      "best_for": "Children's apps, educational games, kid-friendly content",
+      "notes": "Fun, playful fonts for children. Comic Neue is readable comic style."
+    },
+    {
+      "no": "46",
+      "name": "Wedding/Romance",
+      "category": "Script + Serif",
+      "heading_font": "Great Vibes",
+      "body_font": "Cormorant Infant",
+      "mood_keywords": "wedding, romance, elegant, script, invitation, feminine",
+      "best_for": "Wedding sites, invitations, romantic brands, bridal",
+      "notes": "Great Vibes for elegant accents. Cormorant for readable text."
+    },
+    {
+      "no": "47",
+      "name": "Science/Tech",
+      "category": "Sans + Sans",
+      "heading_font": "Exo",
+      "body_font": "Roboto Mono",
+      "mood_keywords": "science, technology, research, data, futuristic, precise",
+      "best_for": "Science, research, tech documentation, data-heavy sites",
+      "notes": "Exo for modern tech feel. Roboto Mono for code/data."
+    },
+    {
+      "no": "48",
+      "name": "Accessibility First",
+      "category": "Sans + Sans",
+      "heading_font": "Atkinson Hyperlegible",
+      "body_font": "Atkinson Hyperlegible",
+      "mood_keywords": "accessible, readable, inclusive, WCAG, dyslexia-friendly, clear",
+      "best_for": "Accessibility-critical sites, government, healthcare, inclusive design",
+      "notes": "Designed for maximum legibility. Excellent for accessibility."
+    },
+    {
+      "no": "49",
+      "name": "Sports/Fitness",
+      "category": "Sans + Sans",
+      "heading_font": "Barlow Condensed",
+      "body_font": "Barlow",
+      "mood_keywords": "sports, fitness, athletic, energetic, condensed, action",
+      "best_for": "Sports, fitness, gyms, athletic brands, competition",
+      "notes": "Condensed for impact headlines. Regular Barlow for body."
+    },
+    {
+      "no": "50",
+      "name": "Luxury Minimalist",
+      "category": "Serif + Sans",
+      "heading_font": "Bodoni Moda",
+      "body_font": "Jost",
+      "mood_keywords": "luxury, minimalist, high-end, sophisticated, refined, premium",
+      "best_for": "Luxury minimalist brands, high-end fashion, premium products",
+      "notes": "Bodoni's high contrast elegance. Jost for geometric body."
+    },
+    {
+      "no": "51",
+      "name": "Tech/HUD Mono",
+      "category": "Mono + Mono",
+      "heading_font": "Share Tech Mono",
+      "body_font": "Fira Code",
+      "mood_keywords": "tech, futuristic, hud, sci-fi, data, monospaced, precise",
+      "best_for": "Sci-fi interfaces, developer tools, cybersecurity, dashboards",
+      "notes": "Share Tech Mono has that classic sci-fi look."
+    },
+    {
+      "no": "52",
+      "name": "Pixel Retro",
+      "category": "Display + Sans",
+      "heading_font": "Press Start 2P",
+      "body_font": "VT323",
+      "mood_keywords": "pixel, retro, gaming, 8-bit, nostalgic, arcade",
+      "best_for": "Pixel art games, retro websites, creative portfolios",
+      "notes": "Press Start 2P is very wide/large. VT323 is better for body text."
+    },
+    {
+      "no": "53",
+      "name": "Neubrutalist Bold",
+      "category": "Display + Sans",
+      "heading_font": "Lexend Mega",
+      "body_font": "Public Sans",
+      "mood_keywords": "bold, neubrutalist, loud, strong, geometric, quirky",
+      "best_for": "Neubrutalist designs, Gen Z brands, bold marketing",
+      "notes": "Lexend Mega has distinct character and variable weight."
+    },
+    {
+      "no": "54",
+      "name": "Academic/Archival",
+      "category": "Serif + Serif",
+      "heading_font": "EB Garamond",
+      "body_font": "Crimson Text",
+      "mood_keywords": "academic, old-school, university, research, serious, traditional",
+      "best_for": "University sites, archives, research papers, history",
+      "notes": "Classic academic aesthetic. Very legible."
+    },
+    {
+      "no": "55",
+      "name": "Spatial Clear",
+      "category": "Sans + Sans",
+      "heading_font": "Inter",
+      "body_font": "Inter",
+      "mood_keywords": "spatial, legible, glass, system, clean, neutral",
+      "best_for": "Spatial computing, AR/VR, glassmorphism interfaces",
+      "notes": "Optimized for readability on dynamic backgrounds."
+    },
+    {
+      "no": "56",
+      "name": "Kinetic Motion",
+      "category": "Display + Mono",
+      "heading_font": "Syncopate",
+      "body_font": "Space Mono",
+      "mood_keywords": "kinetic, motion, futuristic, speed, wide, tech",
+      "best_for": "Music festivals, automotive, high-energy brands",
+      "notes": "Syncopate's wide stance works well with motion effects."
+    },
+    {
+      "no": "57",
+      "name": "Gen Z Brutal",
+      "category": "Display + Sans",
+      "heading_font": "Anton",
+      "body_font": "Epilogue",
+      "mood_keywords": "brutal, loud, shouty, meme, internet, bold",
+      "best_for": "Gen Z marketing, streetwear, viral campaigns",
+      "notes": "Anton is impactful and condensed. Good for stickers/badges."
+    },
+    {
+      "no": "58",
+      "name": "Bauhaus Geometric",
+      "category": "Geometric Sans + Single Weight",
+      "heading_font": "Outfit",
+      "body_font": "Outfit",
+      "mood_keywords": "bauhaus, geometric, constructivist, bold, uppercase, architectural, mechanical, poster, tactile",
+      "best_for": "Bauhaus mobile apps, bold editorial mobile, design-forward branding apps, art/culture platforms",
+      "notes": "Single-family system: Outfit 900 uppercase tracking-tighter for heroes; Outfit 700 uppercase for buttons/nav; Outfit 500 for body. Scale aggressively: text-4xl–text-5xl headlines on mobile."
+    },
+    {
+      "no": "59",
+      "name": "Minimalist Monochrome Editorial",
+      "category": "Serif + Serif + Mono (Triple Stack)",
+      "heading_font": "Playfair Display",
+      "body_font": "Source Serif 4",
+      "mood_keywords": "monochrome, editorial, austere, typographic, pocket manifesto, luxury, high contrast, brutalist mobile",
+      "best_for": "Luxury fashion mobile apps, editorial publications, digital exhibitions, portfolio apps, high-contrast e-reader aesthetics",
+      "notes": "Triple stack: Playfair Display 900 tracking-tighter leading-[0.9] for heroes (text-5xl–text-6xl breaks words graphically). Source Serif 4 300–600 for body legibility. JetBrains Mono 400–500 uppercase tracking-widest for tags/dates/labels. NO UI sans-serif — 100% serif/mono."
+    },
+    {
+      "no": "60",
+      "name": "Modern Dark Cinema (Inter System)",
+      "category": "Sans + Mono",
+      "heading_font": "Inter",
+      "body_font": "Inter",
+      "mood_keywords": "dark, cinematic, technical, precision, clean, premium, developer, professional, high-end utility",
+      "best_for": "Developer tools, fintech/trading, AI dashboards, streaming platforms, high-end productivity apps",
+      "notes": "Single-family precision system: Inter 700 (-1.5 tracking) for Display 48pt; Inter 600 (-0.5 tracking) for H1 32pt / H2 24pt; Inter 400 for body 16pt; Inter 500 uppercase +1.2 tracking for labels/mono. Gradient text via mask-view + react-native-linear-gradient (#FFFFFF → rgba(255,255,255,0.7)) on major headers."
+    },
+    {
+      "no": "61",
+      "name": "SaaS Mobile Boutique (Calistoga + Inter)",
+      "category": "Display Serif + Sans + Mono",
+      "heading_font": "Calistoga",
+      "body_font": "Inter",
+      "mood_keywords": "saas, boutique, electric, warm, editorial, bold, premium, fintech, business, dual font, human warmth",
+      "best_for": "B2B SaaS mobile, fintech apps, analytics dashboards, marketing tools, operations platforms",
+      "notes": "Tri-stack: Calistoga (adds human warmth) for heroes 36–42pt leading-1.1; Inter 400–600 for body/UI 16–18pt; JetBrains Mono 12pt uppercase tracking-[1.5] for data labels and section badges. Scale: Hero 36–42pt, Section H2 28–32pt, Body 16–18pt, Label 12pt. Avoid italic Calistoga except editorial callouts."
+    },
+    {
+      "no": "62",
+      "name": "Terminal CLI Monospace",
+      "category": "Mono + Mono (Single Family)",
+      "heading_font": "JetBrains Mono",
+      "body_font": "JetBrains Mono",
+      "mood_keywords": "terminal, cli, hacker, monospace, matrix, developer, retro-future, command line, precision, OLED",
+      "best_for": "Developer tools, Web3/blockchain apps, hacker aesthetic, sci-fi games, ARG, security tools, geek-culture portfolios",
+      "notes": "Single monospace system: use ONLY JetBrains Mono (or SpaceMono-Regular as system fallback). Strict sizes: 12pt / 14pt / 16pt only — no in-between. Weight: 400 normal (bold ruins mono character). Line height: 1.2x font size for information density. Letter spacing: normal (monospaced auto-spacing). All UI labels uppercase. ASCII borders and text-based progress bars."
+    },
+    {
+      "no": "63",
+      "name": "Kinetic Brutalism (Space Grotesk)",
+      "category": "Geometric Sans (Single Dominant)",
+      "heading_font": "Space Grotesk",
+      "body_font": "Space Grotesk",
+      "mood_keywords": "kinetic, brutalist, aggressive, uppercase, oversized, display, motion, street, bold, high-energy, zine",
+      "best_for": "Music/culture apps, sports platforms, brand flagship mobile, performance dashboards, underground product drops",
+      "notes": "Dominant single-family system: Space Grotesk 700 for display, with 400–600 available for body and supporting hierarchy. Scale: Hero 60–120pt (windowWidth/375*size), Section 40–50pt, Card titles 28–32pt, Body 18–20pt, Labels 12pt. ALL display/buttons/nav: UPPERCASE, letterSpacing -1 (large) / +2 (labels), lineHeight 0.9–1.1x. Use a sans-serif system fallback. Font scale must use PixelRatio helper for responsive sizing."
+    },
+    {
+      "no": "64",
+      "name": "Flat Design Mobile (System Bold)",
+      "category": "Sans + Sans",
+      "heading_font": "Inter",
+      "body_font": "Inter",
+      "mood_keywords": "flat, clean, system, bold, geometric, cross-platform, icon, poster, minimal, functional, responsive",
+      "best_for": "Cross-platform apps, dashboards, system UI, onboarding, marketing pages, informational apps, icon-heavy interfaces",
+      "notes": "System-first strategy: Inter as primary, falls back to system SF/Roboto on iOS/Android. Scale: Headlines fontWeight 800 letterSpacing -0.5; Subheadings fontWeight 600 fontSize 18; Body fontWeight 400 lineHeight 24; Labels fontWeight 700 uppercase letterSpacing 1. Thick weights carry all hierarchy since there are no shadows. Use aggressive size contrast (poster rule: body 16pt vs headline 40pt+). Avoid italic."
+    },
+    {
+      "no": "65",
+      "name": "Material You MD3 (Roboto System)",
+      "category": "Sans (System Default)",
+      "heading_font": "Roboto",
+      "body_font": "Roboto",
+      "mood_keywords": "material design 3, md3, android, google, tonal, friendly, rounded, accessible, adaptive",
+      "best_for": "Android apps, cross-platform tools, productivity software, data-heavy B2B dashboards, enterprise mobile",
+      "notes": "MD3 type scale: Display Large 56px/400/64px. Headline Large 32px/500/40px. Title Large 22px/500/28px. Body Large 16px/400/24px. Label Medium 12px/500/16px. Buttons and Labels: letterSpacing 0.1px. Use system Roboto on Android; load from Google Fonts for iOS parity. Never use custom weights beyond 300–700."
+    },
+    {
+      "no": "66",
+      "name": "Neo Brutalism Mobile (Space Grotesk Bold)",
+      "category": "Geometric Sans (Bold-Only)",
+      "heading_font": "Space Grotesk",
+      "body_font": "Space Grotesk",
+      "mood_keywords": "neo brutalism, pop art, loud, bold, heavy, stickers, mechanical, high contrast, cream, gen-z",
+      "best_for": "Creative tools, Gen-Z marketing, e-commerce for youth culture, content portfolios, collage-style apps",
+      "notes": "Single-weight system using the loaded Space Grotesk 700 (Bold). Display: 48–64px. Heading: 24–32px. Body: 18–20px for deliberate brutalist density. Labels: 14px ALL CAPS letterSpacing 2. All buttons and navigation: uppercase. Use a bold sans-serif system fallback. No italic or thin weights."
+    },
+    {
+      "no": "67",
+      "name": "Bold Typography Mobile (Inter Poster)",
+      "category": "Sans + Serif (Display) + Mono",
+      "heading_font": "Inter",
+      "body_font": "Playfair Display",
+      "mood_keywords": "bold typography, editorial, poster, near-black, vermillion, luxury, type-as-hero, manifesto, high-contrast",
+      "best_for": "Creative brand flagships, reading platforms, event apps, flash pages, luxury mobile experiences",
+      "notes": "Tri-stack: Inter 600–800 for UI and display type (letterSpacing -1.5px heroes, -0.5px subheads). Playfair Display Italic only for pull quotes. JetBrains Mono for labels and stats. Suggested scale: 12px labels, 16px body, 22px subhead, 32px section, 40px H2, 56px H1, 72px hero statement. Use lineHeight 1.1 for headlines and 1.6 for body. Keep text links visibly identifiable; do not replace button semantics with styled underlines."
+    },
+    {
+      "no": "68",
+      "name": "Academia Mobile (Cormorant + Crimson + Cinzel)",
+      "category": "Serif + Book Serif + Engraved (Triple Stack)",
+      "heading_font": "Cormorant Garamond",
+      "body_font": "Crimson Pro",
+      "mood_keywords": "academia, library, mahogany, parchment, brass, scholarly, prestige, antique, victorian, leather",
+      "best_for": "Knowledge management apps, scholarly reading tools, personal brand portfolios, RPG games, cultural community platforms",
+      "notes": "Triple-stack: Cormorant Garamond Medium for all headings (32–40px tight leading). Crimson Pro Regular for body reading text (16–18px, lineHeight 24–26px). Cinzel SemiBold for ALL-CAPS labels, overlines, section prefixes (10–12px, letterSpacing 2–3px). Drop caps: first letter 60px Cinzel in Brass #C9A962. Section prefix: VOLUME I/II/III in Cinzel 10px. NO sans-serif anywhere."
+    },
+    {
+      "no": "69",
+      "name": "Cyberpunk Mobile (Orbitron + JetBrains Mono)",
+      "category": "Tech Display + Mono",
+      "heading_font": "Orbitron",
+      "body_font": "JetBrains Mono",
+      "mood_keywords": "cyberpunk, neon, glitch, hud, sci-fi, dark, matrix green, magenta, chamfered, tactical",
+      "best_for": "Gaming companion apps, fintech/crypto, data visualization, dark brand apps, cyberpunk narrative games",
+      "notes": "Dual-stack: Orbitron 700–900 for H1 (42px uppercase letterSpacing 4, fontWeight 900). JetBrains Mono 400–500 for all body/data text (14px letterSpacing 1). Labels: 10px uppercase opacity 0.7. Heading scale aggressive: H1 42px, H2 28px, Section 20px. Body 14px monospace only. NO mixed sans-serif. Fallback: monospace system font. Orbitron requires loading — use NativeWind or useFonts hook."
+    },
+    {
+      "no": "70",
+      "name": "Web3 Bitcoin DeFi (Space Grotesk + Inter + Mono)",
+      "category": "Geometric Sans + Sans + Mono (Triple)",
+      "heading_font": "Space Grotesk",
+      "body_font": "Inter",
+      "mood_keywords": "web3, bitcoin, defi, digital gold, fintech, crypto, trustless, luminescent, precision, dark",
+      "best_for": "DeFi protocols and wallets, NFT platforms, metaverse social apps, high-tech brand landing pages",
+      "notes": "Tri-stack: Space Grotesk 600–700 for headings (geometric, technical character). Inter 400–600 for all body and UI text (high legibility). JetBrains Mono Medium for all data/stats/prices/hashes (technical accuracy). Buttons: Inter Bold uppercase letterSpacing 1.5. Balance figures use MaskedView gradient text (orange→gold). Heading scale: H1 36–42px, H2 24–28px, body 16–18px, mono labels 12–14px."
+    },
+    {
+      "no": "71",
+      "name": "Claymorphism Mobile (Nunito + DM Sans)",
+      "category": "Display Rounded + Geometric Sans",
+      "heading_font": "Nunito",
+      "body_font": "DM Sans",
+      "mood_keywords": "claymorphism, clay, rounded, playful, candy, bubbly, soft, 3d, children, education, tactile, spring, nunito, dm sans",
+      "best_for": "Children education apps, teen social, brand mascot apps, creative tools, fintech gamification",
+      "notes": "Dual-stack: Nunito Black (900) or ExtraBold (800) for ALL headings — rounded terminals are mandatory. DM Sans Medium (500) for body text — clean and geometric. Scale: Hero 48px lineHeight 52 letterSpacing -1. Section Title 32px lineHeight 38. Card Title 22px lineHeight 28. Body 16px lineHeight 24. Never use Nunito for body text (too decorative at small sizes). Never use weights below 700 for any heading. includeFontPadding: false on all Nunito Text components for vertical centering in rounded buttons."
+    },
+    {
+      "no": "72",
+      "name": "Enterprise SaaS Mobile (Plus Jakarta Sans)",
+      "category": "Geometric Sans (Single Family)",
+      "heading_font": "Plus Jakarta Sans",
+      "body_font": "Plus Jakarta Sans",
+      "mood_keywords": "enterprise, saas, b2b, professional, indigo, modern, approachable, legible, ios dynamic type, android scaling",
+      "best_for": "B2B SaaS apps, productivity tools, government and finance mobile apps, admin dashboards, enterprise onboarding",
+      "notes": "Single-family system: Plus Jakarta Sans balances professional authority with mobile approachability. Weight scale: ExtraBold 800 for screen titles/hero (line height 1.1–1.2). Bold 700 for section headers. SemiBold 600 for card titles and buttons. Regular 400 for body text (line height 1.4–1.5). Must support iOS Dynamic Type and Android font scaling — never hardcode pixel sizes without respecting system font scale. Button text: uppercase, letterSpacing 0.5. Caption: 12px Regular. Muted: Slate 500 #64748B."
+    },
+    {
+      "no": "73",
+      "name": "Sketch Hand-Drawn Mobile (Kalam + Patrick Hand)",
+      "category": "Handwritten + Handwritten (Dual)",
+      "heading_font": "Kalam",
+      "body_font": "Patrick Hand",
+      "mood_keywords": "sketch, hand-drawn, handwriting, human, imperfect, organic, paper, kalam, patrick hand, education, journal, creative",
+      "best_for": "Journaling apps, prototype tools, children's picturebook apps, creative platforms, gamified puzzle apps",
+      "notes": "Dual handwritten stack: Kalam Bold (700) for all headings — high visual weight, felt-tip marker aesthetic, conveys intentional messiness. Patrick Hand Regular for all body text — highly legible at mobile sizes while remaining distinctly human. Scale: Heading 28–36px with lineHeight adjusted for descenders. Body 16–18px lineHeight 1.5. Labels 14px. Vary font sizes slightly between adjacent elements for spontaneous feel. Avoid alignment: 'center' for long body text — left-aligned reads more naturally. Both fonts require useFonts loading in Expo. Never use these fonts for financial figures or legal text."
+    },
+    {
+      "no": "74",
+      "name": "Neumorphism Mobile (Plus Jakarta Sans + System)",
+      "category": "Geometric Sans (System Fallback)",
+      "heading_font": "Plus Jakarta Sans",
+      "body_font": "Plus Jakarta Sans",
+      "mood_keywords": "neumorphism, soft ui, monochromatic, cool grey, minimal, physical, depth, ceramic, system font, utility",
+      "best_for": "Smart home controls, minimal tools, aesthetic dashboards, health monitors, brand showcase pages",
+      "notes": "Single-family or System fallback: Plus Jakarta Sans Bold/Medium pairs beautifully with the monochromatic #E0E5EC surface — subtle geometry without competing with the depth effect. Heading: 24–32px Bold (700), letterSpacing -0.5 for modern premium feel. Body: 16px Medium (500), lineHeight 1.4. Caption: 12px Regular (400). Use Text Primary #3D4852 (7.5:1 contrast against #E0E5EC) for all primary text. Use Text Muted #6B7280 (4.6:1 contrast) for secondary text. Accent color #6C63FF only on active labels or focus indicators. Never use italic or thin weights — they lose legibility against the embossed background. System (SF Pro / Roboto) is an acceptable fallback for performance-sensitive implementations."
+    }
+  ],
+  "pptx_assembly_contract": {
+    "aspect_ratio": "16:9",
+    "slide_dimensions_inches": {
+      "width": 13.333,
+      "height": 7.5
+    },
+    "visual_asset_role": "由生图 API 生成干净无字底图或局部概念插图，经回检无乱入文字后嵌入对应版式区",
+    "editable_text_role": "由 python-pptx 按 slide-layouts 的 content_zones 与激活色板 Hex 写入原生标题、要点、数据卡片"
+  },
+  "qa_checklist": [
+    "底图/配图叠字区域干净留白、无任何残余伪文字或水印",
+    "3 项内容不强套 3 列留空、图表与文字尽量左右分栏而非上下硬堆",
+    "文本颜色与底图亮度反差足够（正文 >=4.5:1），整套页面保持同一套主辅色板"
+  ]
+}

@@ -125,7 +125,12 @@
     "options": ["1K", "2K"]
   },
   "enable_critic": {
-    "description": "启用出图后盲转写/特征质检与内容安全复核",
+    "description": "启用出图后单次回检与内容安全复核（不合格最多定点重绘 1 次后直接放行）",
+    "type": "bool",
+    "default": true
+  },
+  "enable_color_rules": {
+    "description": "启用内置 10 仓蒸馏 visual_kb 色彩与构图增强（含用户显式光影/颜色自动退让）",
     "type": "bool",
     "default": true
   },

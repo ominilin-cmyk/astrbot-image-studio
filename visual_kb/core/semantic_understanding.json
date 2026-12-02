@@ -1,0 +1,151 @@
+{
+  "schema_version": "2.0.0",
+  "purpose": "用户语义理解、赛道硬隔离分流、受众模式与参考图绑定契约",
+  "hard_rules": [
+    {
+      "id": "rule_brief_wins",
+      "kind": "hard_rule",
+      "title": "用户原话拥有最高优先级（Brief Wins）",
+      "summary": "忠实执行用户明确指定的风格、时代、材质、字体、光影与色彩，禁止违背清晰需求强行套用库内默认审美。",
+      "source_repo": "pbakaus/impeccable",
+      "source_file": "SKILL.md",
+      "source_quote": "**The brief wins.** Honor pinned aesthetics, eras, materials, fonts, and palettes even when they conflict with a saturated-pattern warning."
+    },
+    {
+      "id": "rule_no_loaded_symbols",
+      "kind": "hard_rule",
+      "title": "禁止使用仇恨/极端/军国主义象征作为装饰",
+      "summary": "装饰元素中不得出现军国主义、至上主义或仇恨运动相关徽记及变体。",
+      "source_repo": "pbakaus/impeccable",
+      "source_file": "SKILL.md",
+      "source_quote": "Loaded symbols stay out of the decoration."
+    },
+    {
+      "id": "rule_preserve_vs_redesign",
+      "kind": "conditional_rule",
+      "title": "微调保留原貌，重设计才替换视觉世界",
+      "summary": "改图或精修任务保留原有主体身份、文案与范围外元素；仅当明确要求重设计时才替换整体视觉方向。",
+      "source_repo": "pbakaus/impeccable",
+      "source_file": "SKILL.md",
+      "source_quote": "Refinement preserves; redesign replaces."
+    }
+  ],
+  "visitor_modes": [
+    {
+      "mode": "Persuade",
+      "summary": "促使受众决策与行动（活动海报、商业招商、营销推广、路演封底）。",
+      "source_quote": "the visitor decides and acts; design is the product.",
+      "source_repo": "pbakaus/impeccable",
+      "source_file": "SKILL.md"
+    },
+    {
+      "mode": "Operate",
+      "summary": "辅助受众完成任务（仪表盘、工具界面、数据看板），扫读效率优先。",
+      "source_quote": "the visitor completes a task.",
+      "source_repo": "pbakaus/impeccable",
+      "source_file": "SKILL.md"
+    },
+    {
+      "mode": "Read",
+      "summary": "帮助受众理解信息（信息图、知识卡片、说明书、汇报正文页）。",
+      "source_quote": "the visitor understands something.",
+      "source_repo": "pbakaus/impeccable",
+      "source_file": "SKILL.md"
+    },
+    {
+      "mode": "Experience",
+      "summary": "让受众沉浸在作品本身（二次元插画、概念叙事、艺术作品集）。",
+      "source_quote": "the visitor is inside the work itself.",
+      "source_repo": "pbakaus/impeccable",
+      "source_file": "SKILL.md"
+    }
+  ],
+  "domain_routing_criteria": {
+    "poster": {
+      "triggers": [
+        "海报",
+        "招商",
+        "促销",
+        "活动",
+        "宣传",
+        "封面",
+        "小红书",
+        "信息图",
+        "长图",
+        "banner",
+        "poster",
+        "infographic",
+        "brand"
+      ],
+      "isolated_from": [
+        "anime_perspective_rules",
+        "ppt_multi_slide_arc"
+      ]
+    },
+    "ppt": {
+      "triggers": [
+        "ppt",
+        "pptx",
+        "幻灯片",
+        "演示文稿",
+        "路演",
+        "deck",
+        "slides",
+        "汇报",
+        "方案书",
+        "演讲"
+      ],
+      "sub_modes": [
+        "visual_slide_pptx",
+        "editable_pptx"
+      ],
+      "isolated_from": [
+        "anime_art_styles"
+      ]
+    },
+    "anime": {
+      "triggers": [
+        "二次元",
+        "动漫",
+        "动画",
+        "漫画",
+        "日系",
+        "立绘",
+        "番剧",
+        "赛璐璐",
+        "厚涂",
+        "anime",
+        "manga",
+        "comic",
+        "chibi"
+      ],
+      "isolated_from": [
+        "poster_marketing_hierarchy",
+        "ppt_grid_scaffolds",
+        "uiux_software_industry_palettes",
+        "article_silhouette_only_rule"
+      ]
+    }
+  },
+  "reference_image_modes": [
+    {
+      "mode": "direct",
+      "guidance": "直接作为参考图送入生图模型保持主体或构图"
+    },
+    {
+      "mode": "style",
+      "guidance": "提取线条、笔触、光影与材质特征写入提示词"
+    },
+    {
+      "mode": "palette",
+      "guidance": "提取参考图色彩搭配写入提示词"
+    }
+  ],
+  "selection_rules_from_gpt_image_2": [
+    "Match explicit product types to template categories first, such as product, poster, UI, infographic, brand, photography, character, or document.",
+    "Match visual words to style tags next, such as realistic, 3D, illustration, classical, brand, poster, or UI.",
+    "Match context words to scene tags next, such as commerce, education, social, food, travel, story, history, tech, or creative.",
+    "If a request is vague, offer 2-3 strong template directions and ask the user to choose before writing the final prompt.",
+    "Final output should include the selected template name, a copyable GPT-Image2 prompt, and concise constraints for text, aspect ratio, layout, and negative details."
+  ]
+}

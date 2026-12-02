@@ -67,7 +67,7 @@ class PolicyConfig:
     per_user_daily_limit: int = 5
     per_group_daily_limit: int = 20
     global_daily_limit: int = 50
-    lease_ttl_sec: int = 300
+    lease_ttl_sec: int = 600
     circuit_fail_threshold: int = 3
     circuit_cooldown_sec: int = 300
     busy_lines: tuple[str, ...] = ()

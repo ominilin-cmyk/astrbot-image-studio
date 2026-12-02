@@ -1,0 +1,192 @@
+{
+  "schema_version": "2.0.0",
+  "purpose": "跨赛道通用色彩角色、对比度底线、色值防印字规则与传统色和谐参考",
+  "hard_rules": [
+    {
+      "id": "rule_no_hex_printed_in_image",
+      "kind": "hard_rule",
+      "title": "禁止把色名、Hex 色号或角色标签印进生成画面",
+      "summary": "配色值仅用于控制生图渲染色彩，绝对不得作为可见文字画在成品图上。",
+      "source_repo": "JimLiu/baoyu-skills",
+      "source_file": "baoyu-cover-image/references/palettes/elegant.md",
+      "source_quote": "Do NOT render color names, hex codes, or role labels as visible text in the image."
+    },
+    {
+      "id": "rule_text_contrast_floor",
+      "kind": "conditional_rule",
+      "title": "凡含文字画面须保证可读对比度底线（正文 >=4.5:1，大字 >=3:1）",
+      "summary": "避免浅底浅字、深底深字或无遮罩高噪背景直接压字；非纯色背景上需用同色系深浅拉高文字可读性。",
+      "source_repo": "pbakaus/impeccable",
+      "source_file": "reference/colorize.md",
+      "source_quote": "body text | 4.5:1"
+    }
+  ],
+  "guidance_principles": [
+    {
+      "id": "guide_no_fixed_percentage",
+      "kind": "guidance",
+      "summary": "色彩用量服从需求与视觉世界，不强套死板固定百分比规则。",
+      "source_repo": "pbakaus/impeccable",
+      "source_file": "reference/colorize.md",
+      "source_quote": "it must follow the brief and selected world rather than a fixed percentage rule."
+    },
+    {
+      "id": "guide_build_roles_not_swatches",
+      "kind": "guidance",
+      "summary": "按画布背景、浮层卡片、主文字、次文字、主强调、分隔边框的视觉角色分配颜色，而不是散装堆色块。",
+      "source_repo": "pbakaus/impeccable",
+      "source_file": "reference/colorize.md",
+      "source_quote": "Build roles, not a bag of swatches:"
+    },
+    {
+      "id": "guide_dark_mode_not_mechanical_invert",
+      "kind": "guidance",
+      "summary": "暗色主题须单独设计明暗层级与对比度，不能机械反色。",
+      "source_repo": "pbakaus/impeccable",
+      "source_file": "reference/colorize.md",
+      "source_quote": "In dark mode, design surface elevation and contrast explicitly; do not invert the light theme mechanically."
+    },
+    {
+      "id": "guide_never_gray_on_colored_surface",
+      "kind": "guidance",
+      "summary": "在彩色底面上使用从前景或底面色相衍生的次级文字色，避免发灰发脏。",
+      "source_repo": "pbakaus/impeccable",
+      "source_file": "reference/colorize.md",
+      "source_quote": "On colored surfaces, derive secondary text from the foreground or surface hue rather than using washed-out generic gray."
+    }
+  ],
+  "chinese_harmony_logics_11": [
+    {
+      "logic": "同类",
+      "intent": "统一",
+      "suitable_direction": "保持同一种气质，让画面稳定、安静、低风险。",
+      "typical_scenes": "品牌延展、资料页背景、系列封面、文化内容、长文配图、低干扰界面模块。",
+      "designer_usage": "把主色作为识别色，关系色用于同一视觉层级里的深浅变化、模块底色、插画局部和同系列物料。适合先定风格，不适合承担强行动按钮。",
+      "plain_explanation": "想让整体看起来是一套、不要跳、不要乱，就先用同类色。",
+      "area_suggestion": "主色 60-80%，同类关系色 15-35%，强调色控制在 5% 以内。",
+      "risk_warning": "容易过于平，建议用字号、留白、明暗或材质建立层级；如果主色本身很浅，必须另选深色保证文字可读。",
+      "deliverables": "品牌底色、系列封面底板、PPT 母版、内容栏目背景、插画同色系变化。",
+      "check_steps": "先确认主色气质；再挑 2-3 个明暗不同的同类色；最后只保留一个小面积强调色。"
+    },
+    {
+      "logic": "邻近",
+      "intent": "柔和",
+      "suitable_direction": "在统一中加入轻微转折，让画面有变化但不跳脱。",
+      "typical_scenes": "渐变背景、插画分层、节气海报、内容系列、温和品牌视觉、课程封面。",
+      "designer_usage": "适合做从主色到相邻色的层次过渡。可把主色放在标题或主视觉，把邻近色放在背景、辅助图形、章节区块和插画阴影。",
+      "plain_explanation": "想要比同类色更有变化，但仍然舒服耐看，就用邻近色。",
+      "area_suggestion": "主色 50-70%，邻近色 25-45%，强对比色不超过 5%。",
+      "risk_warning": "相邻色过多会显得糊，建议限制在 2-3 个，并用明暗差拉开信息层级。",
+      "deliverables": "渐变底、节气视觉、社交媒体系列、柔和插画、栏目包装。",
+      "check_steps": "先确定主色；只向色环左右各取一个方向；保留一个更亮或更暗的邻近色做层次。"
+    },
+    {
+      "logic": "互补",
+      "intent": "强调",
+      "suitable_direction": "制造一眼可见的焦点，用于让按钮、标题、数字或行动入口被看见。",
+      "typical_scenes": "海报主标题、CTA 按钮、价格数字、重点标签、活动主视觉、封面视觉锤。",
+      "designer_usage": "把互补色当作点睛色，而不是平均铺满。适合放在按钮、角标、重要数据、主标题局部和需要被点击的位置。",
+      "plain_explanation": "想让某个信息一下子跳出来，就用互补色，但面积要小。",
+      "area_suggestion": "主色 70-85%，互补色 5-15%，中性色或留白 10-25%。",
+      "risk_warning": "大面积互补容易刺眼或显廉价；文字放在互补色上必须检查对比度，不要只凭感觉。",
+      "deliverables": "促销海报、报名按钮、重点数据卡、标题强调、活动倒计时。",
+      "check_steps": "先决定唯一焦点；互补色只服务这个焦点；如果太冲，改用分裂互补。"
+    },
+    {
+      "logic": "分裂互补",
+      "intent": "稳对比",
+      "suitable_direction": "保留对比张力，但比直接互补更柔和、更容易进入现代版面。",
+      "typical_scenes": "网页首屏、品牌活动页、封面辅助图形、内容重点、包装辅助色、界面状态色。",
+      "designer_usage": "适合主色已经很强、但仍需要对比时。可把两个分裂互补色分别用于信息强调和视觉装饰，避免所有元素都抢主色。",
+      "plain_explanation": "想要有对比但不要太刺眼，就用分裂互补。",
+      "area_suggestion": "主色 60-75%，分裂互补色合计 10-25%，结构中性色 15-30%。",
+      "risk_warning": "两个关系色同时使用时要有主次；不要把它们都做成按钮色或标题色。",
+      "deliverables": "更稳的活动页、品牌辅助色、封面点缀、UI 状态提示、复杂海报层级。",
+      "check_steps": "先选一个分裂互补色做强调；另一个只做辅助；用中性色隔开关系色。"
+    },
+    {
+      "logic": "三角",
+      "intent": "系列感",
+      "suitable_direction": "建立三种方向的色彩节奏，适合多张内容或多模块系统。",
+      "typical_scenes": "系列海报、课程章节、社媒栏目、图表分类、活动视觉系统、内容矩阵。",
+      "designer_usage": "适合把一组内容拆成几个主题。主色做总识别，三角色分别承担不同栏目、章节或分类，而不是挤在同一个小画面里。",
+      "plain_explanation": "想做一整套、有几类内容要区分，就用三角色。",
+      "area_suggestion": "单张画面中主色 50-70%，其余三角色择 1-2 个使用；系列物料中可以轮换主辅。",
+      "risk_warning": "同屏使用过多会变花；最好先定义每个颜色负责的内容类型。",
+      "deliverables": "系列封面、课程目录、内容栏目、图表分类色、年度活动系统。",
+      "check_steps": "先给每个颜色分配一个内容角色；单张画面最多突出两个；系列中再轮换。"
+    },
+    {
+      "logic": "四角",
+      "intent": "多层级",
+      "suitable_direction": "给复杂信息提供更多层级选择，用于大型专题或多状态系统。",
+      "typical_scenes": "大型专题页、复杂活动物料、产品矩阵、数据看板、包装系列、多状态 UI。",
+      "designer_usage": "适合信息层级多、分类多、状态多的场景。不要把四个颜色平均使用，应先确定主色、辅色、警示色和背景/结构色。",
+      "plain_explanation": "内容很多、要分清层级时用四角色，但不必全部上场。",
+      "area_suggestion": "主色 45-65%，第二色 15-25%，第三色 5-12%，第四色只做状态或小面积点缀。",
+      "risk_warning": "最容易失控。需要先建立用途规则，否则看起来像随机拼色。",
+      "deliverables": "专题视觉系统、多品类包装、仪表盘、状态色系统、活动全案。",
+      "check_steps": "先减少到 2-3 个可用色；给每个颜色写用途；做可读性和印刷测试。"
+    },
+    {
+      "logic": "冷暖",
+      "intent": "情绪差",
+      "suitable_direction": "用冷暖变化制造情绪转折，让主体、信息和氛围分开。",
+      "typical_scenes": "空间海报、节气/天气内容、文化展览、品牌情绪版、产品上新、故事型长图。",
+      "designer_usage": "暖色适合靠近人物、行动、食物和情绪；冷色适合信息、背景、科技、夜色和理性表达。可用冷暖把主体和说明分层。",
+      "plain_explanation": "想让画面有温度变化，比如温暖主体配冷静信息，就用冷暖。",
+      "area_suggestion": "按情绪选择主色 60-75%，另一侧色温 10-25%，中性色 10-25%。",
+      "risk_warning": "冷暖同时强饱和会显吵；要用明度和饱和度控制距离。",
+      "deliverables": "展览海报、空间导视、餐饮/茶饮视觉、科技文化融合、节气内容。",
+      "check_steps": "先判断主色偏冷还是偏暖；另一侧色温只负责对照；不要让冷暖同时抢标题。"
+    },
+    {
+      "logic": "明色",
+      "intent": "浅背景",
+      "suitable_direction": "把主色变轻，生成背景、留白、柔和提示和低压阅读环境。",
+      "typical_scenes": "网页背景、卡片底色、PPT 页面、长文阅读、轻提示、资料库界面。",
+      "designer_usage": "适合作为大面积底色或浅层模块色。标题和正文不要直接沿用同一浅色，要额外选择深色文字。",
+      "plain_explanation": "想让页面干净、轻、舒服，先找明色。",
+      "area_suggestion": "明色可占 70-90%，主色或深色文字 8-20%，点缀色 2-8%。",
+      "risk_warning": "浅色很容易不够可读，尤其在投影、低亮度屏幕和打印时更明显。",
+      "deliverables": "留白背景、卡片底、资料页、PPT 母版、低干扰产品界面。",
+      "check_steps": "先把它当背景；再找深色文字；最后用主色做小面积识别。"
+    },
+    {
+      "logic": "暗色",
+      "intent": "深文字",
+      "suitable_direction": "从主色关系里找更稳的文字、边界、深色底和压重点。",
+      "typical_scenes": "标题文字、正文色、深色模式、边框线、封面压重、海报底部信息。",
+      "designer_usage": "适合解决可读性和重量感。可用暗色做标题、正文、深色模块或底部信息区，再用主色做识别。",
+      "plain_explanation": "文字看不清、画面太轻时，就找暗色。",
+      "area_suggestion": "暗色文字/边界 10-25%；若做深底，暗色可占 60-80%，亮色文字需要复核对比度。",
+      "risk_warning": "暗色过多会沉闷；深底上的彩色文字要避免发灰或糊在一起。",
+      "deliverables": "标题字色、正文色、深色版海报、按钮文字、边界线、信息栏。",
+      "check_steps": "先检查标题和正文对比；再决定是否做深底；最后补一个明色承接留白。"
+    },
+    {
+      "logic": "灰调",
+      "intent": "降噪",
+      "suitable_direction": "降低饱和度，让颜色更耐看、更适合长时间阅读和信息密集场景。",
+      "typical_scenes": "后台界面、资料页、长文、表格、品牌规范、商务提案、低调包装。",
+      "designer_usage": "适合把传统色从“好看”变成“可长期使用”。灰调可用于背景、分隔、说明文字和低优先级模块。",
+      "plain_explanation": "觉得颜色太吵、太艳、太抢，就用灰调。",
+      "area_suggestion": "灰调 50-80%，主色 10-25%，强调色 3-8%。",
+      "risk_warning": "灰调过多会没有记忆点；需要保留一个更明确的主色或强调色。",
+      "deliverables": "后台 UI、阅读页、规范文档、商务汇报、低噪声包装和展示板。",
+      "check_steps": "先降低饱和度；用明暗而不是更多颜色分层；保留一个识别色。"
+    },
+    {
+      "logic": "中性",
+      "intent": "留白",
+      "suitable_direction": "为主色提供结构、留白、边界和呼吸感，让信息更容易被看懂。",
+      "typical_scenes": "网页骨架、排版留白、表格线、边框、背景、信息卡片、品牌基础色。",
+      "designer_usage": "中性色负责承托，不负责表达全部情绪。适合建立背景、线条、分割、弱文字和组件底色。",
+      "plain_explanation": "不知道怎么让主色不乱，就先用中性色托住它。",
+      "area_suggestion": "中性色 60-85%，主色 10-25%，强调色 2-8%。",
+      "risk_warning": "中性色太接近主色时层级会不清；需要用明度差和字号建立秩序。",
+      "deliverables": "网页结构色、组件底色、线框、表格、背景、品牌基础色板。",
+      "check_steps": "先定背景和分隔；再放主色；最后只给关键操作一个强调色。"
+    }
+  ]
+}

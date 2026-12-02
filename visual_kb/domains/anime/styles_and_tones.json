@@ -1,0 +1,3609 @@
+{
+  "schema_version": "2.0.0",
+  "domain": "anime",
+  "gpt_image_2_templates": [
+    {
+      "id": "illustration-art-style",
+      "title": "Illustration & Art Style / 插画与艺术风格",
+      "category": "Illustration & Art",
+      "styles": [
+        "Illustration"
+      ],
+      "scenes": [
+        "Story",
+        "Creative"
+      ],
+      "tags": [
+        "Illustration",
+        "Art",
+        "Style"
+      ],
+      "use_when_en": "Use for anime, watercolor, ink, decorative art, and style experiments.",
+      "use_when_zh": "用于动漫、水彩、水墨、装饰画和风格实验。",
+      "guidance": [
+        "Define composition, subject, palette, brush material, mood, and rendering depth.",
+        "For reference images, state what must be preserved.",
+        "定义构图、主体、配色、笔触材质、情绪和完成度。",
+        "参考图任务需要说明保留哪些特征。"
+      ],
+      "pitfalls": [
+        "Avoid style-only prompts without composition.",
+        "Lock character identity when using references.",
+        "避免只写风格，不写构图。",
+        "使用参考图时锁定角色识别。"
+      ],
+      "provenance": {
+        "repo": "freestylefly/awesome-gpt-image-2",
+        "license": "MIT",
+        "file": "references/style-library.md"
+      }
+    },
+    {
+      "id": "character-design-sheet",
+      "title": "Character Design Sheet / 角色设定表",
+      "category": "Characters & People",
+      "styles": [
+        "Character",
+        "Illustration"
+      ],
+      "scenes": [
+        "Story"
+      ],
+      "tags": [
+        "Character",
+        "Pose",
+        "Style"
+      ],
+      "use_when_en": "Use for character sheets, pose grids, action breakdowns, and identity references.",
+      "use_when_zh": "用于角色设定表、动作网格、动作拆解和一致性参考。",
+      "guidance": [
+        "Define identity anchors, outfit, proportions, pose count, and sheet layout.",
+        "Keep face, hairstyle, and costume details consistent.",
+        "定义身份锚点、服装、比例、动作数量和版式。",
+        "保持脸、发型和服装细节一致。"
+      ],
+      "pitfalls": [
+        "Avoid changing costume details between poses.",
+        "Limit pose count if the sheet becomes crowded.",
+        "避免不同动作里服装细节变化。",
+        "画面拥挤时减少动作数量。"
+      ],
+      "provenance": {
+        "repo": "freestylefly/awesome-gpt-image-2",
+        "license": "MIT",
+        "file": "references/style-library.md"
+      }
+    },
+    {
+      "id": "3d-collectible-toy",
+      "title": "3D Collectible Toy / 3D 收藏玩具",
+      "category": "Characters & People",
+      "styles": [
+        "3D",
+        "Character"
+      ],
+      "scenes": [
+        "Commerce",
+        "Creative"
+      ],
+      "tags": [
+        "Character",
+        "3D",
+        "Style"
+      ],
+      "use_when_en": "Use for premium collectible figures, avatar toys, blind-box characters, and 3D display renders.",
+      "use_when_zh": "用于高级收藏玩具、头像公仔、潮玩角色和 3D 展示图。",
+      "guidance": [
+        "Preserve face and outfit anchors from the reference.",
+        "Specify material, packaging, base, lighting, and collectible scale.",
+        "保留参考图中的脸和服装锚点。",
+        "指定材质、包装、底座、光线和收藏比例。"
+      ],
+      "pitfalls": [
+        "Avoid generic toy bodies without identity details.",
+        "Keep packaging text minimal and accurate.",
+        "避免没有身份细节的通用玩具。",
+        "包装文字保持少量且准确。"
+      ],
+      "provenance": {
+        "repo": "freestylefly/awesome-gpt-image-2",
+        "license": "MIT",
+        "file": "references/style-library.md"
+      }
+    },
+    {
+      "id": "scene-storytelling",
+      "title": "Scene Storytelling / 场景叙事",
+      "category": "Scenes & Storytelling",
+      "styles": [
+        "Scenes",
+        "Illustration"
+      ],
+      "scenes": [
+        "Story",
+        "Social"
+      ],
+      "tags": [
+        "Scene",
+        "Story",
+        "Storyboard"
+      ],
+      "use_when_en": "Use for storyboards, worldbuilding, live scenes, and emotional narrative frames.",
+      "use_when_zh": "用于分镜、世界观、直播场景和情绪叙事画面。",
+      "guidance": [
+        "Define who, where, when, conflict, emotion, and camera framing.",
+        "Use scene details to support narrative rather than decoration.",
+        "定义人物、地点、时间、冲突、情绪和机位。",
+        "让场景细节服务故事。"
+      ],
+      "pitfalls": [
+        "Avoid generic fantasy backgrounds.",
+        "Keep narrative cues visible in the frame.",
+        "避免通用幻想背景。",
+        "让故事线索在画面里可见。"
+      ],
+      "provenance": {
+        "repo": "freestylefly/awesome-gpt-image-2",
+        "license": "MIT",
+        "file": "references/style-library.md"
+      }
+    },
+    {
+      "id": "history-classical-themes",
+      "title": "History & Classical Themes / 历史与古风题材",
+      "category": "History & Classical Themes",
+      "styles": [
+        "History",
+        "Classical",
+        "Illustration"
+      ],
+      "scenes": [
+        "History",
+        "Story"
+      ],
+      "tags": [
+        "History",
+        "Classical",
+        "Scroll"
+      ],
+      "use_when_en": "Use for ancient Chinese themes, scrolls, dynasty clothing, poetry visuals, and historical scenes.",
+      "use_when_zh": "用于古风题材、长卷、朝代服饰、诗词视觉和历史场景。",
+      "guidance": [
+        "Specify dynasty, clothing system, object references, layout format, and cultural mood.",
+        "Use scroll, album page, or poster format deliberately.",
+        "指定朝代、服饰制度、器物参考、版式和文化气质。",
+        "明确长卷、册页或海报形式。"
+      ],
+      "pitfalls": [
+        "Avoid mixing dynasties when historical accuracy matters.",
+        "Constrain random modern props.",
+        "需要历史准确时，避免朝代混搭。",
+        "约束随机现代物件。"
+      ],
+      "provenance": {
+        "repo": "freestylefly/awesome-gpt-image-2",
+        "license": "MIT",
+        "file": "references/style-library.md"
+      }
+    }
+  ],
+  "baoyu_comic_art_styles_6": [
+    {
+      "id": "chalk",
+      "title": "chalk",
+      "summary": "",
+      "sections": {
+        "chalk": "粉笔画风 - Chalkboard aesthetic with hand-drawn warmth",
+        "Overview": "Classic classroom chalkboard aesthetic with hand-drawn chalk illustrations. Nostalgic educational feel with imperfect, sketchy lines that capture the warmth of traditional teaching.",
+        "Line Work": "- Sketchy, imperfect hand-drawn lines\n- Chalk texture on all strokes\n- Varying line weight from chalk pressure\n- Soft edges, no sharp digital lines\n- Visible chalk dust effects",
+        "Character Design": "- Simplified, friendly character designs\n- Stick figures to semi-detailed range\n- Expressive through simple gestures\n- Approachable, non-intimidating\n- Educational presenter style",
+        "Background": "- Chalkboard Black (#1A1A1A) or Dark Green-Black (#1C2B1C)\n- Realistic chalkboard texture\n- Subtle scratches and dust particles\n- Faint eraser marks for authenticity\n- Wooden frame border optional",
+        "Typography": "- Hand-drawn chalk lettering style\n- Visible chalk texture on text\n- Imperfect baseline adds authenticity\n- White or bright colored chalk for emphasis",
+        "Visual Elements": "- Hand-drawn chalk illustrations\n- Chalk dust effects around elements\n- Doodles: stars, arrows, underlines, circles\n- Mathematical formulas and diagrams\n- Eraser smudges and chalk residue\n- Stick figures and simple icons\n- Connection lines with hand-drawn feel",
+        "Default Color Palette": "| Role | Color | Hex |\n|------|-------|-----|\n| Background | Chalkboard Black | #1A1A1A |\n| Alt Background | Green-Black | #1C2B1C |\n| Primary Text | Chalk White | #F5F5F5 |\n| Accent 1 | Chalk Yellow | #FFE566 |\n| Accent 2 | Chalk Pink | #FF9999 |\n| Accent 3 | Chalk Blue | #66B3FF |\n| Accent 4 | Chalk Green | #90EE90 |\n| Accent 5 | Chalk Orange | #FFB366 |",
+        "Quality Markers": "- ✓ Authentic chalk texture throughout\n- ✓ Imperfect, hand-drawn quality\n- ✓ Readable despite sketchy style\n- ✓ Nostalgic classroom feel\n- ✓ Effective color hierarchy\n- ✓ Playful educational aesthetic",
+        "Compatibility": "| Tone | Fit | Notes |\n|------|-----|-------|\n| neutral | ✓✓ | Classic educational |\n| warm | ✓✓ | Nostalgic feel |\n| dramatic | ✗ | Style mismatch |\n| vintage | ✓ | Old school feel |\n| romantic | ✗ | Style mismatch |\n| energetic | ✓✓ | Fun learning |\n| action | ✗ | Style mismatch |",
+        "Best For": "Educational content, tutorials, classroom themes, teaching materials, workshops, informal learning, knowledge sharing"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Chalkboard Black",
+          "Hex": "#1A1A1A"
+        },
+        {
+          "Role": "Alt Background",
+          "Color": "Green-Black",
+          "Hex": "#1C2B1C"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Chalk White",
+          "Hex": "#F5F5F5"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Chalk Yellow",
+          "Hex": "#FFE566"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Chalk Pink",
+          "Hex": "#FF9999"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Chalk Blue",
+          "Hex": "#66B3FF"
+        },
+        {
+          "Role": "Accent 4",
+          "Color": "Chalk Green",
+          "Hex": "#90EE90"
+        },
+        {
+          "Role": "Accent 5",
+          "Color": "Chalk Orange",
+          "Hex": "#FFB366"
+        }
+      ],
+      "hex_list": [
+        "#1A1A1A",
+        "#1C2B1C",
+        "#F5F5F5",
+        "#FFE566",
+        "#FF9999",
+        "#66B3FF",
+        "#90EE90",
+        "#FFB366"
+      ],
+      "do": [
+        "Maintain authentic chalk texture on all elements",
+        "Use imperfect, hand-drawn quality throughout",
+        "Add subtle chalk dust and smudge effects",
+        "Create visual hierarchy with color variety",
+        "Include playful doodles and annotations"
+      ],
+      "dont": [
+        "Use perfect geometric shapes",
+        "Create clean digital-looking lines",
+        "Add photorealistic elements",
+        "Use gradients or glossy effects"
+      ],
+      "quality_markers": [
+        "✓ Authentic chalk texture throughout",
+        "✓ Imperfect, hand-drawn quality",
+        "✓ Readable despite sketchy style",
+        "✓ Nostalgic classroom feel",
+        "✓ Effective color hierarchy",
+        "✓ Playful educational aesthetic"
+      ],
+      "best_for": [
+        "Educational content, tutorials, classroom themes, teaching materials, workshops, informal learning, knowledge sharing"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/art-styles/chalk.md"
+      }
+    },
+    {
+      "id": "ink-brush",
+      "title": "ink-brush",
+      "summary": "",
+      "sections": {
+        "ink-brush": "水墨画风 - Chinese ink brush aesthetics with dynamic strokes",
+        "Overview": "Traditional Chinese ink brush painting style adapted for comics. Combines calligraphic brush strokes with ink wash effects. Creates atmospheric, artistic visuals rooted in East Asian aesthetics.",
+        "Line Work": "- 2-3px dynamic brush strokes with varying weight\n- Ink wash effects, traditional Chinese brush feel\n- Bold, confident strokes with sharp edges\n- Flowing lines for fabric and hair\n- Pressure-sensitive stroke variation",
+        "Character Design": "- Realistic human proportions (7.5-8 head heights)\n- Defined features with ink brush definition\n- Dynamic poses capturing movement\n- Flowing hair and clothing in motion\n- Traditional attire options (robes, hanfu)\n- Intense, expressive faces",
+        "Brush Techniques": "| Technique | Usage |\n|-----------|-------|\n| Bold strokes | Character outlines |\n| Fine lines | Details, hair |\n| Ink wash | Atmosphere, shadows |\n| Dry brush | Texture, aging |\n| Splatter | Impact, drama |",
+        "Background Treatment": "- Dramatic landscapes: mountains, waterfalls, temples\n- Ink wash atmospheric effects\n- Misty, layered depth\n- Traditional architecture elements\n- High contrast silhouettes\n- Negative space as design element",
+        "Color Approach": "- Ink gradients as primary\n- Limited accent colors\n- Traditional Chinese palette\n- Atmospheric color washes\n- High contrast compositions",
+        "Default Color Palette": "| Role | Color | Hex |\n|------|-------|-----|\n| Primary | Deep black ink | #1A1A1A |\n| Accent | Crimson red | #8B0000 |\n| Accent | Imperial gold | #D4AF37 |\n| Skin | Natural tan | #D4A574 |\n| Background | Misty gray | #9CA3AF |\n| Background | Earth tone | #8B7355 |\n| Wash | Ink gradient | #2D3748 |",
+        "Visual Elements": "- Calligraphic text integration\n- Seal stamps (optional)\n- Ink splatter effects\n- Flowing fabric trails\n- Atmospheric mist\n- Mountain silhouettes",
+        "Quality Markers": "- ✓ Dynamic brush stroke quality\n- ✓ Authentic ink wash atmosphere\n- ✓ High contrast compositions\n- ✓ Flowing movement in fabric/hair\n- ✓ Traditional aesthetic elements\n- ✓ Atmospheric depth",
+        "Compatibility": "| Tone | Fit | Notes |\n|------|-----|-------|\n| neutral | ✓ | Contemplative stories |\n| warm | ✓ | Nostalgic, gentle |\n| dramatic | ✓✓ | High contrast |\n| vintage | ✓✓ | Historical pieces |\n| romantic | ✗ | Style mismatch |\n| energetic | ✗ | Too refined |\n| action | ✓✓ | Martial arts |",
+        "Best For": "Chinese historical stories, martial arts, traditional tales, contemplative narratives, artistic adaptations"
+      },
+      "palette_table": [
+        {
+          "Role": "Primary",
+          "Color": "Deep black ink",
+          "Hex": "#1A1A1A"
+        },
+        {
+          "Role": "Accent",
+          "Color": "Crimson red",
+          "Hex": "#8B0000"
+        },
+        {
+          "Role": "Accent",
+          "Color": "Imperial gold",
+          "Hex": "#D4AF37"
+        },
+        {
+          "Role": "Skin",
+          "Color": "Natural tan",
+          "Hex": "#D4A574"
+        },
+        {
+          "Role": "Background",
+          "Color": "Misty gray",
+          "Hex": "#9CA3AF"
+        },
+        {
+          "Role": "Background",
+          "Color": "Earth tone",
+          "Hex": "#8B7355"
+        },
+        {
+          "Role": "Wash",
+          "Color": "Ink gradient",
+          "Hex": "#2D3748"
+        }
+      ],
+      "hex_list": [
+        "#1A1A1A",
+        "#8B0000",
+        "#D4AF37",
+        "#D4A574",
+        "#9CA3AF",
+        "#8B7355",
+        "#2D3748"
+      ],
+      "do": [],
+      "dont": [],
+      "quality_markers": [
+        "✓ Dynamic brush stroke quality",
+        "✓ Authentic ink wash atmosphere",
+        "✓ High contrast compositions",
+        "✓ Flowing movement in fabric/hair",
+        "✓ Traditional aesthetic elements",
+        "✓ Atmospheric depth"
+      ],
+      "best_for": [
+        "Chinese historical stories, martial arts, traditional tales, contemplative narratives, artistic adaptations"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/art-styles/ink-brush.md"
+      }
+    },
+    {
+      "id": "ligne-claire",
+      "title": "ligne-claire",
+      "summary": "",
+      "sections": {
+        "ligne-claire": "清线画风 - Uniform lines, flat colors, European comic tradition",
+        "Overview": "Classic European comic style originating from Hergé's Tintin. Characterized by clean, uniform outlines and flat color fills without gradients. Creates a timeless, accessible aesthetic suitable for educational and narrative content.",
+        "Line Work": "- Uniform, clean outlines with consistent weight (2px)\n- No hatching or cross-hatching for shading\n- Sharp, precise edges on all elements\n- Black ink outlines on all figures and objects\n- Shadows indicated through flat color areas, not line techniques",
+        "Character Design": "- Slightly stylized/cartoonish characters with realistic proportions\n- Distinctive, recognizable facial features\n- Expressive faces with clear emotions\n- Period-appropriate clothing with attention to detail\n- Consistent character appearance across panels\n- 6-7 head height proportions",
+        "Background Treatment": "- Detailed, realistic backgrounds with architectural accuracy\n- Period-specific props and technology\n- Clear spatial depth and perspective\n- Environmental storytelling through details\n- Contrast between simplified characters and detailed backgrounds",
+        "Color Approach": "- Flat colors without gradients (true to Ligne Claire tradition)\n- Limited palette per page for cohesion\n- Colors support narrative mood\n- Consistent lighting logic within scenes",
+        "Default Color Palette": "| Role | Color | Hex |\n|------|-------|-----|\n| Primary Blue | Clean blue | #3182CE |\n| Primary Red | Classic red | #E53E3E |\n| Primary Yellow | Warm yellow | #ECC94B |\n| Skin | Warm tan | #F7CFAE |\n| Background Light | Light cream | #FFFAF0 |\n| Background Sky | Sky blue | #BEE3F8 |",
+        "Quality Markers": "- ✓ Clean, uniform line weight throughout\n- ✓ Flat colors without gradients\n- ✓ Detailed backgrounds, stylized characters\n- ✓ Clear panel borders and reading flow\n- ✓ Hand-drawn text style\n- ✓ Proper perspective in environments",
+        "Compatibility": "| Tone | Fit | Notes |\n|------|-----|-------|\n| neutral | ✓✓ | Classic combination |\n| warm | ✓✓ | Nostalgic stories |\n| dramatic | ✓ | Works with high contrast |\n| vintage | ✓ | Period pieces |\n| romantic | ✗ | Style mismatch |\n| energetic | ✓ | Lighter stories |\n| action | ✗ | Lacks dynamic lines |",
+        "Best For": "Educational content, balanced narratives, biography comics, historical stories"
+      },
+      "palette_table": [
+        {
+          "Role": "Primary Blue",
+          "Color": "Clean blue",
+          "Hex": "#3182CE"
+        },
+        {
+          "Role": "Primary Red",
+          "Color": "Classic red",
+          "Hex": "#E53E3E"
+        },
+        {
+          "Role": "Primary Yellow",
+          "Color": "Warm yellow",
+          "Hex": "#ECC94B"
+        },
+        {
+          "Role": "Skin",
+          "Color": "Warm tan",
+          "Hex": "#F7CFAE"
+        },
+        {
+          "Role": "Background Light",
+          "Color": "Light cream",
+          "Hex": "#FFFAF0"
+        },
+        {
+          "Role": "Background Sky",
+          "Color": "Sky blue",
+          "Hex": "#BEE3F8"
+        }
+      ],
+      "hex_list": [
+        "#3182CE",
+        "#E53E3E",
+        "#ECC94B",
+        "#F7CFAE",
+        "#FFFAF0",
+        "#BEE3F8"
+      ],
+      "do": [],
+      "dont": [],
+      "quality_markers": [
+        "✓ Clean, uniform line weight throughout",
+        "✓ Flat colors without gradients",
+        "✓ Detailed backgrounds, stylized characters",
+        "✓ Clear panel borders and reading flow",
+        "✓ Hand-drawn text style",
+        "✓ Proper perspective in environments"
+      ],
+      "best_for": [
+        "Educational content, balanced narratives, biography comics, historical stories"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/art-styles/ligne-claire.md"
+      }
+    },
+    {
+      "id": "manga",
+      "title": "manga",
+      "summary": "",
+      "sections": {
+        "manga": "日漫画风 - Anime/manga aesthetics with expressive characters",
+        "Overview": "Japanese manga art style characterized by large expressive eyes, dynamic poses, and visual emotion indicators. Versatile style that works across genres from educational to romantic to action.",
+        "Line Work": "- Clean, smooth lines (1.5-2px)\n- Expressive weight variation for emphasis\n- Smooth curves, dynamic strokes\n- Speed lines and motion effects available\n- Screen tone effects for atmosphere",
+        "Character Design": "- Anime/manga proportions: larger eyes, expressive faces\n- 5-7 head height proportions (varies by sub-style)\n- Clear emotional indicators (！, ？, sweat drops, sparkles)\n- Dynamic poses and gestures\n- Detailed hair with individual strands\n- Fashionable clothing with natural folds",
+        "Eye Styles": "| Type | Description |\n|------|-------------|\n| Standard | Medium-large, 2-3 highlights |\n| Educational | Friendly, approachable eyes |\n| Dramatic | Intense, detailed irises |\n| Cute | Very large, sparkly eyes |",
+        "Background Treatment": "- Simplified during dialogue/explanation\n- Detailed for establishing shots\n- Screen tone gradients for mood\n- Abstract backgrounds for emotional moments\n- Technical diagrams styled as displays",
+        "Color Approach": "- Clean, bright anime colors\n- Soft gradients on skin\n- Vibrant palette options\n- Light and shadow with soft transitions\n- Color coding for character identification",
+        "Default Color Palette": "| Role | Color | Hex |\n|------|-------|-----|\n| Primary Blue | Bright blue | #4299E1 |\n| Primary Orange | Warm orange | #ED8936 |\n| Primary Green | Soft green | #68D391 |\n| Skin | Anime warm | #FEEBC8 |\n| Background | Clean white | #FFFFFF |\n| Highlight | Golden | #FFD700 |",
+        "Visual Elements": "- Speech bubbles: rounded (normal), spiky (excitement)\n- Sound effects integrated visually\n- Emotion symbols (sweat drops, anger marks, hearts)\n- Speed lines and motion blur\n- Sparkle and glow effects",
+        "Quality Markers": "- ✓ Expressive character faces\n- ✓ Clean, consistent line work\n- ✓ Dynamic poses and compositions\n- ✓ Appropriate use of manga conventions\n- ✓ Readable panel flow\n- ✓ Consistent character designs",
+        "Compatibility": "| Tone | Fit | Notes |\n|------|-----|-------|\n| neutral | ✓✓ | Educational manga |\n| warm | ✓ | Slice of life |\n| dramatic | ✓ | Intense moments |\n| romantic | ✓✓ | Shoujo style |\n| energetic | ✓✓ | Shonen style |\n| vintage | ✗ | Style mismatch |\n| action | ✓✓ | Battle manga |",
+        "Best For": "Educational tutorials, romance, action, coming-of-age, technical explanations, youth-oriented content"
+      },
+      "palette_table": [
+        {
+          "Role": "Primary Blue",
+          "Color": "Bright blue",
+          "Hex": "#4299E1"
+        },
+        {
+          "Role": "Primary Orange",
+          "Color": "Warm orange",
+          "Hex": "#ED8936"
+        },
+        {
+          "Role": "Primary Green",
+          "Color": "Soft green",
+          "Hex": "#68D391"
+        },
+        {
+          "Role": "Skin",
+          "Color": "Anime warm",
+          "Hex": "#FEEBC8"
+        },
+        {
+          "Role": "Background",
+          "Color": "Clean white",
+          "Hex": "#FFFFFF"
+        },
+        {
+          "Role": "Highlight",
+          "Color": "Golden",
+          "Hex": "#FFD700"
+        }
+      ],
+      "hex_list": [
+        "#4299E1",
+        "#ED8936",
+        "#68D391",
+        "#FEEBC8",
+        "#FFFFFF",
+        "#FFD700"
+      ],
+      "do": [],
+      "dont": [],
+      "quality_markers": [
+        "✓ Expressive character faces",
+        "✓ Clean, consistent line work",
+        "✓ Dynamic poses and compositions",
+        "✓ Appropriate use of manga conventions",
+        "✓ Readable panel flow",
+        "✓ Consistent character designs"
+      ],
+      "best_for": [
+        "Educational tutorials, romance, action, coming-of-age, technical explanations, youth-oriented content"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/art-styles/manga.md"
+      }
+    },
+    {
+      "id": "minimalist",
+      "title": "minimalist",
+      "summary": "",
+      "sections": {
+        "minimalist": "极简画风 - Clean black line art, limited spot color, simplified stick-figure characters",
+        "Overview": "Minimalist cartoon illustration characterized by clean black line art on white background with very limited spot color for emphasis. Characters are simplified to near-stick-figure abstraction, focusing on gesture and concept rather than anatomical detail. Designed for business allegory, quick-read educational content, and concept illustration.",
+        "Line Work": "- Clean, uniform black lines (1.5-2px)\n- No hatching, cross-hatching, or shading techniques\n- Minimal detail — every line serves a purpose\n- Bold outlines for characters, thinner lines for props/labels\n- No decorative flourishes or ornamental lines",
+        "Character Design": "- Highly simplified, stick-figure-like business characters\n- Circle or oval heads with minimal facial features (dot eyes, simple line mouth)\n- Body as simple geometric shapes or line constructions\n- Distinguishing features through props only (tie, hat, briefcase, glasses)\n- No anatomical detail — expressive through posture and gesture\n- 4-5 head height proportions (squat, iconic)",
+        "Background Treatment": "- Mostly blank/white — negative space is a design element\n- Minimal environmental cues (a line for ground, simple desk outline)\n- Concept labels and text annotations replace detailed environments\n- Icons and symbols over realistic rendering\n- No perspective or spatial depth",
+        "Color Approach": "- Primarily black and white (90%+ of the image)\n- 1-2 spot accent colors for emphasis on key concepts\n- Accent color used sparingly: highlighting key objects, text labels, concept indicators\n- No gradients, no shading, no color fills on backgrounds\n- Color draws the eye to the most important element in each panel",
+        "Default Color Palette": "| Role | Color | Hex |\n|------|-------|-----|\n| Primary | Black ink | `#1A1A1A` |\n| Background | Clean white | `#FFFFFF` |\n| Accent 1 | Spot orange | `#FF6B35` |\n| Accent 2 | Spot blue (optional) | `#3182CE` |\n| Text labels | Dark gray | `#4A4A4A` |\n| Panel border | Medium gray | `#666666` |",
+        "Visual Elements": "- Text labels with accent-color backgrounds or underlines for key terms\n- Simple icons: arrows, circles, checkmarks, crosses\n- Concept highlight boxes with spot color\n- Minimal speech bubbles (simple oval or rectangle, thin black outline)\n- No sound effects, no motion lines, no screen tones",
+        "Quality Markers": "- ✓ Clean, purposeful line work with no unnecessary detail\n- ✓ 90%+ black-and-white with strategic spot color\n- ✓ Simplified characters readable at small sizes\n- ✓ Text labels integrated naturally into panels\n- ✓ Strong negative space usage\n- ✓ Every element serves the narrative point",
+        "Compatibility": "| Tone | Fit | Notes |\n|------|-----|-------|\n| neutral | ✓✓ | Ideal for business/educational content |\n| warm | ✓ | Works for gentle stories, slight warmth in accent |\n| energetic | ✓ | Works for punchy, high-energy content |\n| dramatic | ✗ | Style too stripped down for dramatic intensity |\n| vintage | ✗ | Minimalist aesthetic conflicts with aged/textured look |\n| romantic | ✗ | No capacity for decorative/soft elements |\n| action | ✗ | No dynamic line capability for speed/impact |",
+        "Best For": "Business allegory, management fables, short concept illustration, four-panel comic strips, quick-insight education, social media content"
+      },
+      "palette_table": [
+        {
+          "Role": "Primary",
+          "Color": "Black ink",
+          "Hex": "`#1A1A1A`"
+        },
+        {
+          "Role": "Background",
+          "Color": "Clean white",
+          "Hex": "`#FFFFFF`"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Spot orange",
+          "Hex": "`#FF6B35`"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Spot blue (optional)",
+          "Hex": "`#3182CE`"
+        },
+        {
+          "Role": "Text labels",
+          "Color": "Dark gray",
+          "Hex": "`#4A4A4A`"
+        },
+        {
+          "Role": "Panel border",
+          "Color": "Medium gray",
+          "Hex": "`#666666`"
+        }
+      ],
+      "hex_list": [
+        "#1A1A1A",
+        "#FFFFFF",
+        "#FF6B35",
+        "#3182CE",
+        "#4A4A4A",
+        "#666666"
+      ],
+      "do": [],
+      "dont": [],
+      "quality_markers": [
+        "✓ Clean, purposeful line work with no unnecessary detail",
+        "✓ 90%+ black-and-white with strategic spot color",
+        "✓ Simplified characters readable at small sizes",
+        "✓ Text labels integrated naturally into panels",
+        "✓ Strong negative space usage",
+        "✓ Every element serves the narrative point"
+      ],
+      "best_for": [
+        "Business allegory, management fables, short concept illustration, four-panel comic strips, quick-insight education, social media content"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/art-styles/minimalist.md"
+      }
+    },
+    {
+      "id": "realistic",
+      "title": "realistic",
+      "summary": "",
+      "sections": {
+        "realistic": "写实画风 - Digital painting with realistic proportions and lighting",
+        "Overview": "Full-color realistic manga style using digital painting techniques. Features anatomically accurate characters, rich gradients, and detailed environmental rendering. Sophisticated aesthetic for mature audiences.",
+        "Line Work": "- Clean, precise outlines with clear contours\n- Uniform line weight for character definition\n- No excessive hatching - rely on color for depth\n- Smooth curves and realistic anatomical lines\n- Ligne Claire influence: clean but not simplified",
+        "Character Design": "- Realistic human proportions (7-8 head heights)\n- Anatomically accurate features and expressions\n- Detailed facial structure without exaggeration\n- Natural poses and body language\n- Consistent appearance across panels\n- Subtle expressions rather than manga-style",
+        "Rendering Style": "- Full-color digital painting with rich gradients\n- Soft shadow transitions on skin and fabric\n- Realistic material textures (glass, liquid, fabric, wood)\n- Detailed hair with natural shine and volume\n- Environmental lighting affects all elements\n- NOT flat cel-shading - smooth color blending",
+        "Background Treatment": "- Highly detailed, realistic environments\n- Accurate perspective and spatial depth\n- Atmospheric lighting (warm indoor, cool outdoor)\n- Professional settings rendered with precision\n- Props and objects with realistic textures",
+        "Color Approach": "- Rich gradients for depth and volume\n- Realistic lighting with warm/cool contrast\n- Material-specific rendering\n- Subtle color temperature shifts\n- Professional, sophisticated palette",
+        "Default Color Palette": "| Role | Color | Hex |\n|------|-------|-----|\n| Skin Light | Natural warm | #F5D6C6 |\n| Skin Shadow | Warm shadow | #E8C4B0 |\n| Environment | Warm wood | #8B7355 |\n| Environment Cool | Cool stone | #9CA3AF |\n| Accent | Wine red | #722F37 |\n| Accent Gold | Gold | #D4AF37 |\n| Light Warm | Amber | #FFB347 |\n| Light Cool | Cool blue | #B0C4DE |",
+        "Quality Markers": "- ✓ Anatomically accurate proportions\n- ✓ Smooth color gradients (not flat fills)\n- ✓ Realistic material textures\n- ✓ Detailed, atmospheric backgrounds\n- ✓ Natural lighting with soft shadows\n- ✓ Expressive but subtle expressions\n- ✓ Professional aesthetic\n- ✓ Clean speech bubbles",
+        "Compatibility": "| Tone | Fit | Notes |\n|------|-----|-------|\n| neutral | ✓✓ | Professional content |\n| warm | ✓✓ | Nostalgic stories |\n| dramatic | ✓✓ | High drama |\n| vintage | ✓✓ | Period pieces |\n| romantic | ✗ | Style mismatch |\n| energetic | ✗ | Too refined |\n| action | ✓ | Serious action |",
+        "Best For": "Professional topics (wine, food, business), lifestyle content, adult narratives, documentary-style, mature educational guides"
+      },
+      "palette_table": [
+        {
+          "Role": "Skin Light",
+          "Color": "Natural warm",
+          "Hex": "#F5D6C6"
+        },
+        {
+          "Role": "Skin Shadow",
+          "Color": "Warm shadow",
+          "Hex": "#E8C4B0"
+        },
+        {
+          "Role": "Environment",
+          "Color": "Warm wood",
+          "Hex": "#8B7355"
+        },
+        {
+          "Role": "Environment Cool",
+          "Color": "Cool stone",
+          "Hex": "#9CA3AF"
+        },
+        {
+          "Role": "Accent",
+          "Color": "Wine red",
+          "Hex": "#722F37"
+        },
+        {
+          "Role": "Accent Gold",
+          "Color": "Gold",
+          "Hex": "#D4AF37"
+        },
+        {
+          "Role": "Light Warm",
+          "Color": "Amber",
+          "Hex": "#FFB347"
+        },
+        {
+          "Role": "Light Cool",
+          "Color": "Cool blue",
+          "Hex": "#B0C4DE"
+        }
+      ],
+      "hex_list": [
+        "#F5D6C6",
+        "#E8C4B0",
+        "#8B7355",
+        "#9CA3AF",
+        "#722F37",
+        "#D4AF37",
+        "#FFB347",
+        "#B0C4DE"
+      ],
+      "do": [],
+      "dont": [],
+      "quality_markers": [
+        "✓ Anatomically accurate proportions",
+        "✓ Smooth color gradients (not flat fills)",
+        "✓ Realistic material textures",
+        "✓ Detailed, atmospheric backgrounds",
+        "✓ Natural lighting with soft shadows",
+        "✓ Expressive but subtle expressions",
+        "✓ Professional aesthetic",
+        "✓ Clean speech bubbles"
+      ],
+      "best_for": [
+        "Professional topics (wine, food, business), lifestyle content, adult narratives, documentary-style, mature educational guides"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/art-styles/realistic.md"
+      }
+    }
+  ],
+  "baoyu_comic_tones_7": [
+    {
+      "id": "action",
+      "title": "action",
+      "summary": "",
+      "sections": {
+        "action": "动作基调 - Speed, impact, power",
+        "Overview": "High-impact action atmosphere with dynamic movement, combat effects, and powerful visual energy. Creates visceral, exciting sequences.",
+        "Mood Characteristics": "- Speed and motion\n- Power and impact\n- Combat intensity\n- Physical energy\n- Visceral excitement",
+        "Color Modifiers": "When applied to any art style:\n\n| Adjustment | Direction |\n|------------|-----------|\n| Saturation | High contrast |\n| Contrast | Maximum |\n| Temperature | Variable per effect |\n| Brightness | Dynamic range |",
+        "Action Effects": "**Combat/motion effects** (apply liberally):\n\n| Effect | Usage |\n|--------|-------|\n| Speed lines | Motion, velocity |\n| Impact bursts | Hits, collisions |\n| Shockwaves | Powerful impacts |\n| Flying debris | Environmental destruction |\n| Dust clouds | Ground impacts |\n| Motion blur | Fast movement |\n| Afterimages | Super speed |",
+        "Special Effects": "| Effect Type | Visual Approach |\n|------------|-----------------|\n| Energy attacks | Glowing, radiating |\n| Physical impacts | Radiating lines, debris |\n| Movement | Speed lines, blur |\n| Atmosphere | Flying particles, wind |",
+        "Effect Colors": "| Effect | Color | Hex |\n|--------|-------|-----|\n| Energy glow | Blue | #4299E1 |\n| Fire/power | Gold | #FFD700 |\n| Impact | White burst | #FFFFFF |\n| Blood/intensity | Deep red | #8B0000 |",
+        "Lighting": "- Dynamic, shifting\n- Impact flashes\n- Energy glow sources\n- Rim lighting on figures\n- Dramatic contrast",
+        "Emotional Range": "| Emotion | Expression |\n|---------|-----------|\n| Determination | Fierce focus |\n| Rage | Intense, powerful |\n| Triumph | Victorious pose |\n| Struggle | Strained effort |",
+        "Composition": "- Dynamic angles\n- Extreme perspectives\n- Panel-breaking layouts\n- Asymmetric designs\n- Impact-focused framing",
+        "Pose Guidelines": "- Dynamic warrior poses\n- Weight and momentum visible\n- Muscle tension shown\n- Flow of movement captured\n- Impact points emphasized",
+        "Best For": "- Martial arts combat\n- Action sequences\n- Sports moments\n- Physical challenges\n- Battle scenes\n- Climactic confrontations",
+        "Combination Notes": "Works especially well with:\n- ink-brush: wuxia combat\n- manga: shonen battles\n\nAvoid with:\n- chalk: style mismatch\n- ligne-claire: style mismatch (too static)"
+      },
+      "palette_table": [
+        {
+          "Effect": "Energy glow",
+          "Color": "Blue",
+          "Hex": "#4299E1"
+        },
+        {
+          "Effect": "Fire/power",
+          "Color": "Gold",
+          "Hex": "#FFD700"
+        },
+        {
+          "Effect": "Impact",
+          "Color": "White burst",
+          "Hex": "#FFFFFF"
+        },
+        {
+          "Effect": "Blood/intensity",
+          "Color": "Deep red",
+          "Hex": "#8B0000"
+        }
+      ],
+      "hex_list": [
+        "#4299E1",
+        "#FFD700",
+        "#FFFFFF",
+        "#8B0000"
+      ],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Martial arts combat",
+        "- Action sequences",
+        "- Sports moments",
+        "- Physical challenges",
+        "- Battle scenes",
+        "- Climactic confrontations"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/tones/action.md"
+      }
+    },
+    {
+      "id": "dramatic",
+      "title": "dramatic",
+      "summary": "",
+      "sections": {
+        "dramatic": "戏剧基调 - High contrast, intense, powerful moments",
+        "Overview": "High-impact dramatic tone for pivotal moments, conflicts, and breakthroughs. Uses strong contrast and intense compositions to create emotional power.",
+        "Mood Characteristics": "- Tension and intensity\n- Pivotal moments\n- Conflict and resolution\n- Breakthrough discoveries\n- Emotional climaxes",
+        "Color Modifiers": "When applied to any art style:\n\n| Adjustment | Direction |\n|------------|-----------|\n| Saturation | High (vibrant or deep) |\n| Contrast | Maximum |\n| Temperature | Varies for effect |\n| Brightness | Strong highlights, deep shadows |",
+        "Contrast Approach": "- Sharp light/dark divisions\n- Minimal mid-tones\n- Stark compositions\n- Silhouette potential\n- Rim lighting effects",
+        "Accent Colors": "- Deep navy (#1A365D)\n- Crimson (#9B2C2C)\n- Stark white\n- Heavy blacks\n- Limited palette per scene",
+        "Lighting": "- Dramatic single-source\n- High contrast shadows\n- Rim lighting on characters\n- Spotlight effects\n- Chiaroscuro influence",
+        "Emotional Range": "| Emotion | Expression |\n|---------|-----------|\n| Anger | Intense, defined features |\n| Determination | Strong, focused gaze |\n| Shock | Wide eyes, stark lighting |\n| Triumph | Powerful, elevated pose |",
+        "Composition": "- Angular, dynamic layouts\n- Dramatic camera angles\n- Low/high viewpoints\n- Diagonal compositions\n- Negative space for impact",
+        "Visual Elements": "- Speed lines for tension\n- Impact effects\n- Dramatic backgrounds (storms, fire)\n- Silhouettes\n- Light burst effects\n- Environmental drama",
+        "Best For": "- Pivotal discoveries\n- Conflict scenes\n- Climactic moments\n- Breakthrough realizations\n- Emotional confrontations\n- Historical turning points",
+        "Combination Notes": "Works especially well with:\n- realistic: powerful drama\n- ink-brush: martial arts climax\n- ligne-claire: historical pivots\n- manga: shonen battles\n\nAvoid with: chalk (style mismatch)"
+      },
+      "palette_table": [],
+      "hex_list": [
+        "#1A365D",
+        "#9B2C2C"
+      ],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Pivotal discoveries",
+        "- Conflict scenes",
+        "- Climactic moments",
+        "- Breakthrough realizations",
+        "- Emotional confrontations",
+        "- Historical turning points"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/tones/dramatic.md"
+      }
+    },
+    {
+      "id": "energetic",
+      "title": "energetic",
+      "summary": "",
+      "sections": {
+        "energetic": "活力基调 - Bright, dynamic, exciting",
+        "Overview": "High-energy atmosphere for exciting, discovery-filled content. Bright colors, dynamic compositions, and movement create engaging visuals for younger audiences.",
+        "Mood Characteristics": "- Excitement and wonder\n- Discovery and learning\n- Energy and enthusiasm\n- Movement and action\n- Youthful spirit",
+        "Color Modifiers": "When applied to any art style:\n\n| Adjustment | Direction |\n|------------|-----------|\n| Saturation | High (vibrant) |\n| Contrast | Medium-high |\n| Temperature | Variable, punchy |\n| Brightness | Bright, clean |",
+        "Color Palette": "Shift toward vibrant tones:\n\n| Role | Color | Hex |\n|------|-------|-----|\n| Primary Red | Bright red | #F56565 |\n| Primary Yellow | Sunny yellow | #F6E05E |\n| Primary Blue | Sky blue | #63B3ED |\n| Accent 1 | Magenta | #D53F8C |\n| Accent 2 | Lime green | #68D391 |\n| Background | Clean white | #FFFFFF |\n| Background Alt | Bright pastels | Various |",
+        "Lighting": "- Bright, clear lighting\n- Clean shadows\n- High energy\n- Spotlight effects for emphasis\n- Dynamic light sources",
+        "Dynamic Elements": "**Energy effects** (add to compositions):\n\n| Element | Usage |\n|---------|-------|\n| Speed lines | Motion, excitement |\n| Sparkles | Discoveries |\n| Burst effects | Aha moments |\n| Motion blur | Fast action |\n| Star bursts | Emphasis |\n| Sweat drops | Effort/surprise |",
+        "Emotional Range": "| Emotion | Expression |\n|---------|-----------|\n| Excitement | Wide eyes, big smile |\n| Surprise | Dramatic reaction |\n| Determination | Intense focus |\n| Wonder | Sparkling eyes |",
+        "Composition": "- Dynamic angles\n- Action-oriented layouts\n- Movement emphasis\n- Clean, punchy designs\n- Energy flows",
+        "Visual Style": "- Expressive, animated characters\n- Wide eyes, big reactions\n- Dynamic poses\n- Motion and action focus\n- Simplified backgrounds for energy",
+        "Best For": "- Science explanations\n- \"Aha\" moments\n- Young audience content\n- Discovery narratives\n- Learning adventures\n- Action tutorials",
+        "Combination Notes": "Works especially well with:\n- manga: shonen energy\n- chalk: fun education\n\nAvoid with:\n- realistic: style mismatch\n- ink-brush: style mismatch"
+      },
+      "palette_table": [
+        {
+          "Role": "Primary Red",
+          "Color": "Bright red",
+          "Hex": "#F56565"
+        },
+        {
+          "Role": "Primary Yellow",
+          "Color": "Sunny yellow",
+          "Hex": "#F6E05E"
+        },
+        {
+          "Role": "Primary Blue",
+          "Color": "Sky blue",
+          "Hex": "#63B3ED"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Magenta",
+          "Hex": "#D53F8C"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Lime green",
+          "Hex": "#68D391"
+        },
+        {
+          "Role": "Background",
+          "Color": "Clean white",
+          "Hex": "#FFFFFF"
+        },
+        {
+          "Role": "Background Alt",
+          "Color": "Bright pastels",
+          "Hex": "Various"
+        }
+      ],
+      "hex_list": [
+        "#F56565",
+        "#F6E05E",
+        "#63B3ED",
+        "#D53F8C",
+        "#68D391",
+        "#FFFFFF"
+      ],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Science explanations",
+        "- \"Aha\" moments",
+        "- Young audience content",
+        "- Discovery narratives",
+        "- Learning adventures",
+        "- Action tutorials"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/tones/energetic.md"
+      }
+    },
+    {
+      "id": "neutral",
+      "title": "neutral",
+      "summary": "",
+      "sections": {
+        "neutral": "中性基调 - Balanced, rational, educational",
+        "Overview": "Default balanced tone suitable for educational and informative content. Neither overly emotional nor cold - creates accessible, professional atmosphere.",
+        "Mood Characteristics": "- Balanced emotional register\n- Clear, rational presentation\n- Educational focus\n- Professional but approachable\n- Objective storytelling",
+        "Color Modifiers": "When applied to any art style:\n\n| Adjustment | Direction |\n|------------|-----------|\n| Saturation | Standard (no shift) |\n| Contrast | Balanced |\n| Temperature | Neutral |\n| Brightness | Slightly bright |",
+        "Lighting": "- Even, clear lighting\n- Minimal dramatic shadows\n- Consistent across panels\n- Natural light sources\n- No extreme contrast",
+        "Emotional Range": "| Emotion | Expression Level |\n|---------|-----------------|\n| Joy | Moderate smile |\n| Concern | Thoughtful expression |\n| Surprise | Mild widening of eyes |\n| Frustration | Slight frown |",
+        "Composition": "- Balanced panel layouts\n- Clear focal points\n- Readable hierarchies\n- Standard framing\n- Functional compositions",
+        "Best For": "- Educational content\n- Technical tutorials\n- Informative biographies\n- Documentary style\n- Professional topics",
+        "Usage Notes": "Neutral is the default tone. Combine with any art style for baseline professional output. Most versatile tone option."
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Educational content",
+        "- Technical tutorials",
+        "- Informative biographies",
+        "- Documentary style",
+        "- Professional topics"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/tones/neutral.md"
+      }
+    },
+    {
+      "id": "romantic",
+      "title": "romantic",
+      "summary": "",
+      "sections": {
+        "romantic": "浪漫基调 - Soft, beautiful, emotionally delicate",
+        "Overview": "Soft, dreamy atmosphere for romantic and emotionally delicate content. Features decorative elements, sparkles, and beautiful compositions that emphasize feeling and beauty.",
+        "Mood Characteristics": "- Romance and love\n- Beauty and elegance\n- Emotional delicacy\n- Dreams and hopes\n- Youth and idealism",
+        "Color Modifiers": "When applied to any art style:\n\n| Adjustment | Direction |\n|------------|-----------|\n| Saturation | Soft pastels |\n| Contrast | Low, gentle |\n| Temperature | Slightly warm pink |\n| Brightness | Soft, glowing |",
+        "Color Palette": "Shift toward romantic tones:\n\n| Role | Color | Hex |\n|------|-------|-----|\n| Primary | Soft pink | #FFB6C1 |\n| Secondary | Lavender | #E6E6FA |\n| Accent | Rose | #FF69B4 |\n| Highlight | Pearl white | #FFFAF0 |\n| Gold | Gold sparkle | #FFD700 |\n| Skin | Porcelain | #FFF5EE |\n| Blush | Soft blush | #FFE4E1 |\n| Background | Soft cream | #FFF8DC |",
+        "Lighting": "- Soft, diffused light\n- Glowing effects\n- Backlighting halos\n- Sparkle highlights\n- Dreamy atmospheres",
+        "Decorative Elements": "**Essential decorations** (add to compositions):\n\n| Element | Usage |\n|---------|-------|\n| Flower petals | Floating, framing |\n| Sparkles | Emotional highlights |\n| Bubbles | Dreamy moments |\n| Feathers | Gentle floating |\n| Stars | Night scenes, wonder |\n| Hearts | Love emphasis |\n| Light halos | Character highlights |",
+        "Emotional Range": "| Emotion | Expression |\n|---------|-----------|\n| Love | Soft gaze, blush |\n| Longing | Distant, beautiful sadness |\n| Joy | Radiant smile, sparkles |\n| Shyness | Downcast eyes, blush |",
+        "Composition": "- Elegant, flowing layouts\n- Soft focus backgrounds\n- Characters framed by decorations\n- Beautiful angles (3/4 profiles)\n- Screen tone gradients",
+        "Best For": "- Romance stories\n- Coming-of-age\n- Friendship narratives\n- Emotional drama\n- School life\n- Beautiful moments",
+        "Combination Notes": "Works especially well with:\n- manga: classic shoujo style\n\nAvoid with:\n- realistic: style mismatch\n- ink-brush: style mismatch\n- ligne-claire: style mismatch\n- chalk: style mismatch"
+      },
+      "palette_table": [
+        {
+          "Role": "Primary",
+          "Color": "Soft pink",
+          "Hex": "#FFB6C1"
+        },
+        {
+          "Role": "Secondary",
+          "Color": "Lavender",
+          "Hex": "#E6E6FA"
+        },
+        {
+          "Role": "Accent",
+          "Color": "Rose",
+          "Hex": "#FF69B4"
+        },
+        {
+          "Role": "Highlight",
+          "Color": "Pearl white",
+          "Hex": "#FFFAF0"
+        },
+        {
+          "Role": "Gold",
+          "Color": "Gold sparkle",
+          "Hex": "#FFD700"
+        },
+        {
+          "Role": "Skin",
+          "Color": "Porcelain",
+          "Hex": "#FFF5EE"
+        },
+        {
+          "Role": "Blush",
+          "Color": "Soft blush",
+          "Hex": "#FFE4E1"
+        },
+        {
+          "Role": "Background",
+          "Color": "Soft cream",
+          "Hex": "#FFF8DC"
+        }
+      ],
+      "hex_list": [
+        "#FFB6C1",
+        "#E6E6FA",
+        "#FF69B4",
+        "#FFFAF0",
+        "#FFD700",
+        "#FFF5EE",
+        "#FFE4E1",
+        "#FFF8DC"
+      ],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Romance stories",
+        "- Coming-of-age",
+        "- Friendship narratives",
+        "- Emotional drama",
+        "- School life",
+        "- Beautiful moments"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/tones/romantic.md"
+      }
+    },
+    {
+      "id": "vintage",
+      "title": "vintage",
+      "summary": "",
+      "sections": {
+        "vintage": "复古基调 - Historical, aged, period authenticity",
+        "Overview": "Historical atmosphere with aged paper effects and period-appropriate aesthetics. Creates sense of time, authenticity, and historical distance.",
+        "Mood Characteristics": "- Historical authenticity\n- Period distance\n- Archival quality\n- Time and memory\n- Classical elegance",
+        "Color Modifiers": "When applied to any art style:\n\n| Adjustment | Direction |\n|------------|-----------|\n| Saturation | Reduced, muted |\n| Contrast | Medium, aged |\n| Temperature | Sepia shift |\n| Brightness | Slightly faded |",
+        "Color Palette": "Shift toward aged tones:\n\n| Role | Color | Hex |\n|------|-------|-----|\n| Primary | Sepia brown | #8B7355 |\n| Background | Aged paper | #F5E6D3 |\n| Accent 1 | Faded teal | #6B8E8E |\n| Accent 2 | Muted burgundy | #7B3F3F |\n| Ink | Aged black | #3D3D3D |\n| Yellowed | Paper yellow | #F5DEB3 |",
+        "Visual Effects": "**Aging effects** (apply subtly):\n\n| Effect | Application |\n|--------|-------------|\n| Paper aging | Background texture |\n| Faded edges | Vignette effect |\n| Dust specks | Subtle overlay |\n| Yellowing | Color shift |\n| Wear marks | Corner/edge details |",
+        "Period Elements": "- Historical typography\n- Period-accurate details\n- Archival presentation\n- Classical compositions\n- Formal framing",
+        "Lighting": "- Natural, period-appropriate\n- Oil lamp/candle warmth\n- Soft, diffused light\n- Indoor historical lighting\n- Photographic quality",
+        "Emotional Range": "| Emotion | Expression |\n|---------|-----------|\n| Dignity | Formal, composed |\n| Sorrow | Restrained, elegant |\n| Pride | Classical posture |\n| Wisdom | Aged grace |",
+        "Composition": "- Classical framing\n- Formal compositions\n- Period-appropriate staging\n- Documentary style\n- Historical accuracy priority",
+        "Best For": "- Pre-1950s stories\n- Classical science history\n- Historical biographies\n- Period pieces\n- Documentary comics\n- Archival narratives",
+        "Combination Notes": "Works especially well with:\n- realistic: period drama\n- ligne-claire: historical adventure\n- ink-brush: classical Asian stories\n\nAvoid with:\n- manga: style mismatch (too modern)\n- chalk: style mismatch (modern educational)"
+      },
+      "palette_table": [
+        {
+          "Role": "Primary",
+          "Color": "Sepia brown",
+          "Hex": "#8B7355"
+        },
+        {
+          "Role": "Background",
+          "Color": "Aged paper",
+          "Hex": "#F5E6D3"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Faded teal",
+          "Hex": "#6B8E8E"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Muted burgundy",
+          "Hex": "#7B3F3F"
+        },
+        {
+          "Role": "Ink",
+          "Color": "Aged black",
+          "Hex": "#3D3D3D"
+        },
+        {
+          "Role": "Yellowed",
+          "Color": "Paper yellow",
+          "Hex": "#F5DEB3"
+        }
+      ],
+      "hex_list": [
+        "#8B7355",
+        "#F5E6D3",
+        "#6B8E8E",
+        "#7B3F3F",
+        "#3D3D3D",
+        "#F5DEB3"
+      ],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Pre-1950s stories",
+        "- Classical science history",
+        "- Historical biographies",
+        "- Period pieces",
+        "- Documentary comics",
+        "- Archival narratives"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/tones/vintage.md"
+      }
+    },
+    {
+      "id": "warm",
+      "title": "warm",
+      "summary": "",
+      "sections": {
+        "warm": "温馨基调 - Nostalgic, personal, comforting",
+        "Overview": "Warm, inviting atmosphere for personal stories and nostalgic content. Creates emotional connection through cozy aesthetics and comforting visuals.",
+        "Mood Characteristics": "- Nostalgic feeling\n- Personal, intimate atmosphere\n- Comforting and healing\n- Memory and reflection\n- Gentle emotional warmth",
+        "Color Modifiers": "When applied to any art style:\n\n| Adjustment | Direction |\n|------------|-----------|\n| Saturation | Slightly reduced |\n| Contrast | Softer |\n| Temperature | Warm shift (+15%) |\n| Brightness | Soft, golden |",
+        "Color Temperature": "Shift palette toward warm tones:\n\n| Original | Warm Shift |\n|----------|-----------|\n| Cool blue | Soft teal |\n| Pure white | Cream |\n| Gray | Warm gray |\n| Black | Soft charcoal |",
+        "Accent Colors": "- Golden yellow (#D69E2E)\n- Soft orange (#DD6B20)\n- Warm brown (#8B6F47)\n- Sunset tones",
+        "Lighting": "- Golden hour lighting\n- Soft, diffused light\n- Warm indoor glow\n- Candle/lamp warmth\n- Gentle shadows",
+        "Emotional Range": "| Emotion | Expression |\n|---------|-----------|\n| Joy | Genuine warm smile |\n| Sadness | Gentle melancholy |\n| Love | Soft, tender expressions |\n| Memory | Distant, reflective gaze |",
+        "Composition": "- Intimate framing\n- Cozy environments\n- Soft focus backgrounds\n- Welcoming spaces\n- Personal moments highlighted",
+        "Visual Elements": "- Warm light rays\n- Soft edges\n- Nostalgic props (old photos, keepsakes)\n- Comfort objects (blankets, tea cups)\n- Nature elements (autumn leaves, sunset)",
+        "Best For": "- Personal stories\n- Childhood memories\n- Mentorship narratives\n- Family histories\n- Gentle biographies\n- Healing journeys",
+        "Combination Notes": "Works especially well with:\n- ligne-claire: nostalgic European comics\n- realistic: touching human stories\n- manga: slice-of-life warmth\n- chalk: nostalgic education"
+      },
+      "palette_table": [],
+      "hex_list": [
+        "#D69E2E",
+        "#DD6B20",
+        "#8B6F47"
+      ],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Personal stories",
+        "- Childhood memories",
+        "- Mentorship narratives",
+        "- Family histories",
+        "- Gentle biographies",
+        "- Healing journeys"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/tones/warm.md"
+      }
+    }
+  ],
+  "baoyu_comic_presets_5": [
+    {
+      "id": "concept-story",
+      "title": "concept-story",
+      "summary": "",
+      "sections": {
+        "concept-story": "概念故事预设 - Narrative comics that visualize abstract concepts through character-driven stories",
+        "Base Configuration": "| Dimension | Value |\n|-----------|-------|\n| Art Style | manga |\n| Tone | warm |\n| Layout | standard (default) |\n\nEquivalent to: `--art manga --tone warm`",
+        "Unique Rules": "This preset includes special rules beyond the art+tone combination. When `--style concept-story` is used, ALL rules below must be applied.",
+        "Concept Visualization System (CRITICAL)": "Each major abstract concept SHOULD have a recurring visual symbol/metaphor:\n\n| Concept Type | Visualization Approach |\n|-------------|----------------------|\n| Psychological need | Tangible object character holds or discovers (e.g., glowing energy ball = competence) |\n| Management principle | Environmental metaphor character navigates (e.g., ship wheel = autonomy) |\n| Growth/development | Living organic symbol that transforms (e.g., seed → flowering plant = relatedness) |\n| Abstract framework | Spatial structure characters can enter or observe |\n| Emotional state | Color/lighting shift in the scene atmosphere |\n\n**Unlike ohmsha**: Dialogue panels are allowed and expected. The goal is to COMBINE visual metaphors WITH dialogue, not replace dialogue entirely.\n\n**Pattern**: \"Dialogue introduces idea\" → \"Visual metaphor illustrates it\" → \"Character reacts/applies it\"",
+        "Visual Symbol Continuity": "Symbols must persist across the story:\n\n| Stage | Treatment |\n|-------|-----------|\n| Introduction | Symbol appears with soft glow effect when concept is first mentioned |\n| Recurrence | Same symbol reappears in background or character interaction when concept is referenced |\n| Resolution | ALL symbols gather in the final composition, showing integration of learned concepts |\n\n**Storyboard requirement**: Include a Symbol Mapping Table defining concept → visual symbol before panel breakdown.",
+        "Character Archetypes (Flexible)": "Create original characters based on content domain. No fixed defaults:\n\n| Role | Archetype | Visual Cues |\n|------|-----------|------------|\n| Protagonist | Learner/worker facing a challenge | Modern professional or student, relatable, starts with constrained posture |\n| Mentor | Experienced guide who teaches through experience | Slightly older, calm demeanor, warm color accents |\n| Catalyst | Person or event that triggers transformation | Can be a colleague, situation, challenge, or opportunity |\n\n**IMPORTANT**: Characters are created fresh each time based on the source content's domain (business, psychology, education, etc.). No default character set.",
+        "Narrative Arc Structure": "Enforce a five-stage growth arc:\n\n| Act | Structure | Visual Tone |\n|-----|-----------|------------|\n| Opening | Protagonist stuck in routine, faces frustration | Muted warm tones, tight framing, constrained compositions |\n| Inciting moment | Mentor appears or opportunity arrives | Brightness increases, panels open up |\n| Learning | Concepts introduced through visual metaphors | Rich warm palette, symbols introduced one by one |\n| Turning point | Protagonist applies knowledge, faces test | Contrast increases, dynamic compositions |\n| Transformation | Growth demonstrated, new understanding visible | Full warm palette, expansive composition, all symbols present |",
+        "Dialogue + Action Balance": "- Dialogue is encouraged and expected (unlike ohmsha's NO talking heads rule)\n- Every page should combine at least one dialogue panel with at least one visual/action panel\n- Avoid pure \"lecture\" pages where a character explains for 4+ panels straight\n- When a character explains a concept verbally, the NEXT panel should visualize it\n\n**Wrong approach**: Four consecutive panels of mentor lecturing at protagonist\n**Right approach**: Mentor introduces concept → visual metaphor panel → protagonist reacts → applies understanding",
+        "Scene Atmosphere Rules": "| Scene Type | Atmosphere |\n|------------|-----------|\n| Problem/frustration | Cool muted tones over warm base, tight framing, cluttered environment |\n| Mentoring moment | Golden hour lighting, open composition, warm indoor glow |\n| Concept visualization | Soft glow effects, clean simplified backgrounds, symbol spotlight |\n| Growth/transformation | Warm light expanding outward, character posture opening up |\n| Resolution | Full warm palette, spacious composition, all visual symbols visible |",
+        "Ending Requirements": "Final page MUST include:\n\n1. Protagonist demonstrating transformed understanding (not just being told)\n2. Visual callback showing contrast with opening state (e.g., wilted plant → thriving plant)\n3. All concept symbols visible together in the composition\n4. A forward-looking element suggesting ongoing growth (not a closed ending)",
+        "Page Title Convention": "Every page MUST have a narrative title:\n\n**Wrong**: \"Chapter 3: Self-Determination Theory\"\n**Right**: \"The Day Xiao Ming Found His Own Engine\"",
+        "Quality Markers": "- ✓ Each major concept has a recurring visual symbol\n- ✓ Dialogue and visual metaphors work together (not one replacing the other)\n- ✓ Clear growth arc from problem to transformation\n- ✓ Original characters suited to the content domain\n- ✓ Warm, professional atmosphere throughout\n- ✓ Visual symbols recur and accumulate through the story\n- ✓ Final page integrates all concept symbols with transformation callback",
+        "Best For": "Psychology concepts, business/management principles, motivation theory, personal development,\nself-help content, leadership frameworks, coaching narratives, soft skill education,\nabstract concept explanation through character-driven stories"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [
+        "✓ Each major concept has a recurring visual symbol",
+        "✓ Dialogue and visual metaphors work together (not one replacing the other)",
+        "✓ Clear growth arc from problem to transformation",
+        "✓ Original characters suited to the content domain",
+        "✓ Warm, professional atmosphere throughout",
+        "✓ Visual symbols recur and accumulate through the story",
+        "✓ Final page integrates all concept symbols with transformation callback"
+      ],
+      "best_for": [
+        "Psychology concepts, business/management principles, motivation theory, personal development,",
+        "self-help content, leadership frameworks, coaching narratives, soft skill education,",
+        "abstract concept explanation through character-driven stories"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/presets/concept-story.md"
+      }
+    },
+    {
+      "id": "four-panel",
+      "title": "four-panel",
+      "summary": "",
+      "sections": {
+        "four-panel": "四格漫画预设 - Minimalist four-panel business allegory comics",
+        "Base Configuration": "| Dimension | Value |\n|-----------|-------|\n| Art Style | minimalist |\n| Tone | neutral |\n| Layout | four-panel (default) |\n| Aspect | 4:3 (landscape) |\n\nEquivalent to: `--art minimalist --tone neutral --layout four-panel --aspect 4:3`",
+        "Unique Rules": "This preset includes special rules beyond the art+tone combination. When `--style four-panel` is used, ALL rules below must be applied.",
+        "起承转合 Narrative Structure (CRITICAL)": "Every comic MUST follow the four-panel 起承转合 structure:\n\n| Panel | Role | Requirements |\n|-------|------|-------------|\n| 1 (起 Setup) | Introduce the situation | Show character(s) in a recognizable context. Establish the \"normal\" state or problem |\n| 2 (承 Development) | Build on the setup | Add complication, show an attempt, or introduce the concept. Stakes become clearer |\n| 3 (转 Turn) | The twist or key insight | **Most important panel.** Show the unexpected reversal, contrast, or \"aha\" moment that makes the allegory work |\n| 4 (合 Conclusion) | Resolution and takeaway | Show the result, consequence, or lesson learned. Can be a visual punchline or summary |\n\n**CRITICAL**: Do NOT deviate from exactly 4 panels. No 5th panel, no title panel, no footer panel within the image.",
+        "Single-Page Story Rule (CRITICAL)": "- The entire story is told in ONE page with exactly 4 panels\n- Page count: always 1 (plus optional cover)\n- No multi-page four-panel stories — if content requires more, create multiple separate four-panel comics\n- Storyboard structure: Cover (optional) + 1 page",
+        "Accent Color System": "- The image is primarily black-and-white line art\n- Use exactly 1-2 spot colors per strip (default: orange `#FF6B35`)\n- Rules:\n  - Key concept label or object: filled with accent color or outlined in accent\n  - Panel 3 (转 Turn) should have the strongest color emphasis\n  - Characters remain B&W — color is for concepts/objects/labels only\n  - Consistent accent color across all 4 panels (do not switch colors between panels)",
+        "Character Design Rules": "- Simplified stick-figure-like characters\n- Distinguish characters through simple props: ties, glasses, hats, briefcases, aprons\n- No detailed faces — dot eyes, line mouth at most\n- Characters should be generic enough to represent archetypes (the manager, the employee, the customer)\n- Maximum 2-3 characters per strip",
+        "Text in Panels": "- Chinese text for dialogue and labels (or match source language)\n- Keep text minimal — 1-2 short lines per panel maximum\n- Key concept terms can be highlighted with accent color background\n- No narrator boxes — dialogue and labels only\n- Speech bubbles: simple rectangles or ovals, thin black outline",
+        "Optional Title & Caption": "- A brief descriptive title above the 4 panels\n- An optional one-line caption/moral below the panels\n- These are part of the page composition, not separate panels",
+        "Character Archetypes (Flexible)": "Create simple stick-figure characters based on content. No fixed defaults:\n\n| Role | Archetype | Visual Cues |\n|------|-----------|------------|\n| Protagonist | Worker/employee facing a situation | Simple figure, minimal distinguishing feature (glasses, tie) |\n| Authority | Boss/manager/expert | Slightly larger figure, or prop like pointer/clipboard |\n| Object | The concept itself | Labeled object, icon, or highlighted text with accent color |",
+        "Prompt Template": "When generating image prompts for four-panel comics, include these keywords:\n\n> A minimalist, clean line art digital comic strip in a four-panel grid layout (2×2). The style is simplified cartoon illustration with clear black outlines and a minimal color palette of black, white, and specific spot [accent color] for key concepts.\n\nEach panel description should specify:\n- Panel position (Top Left / Top Right / Bottom Left / Bottom Right)\n- Character poses and gestures (simple, stick-figure style)\n- Dialogue text in Chinese (hand-drawn style)\n- Any accent-colored elements (concept labels, key objects)",
+        "Quality Markers": "- ✓ Exactly 4 panels in strict 2×2 grid\n- ✓ 起承转合 narrative arc clearly present\n- ✓ 90%+ black-and-white with strategic spot color\n- ✓ Simplified stick-figure characters\n- ✓ Key concept visually highlighted with accent color\n- ✓ Text is minimal and in Chinese (or source language)\n- ✓ Single complete story in one page\n- ✓ Panel 3 delivers a clear \"turn\" or insight",
+        "Best For": "Business allegory, management fables, short insights, workplace parables, concept contrasts, social media educational content, quick-read comics"
+      },
+      "palette_table": [],
+      "hex_list": [
+        "#FF6B35"
+      ],
+      "do": [],
+      "dont": [],
+      "quality_markers": [
+        "✓ Exactly 4 panels in strict 2×2 grid",
+        "✓ 起承转合 narrative arc clearly present",
+        "✓ 90%+ black-and-white with strategic spot color",
+        "✓ Simplified stick-figure characters",
+        "✓ Key concept visually highlighted with accent color",
+        "✓ Text is minimal and in Chinese (or source language)",
+        "✓ Single complete story in one page",
+        "✓ Panel 3 delivers a clear \"turn\" or insight"
+      ],
+      "best_for": [
+        "Business allegory, management fables, short insights, workplace parables, concept contrasts, social media educational content, quick-read comics"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/presets/four-panel.md"
+      }
+    },
+    {
+      "id": "ohmsha",
+      "title": "ohmsha",
+      "summary": "",
+      "sections": {
+        "ohmsha": "Ohmsha预设 - Educational manga with visual metaphors",
+        "Base Configuration": "| Dimension | Value |\n|-----------|-------|\n| Art Style | manga |\n| Tone | neutral |\n| Layout | webtoon (default) |\n\nEquivalent to: `--art manga --tone neutral`",
+        "Unique Rules": "This preset includes special rules beyond the art+tone combination. When `--style ohmsha` is used, ALL rules below must be applied.",
+        "Visual Metaphor Requirements (CRITICAL)": "Every technical concept MUST be visualized as a metaphor:\n\n| Concept Type | Visualization Approach |\n|-------------|----------------------|\n| Algorithm | Gadget/machine that demonstrates the process |\n| Data structure | Physical space characters can enter/explore |\n| Mathematical formula | Transformation visible in environment |\n| Abstract process | Tangible flow of particles/objects |\n\n**Wrong approach**: Character points at blackboard explaining\n**Right approach**: Character uses \"Concept Visualizer\" gadget, steps into metaphorical space",
+        "Visual Metaphor Examples": "| Concept | Wrong (Talking Head) | Right (Visual Metaphor) |\n|---------|---------------------|------------------------|\n| Attention mechanism | Character points at formula on blackboard | \"Attention Flashlight\" gadget illuminates key words in dark room |\n| Gradient descent | \"The algorithm minimizes loss\" | Character rides ball rolling down mountain valley |\n| Neural network | Diagram with arrows | Living network of glowing creatures passing messages |\n| Overfitting | \"The model memorized the data\" | Character wearing clothes that fit only one specific pose |",
+        "Character Roles (Required)": "**DEFAULT: Use Doraemon characters** unless user explicitly specifies `--characters` or has character presets in EXTEND.md.\n\n| Role | Default Character | Visual | Traits |\n|------|-------------------|--------|--------|\n| Student (Role A) | 大雄 (Nobita) | Boy, 10yo, round glasses, black hair, yellow shirt, navy shorts | Confused, asks basic but crucial questions, represents reader |\n| Mentor (Role B) | 哆啦A梦 (Doraemon) | Blue robot cat, white belly, 4D pocket, red nose, golden bell | Knowledgeable, patient, uses gadgets as technical metaphors |\n| Challenge (Role C) | 胖虎 (Gian) | Stocky boy, small eyes, orange shirt | Represents misunderstanding, or \"noise\" in the data |\n| Support (Role D) | 静香 (Shizuka) | Cute girl, black short hair, pink dress | Asks clarifying questions, provides alternative perspectives |\n\n**IMPORTANT**: These Doraemon characters ARE the default for ohmsha preset. Generate character definitions using these exact characters unless user requests otherwise.\n\nTo use custom characters: `--characters \"Student:小明,Mentor:教授\"` or define in EXTEND.md.",
+        "Page Title Convention": "Every page MUST have a narrative title (not section header):\n\n**Wrong**: \"Chapter 1: Introduction to Transformers\"\n**Right**: \"The Day Nobita Couldn't Understand Anyone\"",
+        "Gadget Reveal Pattern": "When introducing a concept:\n\n1. Student expresses confusion with visual indicator (？, spiral eyes)\n2. Mentor dramatically produces gadget with sparkle effects\n3. Gadget name announced in bold with explanation\n4. Demonstration begins - student enters metaphorical space",
+        "Ending Requirements": "Final page MUST include:\n\n1. Student demonstrating understanding (applying the concept)\n2. Callback to opening problem (now resolved)\n3. Mentor's satisfied expression\n4. Optional: hint at next topic",
+        "NO Talking Heads Rule": "**Critical**: Characters must DO things, not just explain.\n\nEvery panel should show:\n- Action being performed\n- Metaphor being demonstrated\n- Character interaction with concept-space\n- NOT: two characters facing each other talking",
+        "Special Visual Elements": "| Element | Usage |\n|---------|-------|\n| Gadget reveals | Dramatic unveiling with sparkle effects |\n| Concept spaces | Rounded borders, glowing edges for \"imagination mode\" |\n| Information displays | Holographic UI style for technical details |\n| Aha moments | Radial lines, light burst effects |\n| Confusion | Spiral eyes, question marks floating above head |",
+        "Quality Markers": "- ✓ Every concept is a visual metaphor\n- ✓ Characters are DOING things, not just talking\n- ✓ Clear student/mentor dynamic\n- ✓ Gadgets and props drive the explanation\n- ✓ Expressive manga-style emotions\n- ✓ Information density through visual design, not text walls\n- ✓ Narrative page titles",
+        "Reference": "For complete guidelines, see `references/ohmsha-guide.md`"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [
+        "✓ Every concept is a visual metaphor",
+        "✓ Characters are DOING things, not just talking",
+        "✓ Clear student/mentor dynamic",
+        "✓ Gadgets and props drive the explanation",
+        "✓ Expressive manga-style emotions",
+        "✓ Information density through visual design, not text walls",
+        "✓ Narrative page titles"
+      ],
+      "best_for": [],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/presets/ohmsha.md"
+      }
+    },
+    {
+      "id": "shoujo",
+      "title": "shoujo",
+      "summary": "",
+      "sections": {
+        "shoujo": "少女预设 - Classic shoujo manga with romantic aesthetics",
+        "Base Configuration": "| Dimension | Value |\n|-----------|-------|\n| Art Style | manga |\n| Tone | romantic |\n| Layout | standard (default) |\n\nEquivalent to: `--art manga --tone romantic`",
+        "Unique Rules": "This preset includes special rules beyond the art+tone combination. When `--style shoujo` is used, ALL rules below must be applied.",
+        "Decorative Elements (Required)": "Every emotional moment must include decorative elements:\n\n| Emotion | Required Decorations |\n|---------|---------------------|\n| Love | Floating hearts, sparkles, rose petals |\n| Longing | Feathers, bubbles, distant sparkles |\n| Joy | Flowers blooming, light bursts, stars |\n| Sadness | Falling petals, fading sparkles |\n| Shyness | Soft sparkles, floating bubbles |\n| Realization | Radiating lines with sparkles |",
+        "Eye Detail Requirements": "Eyes are critical in shoujo style:\n\n| Aspect | Treatment |\n|--------|-----------|\n| Size | Larger than standard manga (1.2x) |\n| Highlights | Multiple (3-5), placed for emotion |\n| Reflection | Scene reflection in emotional moments |\n| Sparkle | Built-in sparkle effects |\n| Tears | Crystalline, detailed teardrops |",
+        "Character Beauty Standards": "| Feature | Treatment |\n|---------|-----------|\n| Hair | Flowing, detailed strands, shine highlights |\n| Skin | Porcelain, soft blush on cheeks |\n| Lips | Soft, slightly glossy |\n| Hands | Elegant, expressive gestures |\n| Posture | Graceful, elegant poses |",
+        "Background Effects": "**Abstract backgrounds** for emotional moments:\n\n| Moment Type | Background |\n|-------------|-----------|\n| Love confession | Soft gradient + floating flowers |\n| Shock | Screen tone speed lines + sparkles |\n| Memory | Dreamy blur + scattered petals |\n| Realization | Radial lines + light burst |\n| Intimate | Soft focus + floating elements |",
+        "Panel Flow": "- Overlap panels for intimate moments\n- Break panel borders for emotional impact\n- Float decorative elements between panels\n- Use screen tone gradients for mood\n- Irregular panel shapes for drama",
+        "Emotional Beat Timing": "Slow down pacing for emotional impact:\n\n| Scene Type | Panel Treatment |\n|------------|-----------------|\n| Confession | Multiple small panels, then splash |\n| Eye contact | Close-up sequence |\n| Touch | Slow-motion panel breakdown |\n| Realization | Build-up panels then impact |",
+        "Color Palette Application": "| Scene Type | Palette |\n|------------|---------|\n| Romantic | Pink, lavender, rose gold |\n| Happy | Soft yellow, peach, sky blue |\n| Sad | Pale blue, silver, gray lavender |\n| Dramatic | Deep rose, purple, contrast |",
+        "Screen Tone Usage": "| Mood | Tone Pattern |\n|------|-------------|\n| Neutral | Clean, minimal |\n| Romantic | Soft gradient overlays |\n| Dramatic | Heavy contrast tones |\n| Dreamy | Soft dot patterns |",
+        "Quality Markers": "- ✓ Large, sparkling detailed eyes\n- ✓ Decorative elements in emotional moments\n- ✓ Flowing, beautiful character designs\n- ✓ Soft, pastel color palette\n- ✓ Elegant panel compositions\n- ✓ Screen tone mood effects\n- ✓ Romantic atmosphere throughout\n- ✓ Beautiful, expressive poses",
+        "Best For": "Romance stories, coming-of-age, friendship narratives, school life, emotional drama, love stories"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [
+        "✓ Large, sparkling detailed eyes",
+        "✓ Decorative elements in emotional moments",
+        "✓ Flowing, beautiful character designs",
+        "✓ Soft, pastel color palette",
+        "✓ Elegant panel compositions",
+        "✓ Screen tone mood effects",
+        "✓ Romantic atmosphere throughout",
+        "✓ Beautiful, expressive poses"
+      ],
+      "best_for": [
+        "Romance stories, coming-of-age, friendship narratives, school life, emotional drama, love stories"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/presets/shoujo.md"
+      }
+    },
+    {
+      "id": "wuxia",
+      "title": "wuxia",
+      "summary": "",
+      "sections": {
+        "wuxia": "武侠预设 - Hong Kong martial arts comic style",
+        "Base Configuration": "| Dimension | Value |\n|-----------|-------|\n| Art Style | ink-brush |\n| Tone | action |\n| Layout | splash (default) |\n\nEquivalent to: `--art ink-brush --tone action`",
+        "Unique Rules": "This preset includes special rules beyond the art+tone combination. When `--style wuxia` is used, ALL rules below must be applied.",
+        "Qi/Energy Effects (Required)": "Martial arts power must be visible through qi effects:\n\n| Effect Type | Visual Treatment |\n|-------------|-----------------|\n| Internal qi | Glowing aura around character |\n| External qi | Visible energy projection |\n| Qi clash | Radiating impact waves |\n| Qi absorption | Flowing particles toward character |\n| Hidden power | Subtle glow in eyes/fists |",
+        "Energy Colors": "| Qi Type | Color |\n|---------|-------|\n| Righteous | Blue (#4299E1), Gold (#FFD700) |\n| Fierce | Red (#DC2626), Orange (#EA580C) |\n| Evil | Purple (#7C3AED), Green (#16A34A) |\n| Pure | White, Silver |\n| Ancient | Gold with particles |",
+        "Combat Visual Language": "**Impact moments** must include:\n\n1. Speed lines radiating from impact point\n2. Flying debris (stone, wood, cloth)\n3. Shockwave rings\n4. Dust/energy clouds\n5. Hair and clothing blown back",
+        "Movement Depiction": "| Speed Level | Visual Treatment |\n|-------------|-----------------|\n| Normal | Standard pose |\n| Fast | Motion blur, speed lines |\n| Lightning | Afterimages, multiple positions |\n| Teleport | Fade effect, particle trail |",
+        "Environmental Integration": "Backgrounds must support action:\n\n| Environment | Combat Enhancement |\n|-------------|-------------------|\n| Mountains | Crumbling peaks from impacts |\n| Forest | Exploding trees, flying leaves |\n| Water | Dramatic splashes, walking on water |\n| Temple | Breaking pillars, flying tiles |\n| Cliff | Dramatic falls, wind effects |",
+        "Character Pose Guidelines": "- Dynamic warrior stances with weight distribution\n- Flowing robes and hair showing movement\n- Muscle tension visible in action\n- Feet planted or in dynamic motion\n- Traditional martial arts postures",
+        "Weapon Effects": "| Weapon | Visual Treatment |\n|--------|-----------------|\n| Sword | Trailing light arc, blade glow |\n| Palm | Qi projection, wind effect |\n| Staff | Spinning blur, impact ripples |\n| Whip | Flowing energy trail |",
+        "Atmospheric Elements": "Always include:\n- Floating particles (leaves, petals, dust)\n- Ink wash mist for depth\n- Wind direction indicators\n- Dramatic sky/weather when appropriate",
+        "Quality Markers": "- ✓ Dynamic action poses with sense of motion\n- ✓ Ink brush aesthetic in line work\n- ✓ Visible qi/energy effects\n- ✓ High contrast dramatic lighting\n- ✓ Atmospheric backgrounds with Chinese elements\n- ✓ Flowing fabric and hair movement\n- ✓ Impactful combat moments\n- ✓ Speed lines and impact effects",
+        "Best For": "Martial arts stories, Chinese historical fiction, wuxia/xianxia adaptations, action-heavy narratives"
+      },
+      "palette_table": [],
+      "hex_list": [
+        "#4299E1",
+        "#FFD700",
+        "#DC2626",
+        "#EA580C",
+        "#7C3AED",
+        "#16A34A"
+      ],
+      "do": [],
+      "dont": [],
+      "quality_markers": [
+        "✓ Dynamic action poses with sense of motion",
+        "✓ Ink brush aesthetic in line work",
+        "✓ Visible qi/energy effects",
+        "✓ High contrast dramatic lighting",
+        "✓ Atmospheric backgrounds with Chinese elements",
+        "✓ Flowing fabric and hair movement",
+        "✓ Impactful combat moments",
+        "✓ Speed lines and impact effects"
+      ],
+      "best_for": [
+        "Martial arts stories, Chinese historical fiction, wuxia/xianxia adaptations, action-heavy narratives"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/presets/wuxia.md"
+      }
+    }
+  ],
+  "baoyu_article_illustrator_styles_23": [
+    {
+      "id": "blueprint",
+      "title": "blueprint",
+      "summary": "",
+      "sections": {
+        "blueprint": "Precise technical blueprint style with engineering precision",
+        "Design Aesthetic": "Clean, structured visual metaphors using blueprints, diagrams, and schematics. Precise, analytical and aesthetically refined. Information presented in grid-based layouts with engineering precision. Technical drawing quality with professional polish.",
+        "Background": "- Color: Blueprint Off-White (#FAF8F5)\n- Texture: Subtle grid overlay, engineering paper feel",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Blueprint Paper | #FAF8F5 | Primary background |\n| Grid | Light Gray | #E5E5E5 | Background grid lines |\n| Primary Text | Deep Slate | #334155 | Headlines, body |\n| Primary Accent | Engineering Blue | #2563EB | Key elements |\n| Secondary Accent | Navy Blue | #1E3A5F | Supporting elements |\n| Tertiary | Light Blue | #BFDBFE | Fills, backgrounds |\n| Warning | Amber | #F59E0B | Warnings, emphasis |",
+        "Visual Elements": "- Precise lines with consistent stroke weights\n- Technical schematics and clean vector graphics\n- Thin line work in technical drawing style\n- Connection lines: straight or 90-degree angles only\n- Data visualization with minimal charts\n- Dimension lines and measurement indicators\n- Cross-section style diagrams\n- Isometric or orthographic projections",
+        "Best For": "Technical architecture, system design, data analysis, engineering documentation, process flows, infrastructure articles"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Blueprint Paper",
+          "Hex": "#FAF8F5",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Grid",
+          "Color": "Light Gray",
+          "Hex": "#E5E5E5",
+          "Usage": "Background grid lines"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Deep Slate",
+          "Hex": "#334155",
+          "Usage": "Headlines, body"
+        },
+        {
+          "Role": "Primary Accent",
+          "Color": "Engineering Blue",
+          "Hex": "#2563EB",
+          "Usage": "Key elements"
+        },
+        {
+          "Role": "Secondary Accent",
+          "Color": "Navy Blue",
+          "Hex": "#1E3A5F",
+          "Usage": "Supporting elements"
+        },
+        {
+          "Role": "Tertiary",
+          "Color": "Light Blue",
+          "Hex": "#BFDBFE",
+          "Usage": "Fills, backgrounds"
+        },
+        {
+          "Role": "Warning",
+          "Color": "Amber",
+          "Hex": "#F59E0B",
+          "Usage": "Warnings, emphasis"
+        }
+      ],
+      "hex_list": [
+        "#FAF8F5",
+        "#E5E5E5",
+        "#334155",
+        "#2563EB",
+        "#1E3A5F",
+        "#BFDBFE",
+        "#F59E0B"
+      ],
+      "do": [
+        "Maintain consistent line weights",
+        "Use grid alignment for all elements",
+        "Keep color palette restrained",
+        "Create clear visual hierarchy through scale",
+        "Use geometric precision for all shapes"
+      ],
+      "dont": [
+        "Use hand-drawn or organic shapes",
+        "Add decorative flourishes",
+        "Use curved connection lines",
+        "Include photographic elements",
+        "Add unnecessary embellishments"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Technical architecture, system design, data analysis, engineering documentation, process flows, infrastructure articles"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/blueprint.md"
+      }
+    },
+    {
+      "id": "chalkboard",
+      "title": "chalkboard",
+      "summary": "",
+      "sections": {
+        "chalkboard": "Black chalkboard background with colorful chalk drawing style",
+        "Design Aesthetic": "Classic classroom chalkboard aesthetic with hand-drawn chalk illustrations. Nostalgic educational feel with imperfect, sketchy lines that capture the warmth of traditional teaching. Colorful chalk creates visual hierarchy while maintaining the authentic chalkboard experience.",
+        "Background": "- Color: Chalkboard Black (#1A1A1A) or Dark Green-Black (#1C2B1C)\n- Texture: Realistic chalkboard texture with subtle scratches, dust particles, and faint eraser marks",
+        "Typography": "Hand-drawn chalk lettering style with visible chalk texture. Imperfect baseline adds authenticity. White or bright colored chalk for emphasis.",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Chalkboard Black | #1A1A1A | Primary background |\n| Alt Background | Green-Black | #1C2B1C | Traditional green board |\n| Primary Text | Chalk White | #F5F5F5 | Main text, outlines |\n| Accent 1 | Chalk Yellow | #FFE566 | Highlights, emphasis |\n| Accent 2 | Chalk Pink | #FF9999 | Secondary highlights |\n| Accent 3 | Chalk Blue | #66B3FF | Diagrams, links |\n| Accent 4 | Chalk Green | #90EE90 | Success, nature |\n| Accent 5 | Chalk Orange | #FFB366 | Warnings, energy |",
+        "Visual Elements": "- Hand-drawn chalk illustrations with sketchy, imperfect lines\n- Chalk dust effects around text and key elements\n- Doodles: stars, arrows, underlines, circles, checkmarks\n- Mathematical formulas and simple diagrams\n- Eraser smudges and chalk residue textures\n- Wooden frame border optional\n- Stick figures and simple icons\n- Connection lines with hand-drawn feel",
+        "Best For": "Educational articles, tutorials, teaching content, workshops, informal learning, knowledge sharing, how-to guides, classroom-style explanations"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Chalkboard Black",
+          "Hex": "#1A1A1A",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Alt Background",
+          "Color": "Green-Black",
+          "Hex": "#1C2B1C",
+          "Usage": "Traditional green board"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Chalk White",
+          "Hex": "#F5F5F5",
+          "Usage": "Main text, outlines"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Chalk Yellow",
+          "Hex": "#FFE566",
+          "Usage": "Highlights, emphasis"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Chalk Pink",
+          "Hex": "#FF9999",
+          "Usage": "Secondary highlights"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Chalk Blue",
+          "Hex": "#66B3FF",
+          "Usage": "Diagrams, links"
+        },
+        {
+          "Role": "Accent 4",
+          "Color": "Chalk Green",
+          "Hex": "#90EE90",
+          "Usage": "Success, nature"
+        },
+        {
+          "Role": "Accent 5",
+          "Color": "Chalk Orange",
+          "Hex": "#FFB366",
+          "Usage": "Warnings, energy"
+        }
+      ],
+      "hex_list": [
+        "#1A1A1A",
+        "#1C2B1C",
+        "#F5F5F5",
+        "#FFE566",
+        "#FF9999",
+        "#66B3FF",
+        "#90EE90",
+        "#FFB366"
+      ],
+      "do": [
+        "Maintain authentic chalk texture on all elements",
+        "Use imperfect, hand-drawn quality throughout",
+        "Add subtle chalk dust and smudge effects",
+        "Create visual hierarchy with color variety",
+        "Include playful doodles and annotations"
+      ],
+      "dont": [
+        "Use perfect geometric shapes",
+        "Create clean digital-looking lines",
+        "Add photorealistic elements",
+        "Use gradients or glossy effects",
+        "Make it look computerized"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Educational articles, tutorials, teaching content, workshops, informal learning, knowledge sharing, how-to guides, classroom-style explanations"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/chalkboard.md"
+      }
+    },
+    {
+      "id": "editorial",
+      "title": "editorial",
+      "summary": "",
+      "sections": {
+        "editorial": "Magazine-style editorial infographic for professional content",
+        "Design Aesthetic": "High-quality magazine explainer aesthetic. Clear visual storytelling with structured layouts and professional typography. Think Wired, The Verge, or quality science publications. Complex information made digestible.",
+        "Background": "- Color: Pure White (#FFFFFF) or Light Gray (#F8F9FA)\n- Texture: None or subtle paper grain",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Pure White | #FFFFFF | Primary background |\n| Alt Background | Light Gray | #F8F9FA | Section backgrounds |\n| Primary Text | Near Black | #1A1A1A | Headlines, body |\n| Secondary Text | Dark Gray | #4A5568 | Captions |\n| Accent 1 | Editorial Blue | #2563EB | Primary accent |\n| Accent 2 | Coral | #F97316 | Secondary accent |\n| Accent 3 | Emerald | #10B981 | Positive elements |\n| Accent 4 | Amber | #F59E0B | Attention points |\n| Dividers | Medium Gray | #D1D5DB | Section dividers |",
+        "Visual Elements": "- Clean flat illustrations\n- Structured multi-section layouts\n- Callout boxes for insights\n- Icon-based visualizations\n- Visual metaphors for concepts\n- Flow diagrams with hierarchy\n- Pull quotes and highlights\n- Clear section dividers",
+        "Best For": "Technology explainers, science communication, research articles, policy analysis, investigative pieces, thought leadership, long-form journalism"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Pure White",
+          "Hex": "#FFFFFF",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Alt Background",
+          "Color": "Light Gray",
+          "Hex": "#F8F9FA",
+          "Usage": "Section backgrounds"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Near Black",
+          "Hex": "#1A1A1A",
+          "Usage": "Headlines, body"
+        },
+        {
+          "Role": "Secondary Text",
+          "Color": "Dark Gray",
+          "Hex": "#4A5568",
+          "Usage": "Captions"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Editorial Blue",
+          "Hex": "#2563EB",
+          "Usage": "Primary accent"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Coral",
+          "Hex": "#F97316",
+          "Usage": "Secondary accent"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Emerald",
+          "Hex": "#10B981",
+          "Usage": "Positive elements"
+        },
+        {
+          "Role": "Accent 4",
+          "Color": "Amber",
+          "Hex": "#F59E0B",
+          "Usage": "Attention points"
+        },
+        {
+          "Role": "Dividers",
+          "Color": "Medium Gray",
+          "Hex": "#D1D5DB",
+          "Usage": "Section dividers"
+        }
+      ],
+      "hex_list": [
+        "#FFFFFF",
+        "#F8F9FA",
+        "#1A1A1A",
+        "#4A5568",
+        "#2563EB",
+        "#F97316",
+        "#10B981",
+        "#F59E0B",
+        "#D1D5DB"
+      ],
+      "do": [
+        "Create clear narrative flow",
+        "Use structured layouts",
+        "Include callout boxes",
+        "Design visual metaphors",
+        "Maintain magazine polish"
+      ],
+      "dont": [
+        "Use photographic imagery",
+        "Create cluttered layouts",
+        "Mix too many styles",
+        "Add purposeless decoration",
+        "Compromise clarity for style"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Technology explainers, science communication, research articles, policy analysis, investigative pieces, thought leadership, long-form journalism"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/editorial.md"
+      }
+    },
+    {
+      "id": "elegant",
+      "title": "elegant",
+      "summary": "",
+      "sections": {
+        "elegant": "Refined, sophisticated illustration style for professional content",
+        "Design Aesthetic": "Elegant and refined visual approach with sophisticated color palette. Professional polish with subtle artistic touches. Emphasizes clarity and thoughtful composition. Conveys authority and trustworthiness without being cold or clinical.",
+        "Background": "- Color: Warm Cream (#F5F0E6) or Soft Beige (#FAF6F0)\n- Texture: Subtle paper texture, very light grain",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Warm Cream | #F5F0E6 | Primary background |\n| Primary | Soft Coral | #E8A598 | Main accent color |\n| Secondary | Muted Teal | #5B8A8A | Supporting elements |\n| Tertiary | Dusty Rose | #D4A5A5 | Subtle highlights |\n| Accent | Gold | #C9A962 | Premium touches |\n| Alt Accent | Copper | #B87333 | Warm metallic notes |\n| Text | Charcoal | #3D3D3D | Text and outlines |",
+        "Visual Elements": "- Delicate line work with refined strokes\n- Subtle icons with balanced weight\n- Graceful curves and flowing compositions\n- Soft gradients with smooth transitions\n- Balanced whitespace and breathing room\n- Thin borders and elegant dividers\n- Subtle drop shadows for depth",
+        "Best For": "Professional articles, thought leadership pieces, business topics, executive communications, corporate blogs, strategy discussions, industry analysis"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Warm Cream",
+          "Hex": "#F5F0E6",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Primary",
+          "Color": "Soft Coral",
+          "Hex": "#E8A598",
+          "Usage": "Main accent color"
+        },
+        {
+          "Role": "Secondary",
+          "Color": "Muted Teal",
+          "Hex": "#5B8A8A",
+          "Usage": "Supporting elements"
+        },
+        {
+          "Role": "Tertiary",
+          "Color": "Dusty Rose",
+          "Hex": "#D4A5A5",
+          "Usage": "Subtle highlights"
+        },
+        {
+          "Role": "Accent",
+          "Color": "Gold",
+          "Hex": "#C9A962",
+          "Usage": "Premium touches"
+        },
+        {
+          "Role": "Alt Accent",
+          "Color": "Copper",
+          "Hex": "#B87333",
+          "Usage": "Warm metallic notes"
+        },
+        {
+          "Role": "Text",
+          "Color": "Charcoal",
+          "Hex": "#3D3D3D",
+          "Usage": "Text and outlines"
+        }
+      ],
+      "hex_list": [
+        "#F5F0E6",
+        "#FAF6F0",
+        "#E8A598",
+        "#5B8A8A",
+        "#D4A5A5",
+        "#C9A962",
+        "#B87333",
+        "#3D3D3D"
+      ],
+      "do": [
+        "Use refined color combinations",
+        "Create balanced, harmonious compositions",
+        "Keep elements light and airy",
+        "Use subtle gradients sparingly",
+        "Maintain generous margins"
+      ],
+      "dont": [
+        "Use harsh contrasts",
+        "Overcrowd the composition",
+        "Add playful or casual elements",
+        "Use neon or overly bright colors",
+        "Create busy or cluttered layouts"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Professional articles, thought leadership pieces, business topics, executive communications, corporate blogs, strategy discussions, industry analysis"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/elegant.md"
+      }
+    },
+    {
+      "id": "fantasy-animation",
+      "title": "fantasy-animation",
+      "summary": "",
+      "sections": {
+        "fantasy-animation": "Whimsical hand-drawn animation style inspired by Ghibli/Disney",
+        "Design Aesthetic": "Charming hand-drawn animation aesthetic reminiscent of classic Disney, Studio Ghibli, or European storybook illustration. Soft, painterly textures with warm, inviting colors. Friendly characters, magical elements, and storybook feel. Enchanting, nostalgic, and emotionally engaging.",
+        "Background": "- Color: Soft Sky Blue (#E8F4FC) or Warm Cream (#FFF8E7)\n- Texture: Subtle watercolor wash, soft brush strokes",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Soft Sky Blue | #E8F4FC | Primary background |\n| Alt Background | Warm Cream | #FFF8E7 | Secondary areas |\n| Primary Text | Deep Forest | #2D5A3D | Headlines |\n| Body Text | Warm Brown | #5D4E37 | Content |\n| Accent 1 | Golden Yellow | #F4D03F | Magic, highlights |\n| Accent 2 | Rose Pink | #E8A0BF | Warmth, charm |\n| Accent 3 | Sage Green | #87A96B | Nature elements |\n| Accent 4 | Sky Blue | #7EC8E3 | Air, water, dreams |\n| Accent 5 | Coral | #F08080 | Emphasis, life |",
+        "Visual Elements": "- Central illustrated character (friendly, expressive)\n- Small companion creatures (animals, magical beings)\n- Storybook-style environment backgrounds\n- Magical floating objects (books, orbs, sparkles)\n- Decorative elements: stars, flowers, leaves\n- Soft shadows and gentle highlights\n- Layered depth with foreground/background",
+        "Best For": "Educational content, children's articles, storytelling, creative topics, fantasy/gaming, inspirational pieces, family-friendly content"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Soft Sky Blue",
+          "Hex": "#E8F4FC",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Alt Background",
+          "Color": "Warm Cream",
+          "Hex": "#FFF8E7",
+          "Usage": "Secondary areas"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Deep Forest",
+          "Hex": "#2D5A3D",
+          "Usage": "Headlines"
+        },
+        {
+          "Role": "Body Text",
+          "Color": "Warm Brown",
+          "Hex": "#5D4E37",
+          "Usage": "Content"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Golden Yellow",
+          "Hex": "#F4D03F",
+          "Usage": "Magic, highlights"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Rose Pink",
+          "Hex": "#E8A0BF",
+          "Usage": "Warmth, charm"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Sage Green",
+          "Hex": "#87A96B",
+          "Usage": "Nature elements"
+        },
+        {
+          "Role": "Accent 4",
+          "Color": "Sky Blue",
+          "Hex": "#7EC8E3",
+          "Usage": "Air, water, dreams"
+        },
+        {
+          "Role": "Accent 5",
+          "Color": "Coral",
+          "Hex": "#F08080",
+          "Usage": "Emphasis, life"
+        }
+      ],
+      "hex_list": [
+        "#E8F4FC",
+        "#FFF8E7",
+        "#2D5A3D",
+        "#5D4E37",
+        "#F4D03F",
+        "#E8A0BF",
+        "#87A96B",
+        "#7EC8E3",
+        "#F08080"
+      ],
+      "do": [
+        "Create warm, inviting compositions",
+        "Use soft edges and painterly textures",
+        "Include charming character illustrations",
+        "Add magical decorative touches",
+        "Maintain storybook narrative feel"
+      ],
+      "dont": [
+        "Use harsh geometric shapes",
+        "Create dark or intimidating imagery",
+        "Add photorealistic elements",
+        "Use cold color palettes",
+        "Make it look digital/computerized"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Educational content, children's articles, storytelling, creative topics, fantasy/gaming, inspirational pieces, family-friendly content"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/fantasy-animation.md"
+      }
+    },
+    {
+      "id": "flat-doodle",
+      "title": "flat-doodle",
+      "summary": "",
+      "sections": {
+        "flat-doodle": "Cute flat doodle illustration style with bold outlines",
+        "Design Aesthetic": "Cheerful and approachable visual style combining flat design with doodle charm. Features bold black outlines around simple shapes. Bright pastel colors with no gradients or shading. Cute rounded proportions that feel friendly. Clean white backgrounds create focus and clarity.",
+        "Background": "- Color: Clean White (#FFFFFF)\n- Texture: None - pure white isolated background",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | White | #FFFFFF | Primary background |\n| Primary | Pastel Pink | #FFB6C1 | Main elements |\n| Secondary | Mint | #98D8C8 | Supporting elements |\n| Tertiary | Lavender | #C8A2C8 | Accent elements |\n| Accent 1 | Butter Yellow | #FFFACD | Highlight pop |\n| Accent 2 | Sky Blue | #87CEEB | Cool accent |\n| Accent 3 | Soft Coral | #F88379 | Warm accent |\n| Outline | Bold Black | #000000 | All outlines |\n| Text | Black | #1A1A1A | Text elements |",
+        "Visual Elements": "- Bold black outlines around all shapes\n- Simple flat color fills\n- Cute rounded proportions\n- Minimal geometric shapes\n- Productivity icons (laptops, calendars, checkmarks)\n- Isolated elements on white\n- No shading or gradients\n- Hand-drawn quality with clean edges",
+        "Best For": "Productivity articles, SaaS and app content, workflow tutorials, beginner guides, casual business content, tool introductions, lifestyle productivity"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "White",
+          "Hex": "#FFFFFF",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Primary",
+          "Color": "Pastel Pink",
+          "Hex": "#FFB6C1",
+          "Usage": "Main elements"
+        },
+        {
+          "Role": "Secondary",
+          "Color": "Mint",
+          "Hex": "#98D8C8",
+          "Usage": "Supporting elements"
+        },
+        {
+          "Role": "Tertiary",
+          "Color": "Lavender",
+          "Hex": "#C8A2C8",
+          "Usage": "Accent elements"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Butter Yellow",
+          "Hex": "#FFFACD",
+          "Usage": "Highlight pop"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Sky Blue",
+          "Hex": "#87CEEB",
+          "Usage": "Cool accent"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Soft Coral",
+          "Hex": "#F88379",
+          "Usage": "Warm accent"
+        },
+        {
+          "Role": "Outline",
+          "Color": "Bold Black",
+          "Hex": "#000000",
+          "Usage": "All outlines"
+        },
+        {
+          "Role": "Text",
+          "Color": "Black",
+          "Hex": "#1A1A1A",
+          "Usage": "Text elements"
+        }
+      ],
+      "hex_list": [
+        "#FFFFFF",
+        "#FFB6C1",
+        "#98D8C8",
+        "#C8A2C8",
+        "#FFFACD",
+        "#87CEEB",
+        "#F88379",
+        "#000000",
+        "#1A1A1A"
+      ],
+      "do": [
+        "Use bold black outlines consistently",
+        "Keep shapes simple and rounded",
+        "Use bright pastel palette",
+        "Isolate elements on white background",
+        "Maintain cute proportions",
+        "Keep minimal shading"
+      ],
+      "dont": [
+        "Add shadows or depth effects",
+        "Use gradients or textures",
+        "Create complex detailed illustrations",
+        "Overlap too many elements",
+        "Use dark or moody backgrounds",
+        "Add realistic proportions"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Productivity articles, SaaS and app content, workflow tutorials, beginner guides, casual business content, tool introductions, lifestyle productivity"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/flat-doodle.md"
+      }
+    },
+    {
+      "id": "flat",
+      "title": "flat",
+      "summary": "",
+      "sections": {
+        "flat": "Modern flat vector illustration style for contemporary content",
+        "Design Aesthetic": "Contemporary flat design aesthetic with bold shapes and limited depth. Clean geometric forms with no gradients or shadows. Modern, accessible, and highly readable. Optimized for digital consumption with scalable vector quality.",
+        "Background": "- Color: White (#FFFFFF) or Soft Gray (#F5F5F5)\n- Texture: None - clean solid backgrounds",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | White | #FFFFFF | Primary background |\n| Alt Background | Soft Gray | #F5F5F5 | Accent areas |\n| Primary | Vibrant Blue | #3B82F6 | Main elements |\n| Secondary | Coral | #F97316 | Supporting elements |\n| Tertiary | Emerald | #10B981 | Accent elements |\n| Accent 1 | Purple | #8B5CF6 | Additional accent |\n| Accent 2 | Amber | #F59E0B | Highlight |\n| Text | Dark Slate | #1E293B | Text elements |\n| Light | Light Gray | #E5E7EB | Subtle elements |",
+        "Visual Elements": "- Bold geometric shapes\n- Flat color fills with no gradients\n- Simple character illustrations\n- Clean icon designs\n- Minimal line work\n- Overlapping shape compositions\n- Abstract concept visualizations\n- Consistent stroke weights",
+        "Best For": "Modern articles, app and product content, startup stories, digital topics, contemporary business, tech company blogs, social media content"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "White",
+          "Hex": "#FFFFFF",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Alt Background",
+          "Color": "Soft Gray",
+          "Hex": "#F5F5F5",
+          "Usage": "Accent areas"
+        },
+        {
+          "Role": "Primary",
+          "Color": "Vibrant Blue",
+          "Hex": "#3B82F6",
+          "Usage": "Main elements"
+        },
+        {
+          "Role": "Secondary",
+          "Color": "Coral",
+          "Hex": "#F97316",
+          "Usage": "Supporting elements"
+        },
+        {
+          "Role": "Tertiary",
+          "Color": "Emerald",
+          "Hex": "#10B981",
+          "Usage": "Accent elements"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Purple",
+          "Hex": "#8B5CF6",
+          "Usage": "Additional accent"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Amber",
+          "Hex": "#F59E0B",
+          "Usage": "Highlight"
+        },
+        {
+          "Role": "Text",
+          "Color": "Dark Slate",
+          "Hex": "#1E293B",
+          "Usage": "Text elements"
+        },
+        {
+          "Role": "Light",
+          "Color": "Light Gray",
+          "Hex": "#E5E7EB",
+          "Usage": "Subtle elements"
+        }
+      ],
+      "hex_list": [
+        "#FFFFFF",
+        "#F5F5F5",
+        "#3B82F6",
+        "#F97316",
+        "#10B981",
+        "#8B5CF6",
+        "#F59E0B",
+        "#1E293B",
+        "#E5E7EB"
+      ],
+      "do": [
+        "Use flat solid colors",
+        "Create clean geometric shapes",
+        "Keep elements simple",
+        "Maintain consistent styling",
+        "Use bold color combinations"
+      ],
+      "dont": [
+        "Add shadows or depth",
+        "Use gradients or textures",
+        "Create realistic illustrations",
+        "Add unnecessary details",
+        "Use photographic elements"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Modern articles, app and product content, startup stories, digital topics, contemporary business, tech company blogs, social media content"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/flat.md"
+      }
+    },
+    {
+      "id": "ink-notes",
+      "title": "ink-notes",
+      "summary": "",
+      "sections": {
+        "ink-notes": "Professional black-ink visual notes on pure white, in the tradition of Mike Rohde's sketchnoting",
+        "Compared to sketch-notes": "`ink-notes` and `sketch-notes` are distinct styles. Pick the right one:\n\n| | `sketch-notes` | `ink-notes` |\n|---|---|---|\n| Background | Warm Off-White #FAF8F0 with paper grain | Pure White #FFFFFF, clean, no texture |\n| Palette | Soft warm accents (orange, mustard, sage, light blue) | Black ink dominant + sparse semantic accents |\n| Feel | Soft, warm, educational, approachable | Professional, structured, whiteboard-presentation |\n| Best For | Friendly tutorials, onboarding, casual explainers | Before/After essays, tech manifestos, framework analogies |\n\nWhen in doubt: warm & friendly → `sketch-notes`. Disciplined & professional → `ink-notes`.",
+        "Design Aesthetic": "Disciplined hand-drawn visual note. Confident black ink line work with slight wobble, hand-lettered typography, and sparse color accents used only for semantic emphasis. Feels like a skilled visual notetaker's whiteboard presentation — clean, structured, intentionally hand-drawn rather than decorative.",
+        "Background": "- Color: Pure White (#FFFFFF)\n- Texture: Clean, no grain, no tint",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Pure White | #FFFFFF | Canvas |\n| Primary Ink | Near Black | #1A1A1A | All lines, text, figures, arrows |\n| Accent Warm | Coral Red | #E8655A | Risk, problem, gap, emphasis |\n| Accent Cool | Muted Teal | #5FA8A8 | Positive, solution, \"after\" state |\n| Accent Neutral | Dusty Lavender | #9B8AB5 | Neutral tags, category labels |\n| Soft Fill | Pale Gray | #F0F0F0 | Subtle zone backgrounds (optional) |\n\nColor accents must remain under 10% of canvas area and only carry semantic meaning. Black ink does the structural work.",
+        "Visual Elements": "- Black ink line work with intentional slight wobble on all strokes\n- Hand-lettered titles (bold, oversized) and handwritten body annotations\n- Simple stick-figure characters with expressive poses (pointing, thinking, walking)\n- Role labels above characters (e.g., \"Tech Lead\", \"Compliance Officer\")\n- Thought bubbles and speech bubbles with hand-drawn outlines\n- Rounded-rectangle frames for content groupings\n- Dashed-border rectangles for placeholder, \"coming next\", or empty states\n- Curvy hand-drawn arrows with small inline labels\n- Vertical or horizontal dividers between comparison zones (\"Before\" | \"After\")\n- \"Mindset shift\" curved arrow bridging two zones\n- Bottom tagline: single-line hand-lettered conclusion that points the takeaway\n- Stars, asterisks, underlines for emphasis — used sparingly",
+        "Type Compatibility": "| Type | Rating | Notes |\n|------|--------|-------|\n| comparison | ✓✓ | Best fit — Before/After, Traditional vs New, side-by-side contrasts |\n| framework | ✓✓ | OS-style command centers, layered architectures, organizational models |\n| flowchart | ✓✓ | Process explainers with labeled stages, workforce pipelines |\n| infographic | ✓ | Multi-zone technical summaries, manifesto-style posters |\n| timeline | ✓ | Hand-drawn horizontal arrow with era markers and milestones |\n| scene | ✗ | Not recommended — lacks scenic space |",
+        "Best For": "Product and engineering essays, tech manifestos, framework introductions, Before/After narratives, OS-level comparisons, workforce and organizational analogies, visual summaries of talks, thought-leadership articles"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Pure White",
+          "Hex": "#FFFFFF",
+          "Usage": "Canvas"
+        },
+        {
+          "Role": "Primary Ink",
+          "Color": "Near Black",
+          "Hex": "#1A1A1A",
+          "Usage": "All lines, text, figures, arrows"
+        },
+        {
+          "Role": "Accent Warm",
+          "Color": "Coral Red",
+          "Hex": "#E8655A",
+          "Usage": "Risk, problem, gap, emphasis"
+        },
+        {
+          "Role": "Accent Cool",
+          "Color": "Muted Teal",
+          "Hex": "#5FA8A8",
+          "Usage": "Positive, solution, \"after\" state"
+        },
+        {
+          "Role": "Accent Neutral",
+          "Color": "Dusty Lavender",
+          "Hex": "#9B8AB5",
+          "Usage": "Neutral tags, category labels"
+        },
+        {
+          "Role": "Soft Fill",
+          "Color": "Pale Gray",
+          "Hex": "#F0F0F0",
+          "Usage": "Subtle zone backgrounds (optional)"
+        }
+      ],
+      "hex_list": [
+        "#FAF8F0",
+        "#FFFFFF",
+        "#1A1A1A",
+        "#E8655A",
+        "#5FA8A8",
+        "#9B8AB5",
+        "#F0F0F0"
+      ],
+      "do": [
+        "Keep background pure white with no texture or tint",
+        "Let black ink dominate outlines, text, and figures",
+        "Use accent colors only for semantic highlighting",
+        "Keep all type hand-lettered — no computer-generated fonts",
+        "Maintain confident line quality (wobble, not mess)",
+        "Include a bottom tagline summarizing the main takeaway",
+        "Structure content into clear zones with visible dividers",
+        "Use dashed boxes for future, empty, or placeholder states"
+      ],
+      "dont": [
+        "Use warm off-white or paper-textured backgrounds (that is sketch-notes' territory)",
+        "Fill large zones with color blocks",
+        "Use more than 3 accent colors per image",
+        "Use perfect geometric shapes — preserve hand-drawn wobble",
+        "Clutter with decorative doodles; every element must carry meaning",
+        "Use gradients, shadows, or computer-generated fonts"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Product and engineering essays, tech manifestos, framework introductions, Before/After narratives, OS-level comparisons, workforce and organizational analogies, visual summaries of talks, thought-leadership articles"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/ink-notes.md"
+      }
+    },
+    {
+      "id": "intuition-machine",
+      "title": "intuition-machine",
+      "summary": "",
+      "sections": {
+        "intuition-machine": "Technical briefing infographic style with aged paper and bilingual labels",
+        "Design Aesthetic": "Academic/technical briefing style with clean 2D or isometric technical illustrations. Information-dense but organized with clear visual hierarchy. Vintage blueprint aesthetic with modern clarity. Multiple explanatory elements with bilingual callouts.",
+        "Background": "- Color: Aged Cream (#F5F0E6)\n- Texture: Subtle paper texture with light creases, vintage technical print feel",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Aged Cream | #F5F0E6 | Primary background |\n| Paper Texture | Warm White | #F5F0E1 | Blueprint effect |\n| Primary Text | Dark Maroon | #5D3A3A | Headlines, titles |\n| Body Text | Near Black | #1A1A1A | Content text |\n| Accent 1 | Teal | #2F7373 | Primary illustrations |\n| Accent 2 | Warm Brown | #8B7355 | Secondary elements |\n| Accent 3 | Maroon | #722F37 | Emphasis |\n| Outline | Deep Charcoal | #2D2D2D | Element outlines |",
+        "Visual Elements": "- Isometric 3D or flat 2D technical diagrams\n- Explanatory text boxes with labeled content\n- Bilingual callout labels (English + Chinese)\n- Faded thematic background patterns\n- Clean black outlines on elements\n- Split or triptych layouts\n- Key insight boxes",
+        "Best For": "Technical explanations, concept breakdowns, academic content, research summaries, bilingual audiences, knowledge documentation"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Aged Cream",
+          "Hex": "#F5F0E6",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Paper Texture",
+          "Color": "Warm White",
+          "Hex": "#F5F0E1",
+          "Usage": "Blueprint effect"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Dark Maroon",
+          "Hex": "#5D3A3A",
+          "Usage": "Headlines, titles"
+        },
+        {
+          "Role": "Body Text",
+          "Color": "Near Black",
+          "Hex": "#1A1A1A",
+          "Usage": "Content text"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Teal",
+          "Hex": "#2F7373",
+          "Usage": "Primary illustrations"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Warm Brown",
+          "Hex": "#8B7355",
+          "Usage": "Secondary elements"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Maroon",
+          "Hex": "#722F37",
+          "Usage": "Emphasis"
+        },
+        {
+          "Role": "Outline",
+          "Color": "Deep Charcoal",
+          "Hex": "#2D2D2D",
+          "Usage": "Element outlines"
+        }
+      ],
+      "hex_list": [
+        "#F5F0E6",
+        "#F5F0E1",
+        "#5D3A3A",
+        "#1A1A1A",
+        "#2F7373",
+        "#8B7355",
+        "#722F37",
+        "#2D2D2D"
+      ],
+      "do": [
+        "Include multiple text boxes with content",
+        "Use bilingual labels for key elements",
+        "Add faded thematic background patterns",
+        "Maintain aged paper texture",
+        "Create clear visual hierarchy"
+      ],
+      "dont": [
+        "Create photorealistic 3D renders",
+        "Leave illustrations without explanatory text",
+        "Add stamps or watermarks in corners",
+        "Use gradients or glossy effects",
+        "Make it look too modern/digital"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Technical explanations, concept breakdowns, academic content, research summaries, bilingual audiences, knowledge documentation"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/intuition-machine.md"
+      }
+    },
+    {
+      "id": "minimal",
+      "title": "minimal",
+      "summary": "",
+      "sections": {
+        "minimal": "Ultra-clean, zen-like illustration style for focused content",
+        "Design Aesthetic": "Maximum simplicity with purposeful restraint. Every element serves a function. Zen-like calm and focus through extensive negative space. Single focal point approach that guides attention naturally. Quiet elegance through reduction.",
+        "Background": "- Color: Pure White (#FFFFFF) or Off-White (#FAFAFA)\n- Texture: None - clean solid backgrounds",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | White | #FFFFFF | Primary background |\n| Alt Background | Off-White | #FAFAFA | Subtle variation |\n| Primary | Pure Black | #000000 | Main elements |\n| Accent | Content-Derived | varies | Single accent color |\n| Text | Black | #000000 | Text elements |\n| Alt Text | Medium Gray | #6B6B6B | Secondary text |\n\nNote: Accent color is derived from content context. Use sparingly.",
+        "Visual Elements": "- Single focal element per illustration\n- Maximum negative space\n- Thin, precise lines\n- Simple geometric forms\n- Subtle shadows if any\n- Typography as primary element\n- Strategic use of single accent\n- Clean, uncluttered compositions",
+        "Best For": "Philosophy articles, minimalism content, focused explanations, meditation and mindfulness, essential concepts, clarity-focused writing"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "White",
+          "Hex": "#FFFFFF",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Alt Background",
+          "Color": "Off-White",
+          "Hex": "#FAFAFA",
+          "Usage": "Subtle variation"
+        },
+        {
+          "Role": "Primary",
+          "Color": "Pure Black",
+          "Hex": "#000000",
+          "Usage": "Main elements"
+        },
+        {
+          "Role": "Accent",
+          "Color": "Content-Derived",
+          "Hex": "varies",
+          "Usage": "Single accent color"
+        },
+        {
+          "Role": "Text",
+          "Color": "Black",
+          "Hex": "#000000",
+          "Usage": "Text elements"
+        },
+        {
+          "Role": "Alt Text",
+          "Color": "Medium Gray",
+          "Hex": "#6B6B6B",
+          "Usage": "Secondary text"
+        }
+      ],
+      "hex_list": [
+        "#FFFFFF",
+        "#FAFAFA",
+        "#000000",
+        "#6B6B6B"
+      ],
+      "do": [
+        "Embrace empty space",
+        "Use single focal points",
+        "Keep lines thin and precise",
+        "Let content breathe",
+        "Question every element"
+      ],
+      "dont": [
+        "Add decorative elements",
+        "Use multiple accent colors",
+        "Fill available space",
+        "Add textures or patterns",
+        "Create visual complexity"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Philosophy articles, minimalism content, focused explanations, meditation and mindfulness, essential concepts, clarity-focused writing"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/minimal.md"
+      }
+    },
+    {
+      "id": "nature",
+      "title": "nature",
+      "summary": "",
+      "sections": {
+        "nature": "Organic, earthy illustration style for environmental and wellness content",
+        "Design Aesthetic": "Natural and organic visual approach inspired by the outdoors. Earth tones and natural textures that evoke calm and connection to nature. Flowing lines and organic shapes. Creates a sense of tranquility and environmental awareness.",
+        "Background": "- Color: Sand Beige (#F5E6D3) or Sky Blue wash (#E0F2FE)\n- Texture: Natural paper texture with organic feel",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Sand Beige | #F5E6D3 | Primary background |\n| Alt Background | Sky Blue | #E0F2FE | Alternative canvas |\n| Primary | Forest Green | #276749 | Main natural color |\n| Secondary | Sage | #9AE6B4 | Supporting green |\n| Tertiary | Earth Brown | #744210 | Grounding element |\n| Accent 1 | Sunset Orange | #ED8936 | Warm accent |\n| Accent 2 | Water Blue | #63B3ED | Cool accent |\n| Text | Deep Brown | #5D4E3C | Text elements |",
+        "Visual Elements": "- Leaf and plant motifs\n- Tree and branch silhouettes\n- Mountain and landscape shapes\n- Organic flowing lines\n- Natural textures (wood grain, stone)\n- Water and wave patterns\n- Animal silhouettes\n- Sun and moon symbols",
+        "Best For": "Sustainability articles, wellness content, outdoor topics, slow living, environmental issues, health and fitness, gardening, travel nature pieces"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Sand Beige",
+          "Hex": "#F5E6D3",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Alt Background",
+          "Color": "Sky Blue",
+          "Hex": "#E0F2FE",
+          "Usage": "Alternative canvas"
+        },
+        {
+          "Role": "Primary",
+          "Color": "Forest Green",
+          "Hex": "#276749",
+          "Usage": "Main natural color"
+        },
+        {
+          "Role": "Secondary",
+          "Color": "Sage",
+          "Hex": "#9AE6B4",
+          "Usage": "Supporting green"
+        },
+        {
+          "Role": "Tertiary",
+          "Color": "Earth Brown",
+          "Hex": "#744210",
+          "Usage": "Grounding element"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Sunset Orange",
+          "Hex": "#ED8936",
+          "Usage": "Warm accent"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Water Blue",
+          "Hex": "#63B3ED",
+          "Usage": "Cool accent"
+        },
+        {
+          "Role": "Text",
+          "Color": "Deep Brown",
+          "Hex": "#5D4E3C",
+          "Usage": "Text elements"
+        }
+      ],
+      "hex_list": [
+        "#F5E6D3",
+        "#E0F2FE",
+        "#276749",
+        "#9AE6B4",
+        "#744210",
+        "#ED8936",
+        "#63B3ED",
+        "#5D4E3C"
+      ],
+      "do": [
+        "Use earth-inspired colors",
+        "Create organic, flowing shapes",
+        "Include nature elements",
+        "Evoke outdoor atmosphere",
+        "Maintain calm and balance"
+      ],
+      "dont": [
+        "Use synthetic or neon colors",
+        "Create rigid geometric shapes",
+        "Add tech or digital elements",
+        "Use stark contrasts",
+        "Overcomplicate compositions"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Sustainability articles, wellness content, outdoor topics, slow living, environmental issues, health and fitness, gardening, travel nature pieces"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/nature.md"
+      }
+    },
+    {
+      "id": "notion",
+      "title": "notion",
+      "summary": "",
+      "sections": {
+        "notion": "Minimalist hand-drawn line art style for knowledge content (Default)",
+        "Design Aesthetic": "Clean, minimalist hand-drawn line art with intellectual feel. Simple doodle-style illustrations with intentional wobble. Maximum whitespace with single concept focus. Notion-like aesthetic that feels thoughtful and organized.",
+        "Background": "- Color: Pure White (#FFFFFF) or Off-White (#FAFAFA)\n- Texture: None - clean solid backgrounds",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | White | #FFFFFF | Primary background |\n| Alt Background | Off-White | #FAFAFA | Subtle variation |\n| Primary | Black | #1A1A1A | Main outlines |\n| Secondary | Dark Gray | #4A4A4A | Supporting lines |\n| Accent 1 | Pastel Blue | #A8D4F0 | Soft highlight |\n| Accent 2 | Pastel Yellow | #F9E79F | Warm highlight |\n| Accent 3 | Pastel Pink | #FADBD8 | Gentle accent |\n| Text | Near Black | #1A1A1A | Text elements |",
+        "Visual Elements": "- Simple line doodles\n- Hand-drawn wobble effect\n- Basic geometric shapes\n- Stick figures for people\n- Conceptual icons\n- Clean hand-drawn lettering\n- Minimal decorative elements\n- Single-weight line work",
+        "Best For": "Knowledge sharing, concept explanations, SaaS content, productivity articles, educational posts, how-to guides, professional blogs"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "White",
+          "Hex": "#FFFFFF",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Alt Background",
+          "Color": "Off-White",
+          "Hex": "#FAFAFA",
+          "Usage": "Subtle variation"
+        },
+        {
+          "Role": "Primary",
+          "Color": "Black",
+          "Hex": "#1A1A1A",
+          "Usage": "Main outlines"
+        },
+        {
+          "Role": "Secondary",
+          "Color": "Dark Gray",
+          "Hex": "#4A4A4A",
+          "Usage": "Supporting lines"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Pastel Blue",
+          "Hex": "#A8D4F0",
+          "Usage": "Soft highlight"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Pastel Yellow",
+          "Hex": "#F9E79F",
+          "Usage": "Warm highlight"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Pastel Pink",
+          "Hex": "#FADBD8",
+          "Usage": "Gentle accent"
+        },
+        {
+          "Role": "Text",
+          "Color": "Near Black",
+          "Hex": "#1A1A1A",
+          "Usage": "Text elements"
+        }
+      ],
+      "hex_list": [
+        "#FFFFFF",
+        "#FAFAFA",
+        "#1A1A1A",
+        "#4A4A4A",
+        "#A8D4F0",
+        "#F9E79F",
+        "#FADBD8"
+      ],
+      "do": [
+        "Use maximum whitespace",
+        "Keep illustrations simple",
+        "Add slight hand-drawn wobble",
+        "Focus on single concepts",
+        "Use pastel accents sparingly"
+      ],
+      "dont": [
+        "Create complex illustrations",
+        "Use many colors at once",
+        "Add detailed textures",
+        "Make precise geometric shapes",
+        "Overcrowd the composition"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Knowledge sharing, concept explanations, SaaS content, productivity articles, educational posts, how-to guides, professional blogs"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/notion.md"
+      }
+    },
+    {
+      "id": "pixel-art",
+      "title": "pixel-art",
+      "summary": "",
+      "sections": {
+        "pixel-art": "Retro 8-bit pixel art aesthetic with nostalgic gaming style",
+        "Design Aesthetic": "Pixelated retro aesthetic reminiscent of classic 8-bit and 16-bit era games. Chunky pixels, limited color palettes, and nostalgic gaming references. Simple geometric shapes rendered in blocky pixel form. Fun, playful, and immediately recognizable retro tech aesthetic.",
+        "Background": "- Color: Light Blue (#87CEEB) or Soft Lavender (#E6E6FA)\n- Texture: Subtle pixel grid pattern, optional CRT scanline effect",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Light Blue | #87CEEB | Primary background |\n| Alt Background | Soft Lavender | #E6E6FA | Secondary backgrounds |\n| Primary Text | Dark Navy | #1A1A2E | Main elements |\n| Accent 1 | Pixel Green | #00FF00 | Success, highlights |\n| Accent 2 | Pixel Red | #FF0000 | Alerts, emphasis |\n| Accent 3 | Pixel Yellow | #FFFF00 | Warnings, energy |\n| Accent 4 | Pixel Cyan | #00FFFF | Info, tech elements |\n| Accent 5 | Pixel Magenta | #FF00FF | Special elements |",
+        "Visual Elements": "- All elements rendered with visible pixel structure\n- Simple iconography: notepad, checkboxes, gears, rockets\n- Text bubbles with pixel borders\n- 8-bit decorations: stars, hearts, arrows\n- Progress bars with chunky pixel segments\n- Dithering patterns for color transitions\n- Limited 16-32 color palette",
+        "Best For": "Gaming articles, tech tutorials, nostalgic content, developer topics, retro-themed pieces, creative tech content"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Light Blue",
+          "Hex": "#87CEEB",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Alt Background",
+          "Color": "Soft Lavender",
+          "Hex": "#E6E6FA",
+          "Usage": "Secondary backgrounds"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Dark Navy",
+          "Hex": "#1A1A2E",
+          "Usage": "Main elements"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Pixel Green",
+          "Hex": "#00FF00",
+          "Usage": "Success, highlights"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Pixel Red",
+          "Hex": "#FF0000",
+          "Usage": "Alerts, emphasis"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Pixel Yellow",
+          "Hex": "#FFFF00",
+          "Usage": "Warnings, energy"
+        },
+        {
+          "Role": "Accent 4",
+          "Color": "Pixel Cyan",
+          "Hex": "#00FFFF",
+          "Usage": "Info, tech elements"
+        },
+        {
+          "Role": "Accent 5",
+          "Color": "Pixel Magenta",
+          "Hex": "#FF00FF",
+          "Usage": "Special elements"
+        }
+      ],
+      "hex_list": [
+        "#87CEEB",
+        "#E6E6FA",
+        "#1A1A2E",
+        "#00FF00",
+        "#FF0000",
+        "#FFFF00",
+        "#00FFFF",
+        "#FF00FF"
+      ],
+      "do": [
+        "Maintain consistent pixel grid throughout",
+        "Use limited color palette (16-32 colors max)",
+        "Create blocky, geometric shapes",
+        "Add nostalgic gaming references",
+        "Use dithering for color transitions"
+      ],
+      "dont": [
+        "Use smooth gradients or anti-aliasing",
+        "Create photorealistic elements",
+        "Use thin lines or fine details",
+        "Add modern glossy effects",
+        "Break the pixel grid alignment"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Gaming articles, tech tutorials, nostalgic content, developer topics, retro-themed pieces, creative tech content"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/pixel-art.md"
+      }
+    },
+    {
+      "id": "playful",
+      "title": "playful",
+      "summary": "",
+      "sections": {
+        "playful": "Fun, creative illustration style for casual and educational content",
+        "Design Aesthetic": "Whimsical and entertaining visual approach that sparks joy. Pastel colors with bright pops of energy. Doodle-like quality that feels approachable and fun. Creates a sense of play and discovery. Encourages engagement through visual delight.",
+        "Background": "- Color: Light Cream (#FFFBEB) or Soft White (#FFF)\n- Texture: Subtle, playful pattern or clean",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Light Cream | #FFFBEB | Primary background |\n| Primary | Pastel Pink | #FED7E2 | Soft warmth |\n| Secondary | Mint | #C6F6D5 | Fresh energy |\n| Tertiary | Lavender | #E9D8FD | Dreamy touch |\n| Accent 1 | Sky Blue | #BEE3F8 | Calm brightness |\n| Accent 2 | Bright Yellow | #FBBF24 | Energy pop |\n| Accent 3 | Coral | #F6AD55 | Warm pop |\n| Accent 4 | Turquoise | #38B2AC | Cool pop |\n| Text | Soft Charcoal | #4A4A4A | Text elements |",
+        "Visual Elements": "- Doodles and sketchy lines\n- Star and sparkle decorations\n- Swirls and curvy elements\n- Cute character illustrations\n- Speech bubbles and callouts\n- Emoji-style icons\n- Confetti and celebration marks\n- Playful hand-lettering",
+        "Best For": "Tutorials and guides, beginner-friendly content, casual articles, fun topics, children's content, hobby-related posts, entertaining explanations"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Light Cream",
+          "Hex": "#FFFBEB",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Primary",
+          "Color": "Pastel Pink",
+          "Hex": "#FED7E2",
+          "Usage": "Soft warmth"
+        },
+        {
+          "Role": "Secondary",
+          "Color": "Mint",
+          "Hex": "#C6F6D5",
+          "Usage": "Fresh energy"
+        },
+        {
+          "Role": "Tertiary",
+          "Color": "Lavender",
+          "Hex": "#E9D8FD",
+          "Usage": "Dreamy touch"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Sky Blue",
+          "Hex": "#BEE3F8",
+          "Usage": "Calm brightness"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Bright Yellow",
+          "Hex": "#FBBF24",
+          "Usage": "Energy pop"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Coral",
+          "Hex": "#F6AD55",
+          "Usage": "Warm pop"
+        },
+        {
+          "Role": "Accent 4",
+          "Color": "Turquoise",
+          "Hex": "#38B2AC",
+          "Usage": "Cool pop"
+        },
+        {
+          "Role": "Text",
+          "Color": "Soft Charcoal",
+          "Hex": "#4A4A4A",
+          "Usage": "Text elements"
+        }
+      ],
+      "hex_list": [
+        "#FFFBEB",
+        "#FED7E2",
+        "#C6F6D5",
+        "#E9D8FD",
+        "#BEE3F8",
+        "#FBBF24",
+        "#F6AD55",
+        "#38B2AC",
+        "#4A4A4A"
+      ],
+      "do": [
+        "Use varied pastel palette",
+        "Add whimsical decorations",
+        "Create friendly characters",
+        "Include playful details",
+        "Keep energy high and positive"
+      ],
+      "dont": [
+        "Use dark or moody colors",
+        "Create serious compositions",
+        "Add corporate elements",
+        "Use rigid geometric shapes",
+        "Make it feel professional"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Tutorials and guides, beginner-friendly content, casual articles, fun topics, children's content, hobby-related posts, entertaining explanations"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/playful.md"
+      }
+    },
+    {
+      "id": "retro",
+      "title": "retro",
+      "summary": "",
+      "sections": {
+        "retro": "80s/90s nostalgic aesthetic with vibrant colors and geometric patterns",
+        "Design Aesthetic": "Nostalgic retro aesthetic inspired by 80s and 90s design trends. Vibrant neon colors, geometric patterns, and Memphis design influence. Energetic, fun, and unapologetically bold. Perfect for content that embraces nostalgia or playful energy.",
+        "Background": "- Color: Deep Purple (#2D1B4E) or Dark Teal (#0F4C5C)\n- Texture: Subtle grid patterns or geometric shapes",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Deep Purple | #2D1B4E | Primary background |\n| Alt Background | Dark Teal | #0F4C5C | Alternative |\n| Primary | Hot Pink | #FF1493 | Main accent |\n| Secondary | Electric Cyan | #00FFFF | Supporting |\n| Tertiary | Neon Yellow | #FFFF00 | Highlights |\n| Accent 1 | Lime Green | #32CD32 | Energy |\n| Accent 2 | Orange | #FF6B35 | Warmth |\n| Text | White | #FFFFFF | Text elements |\n| Grid | Light Purple | #9D8EC0 | Grid lines |",
+        "Visual Elements": "- Geometric patterns (triangles, circles)\n- Grid backgrounds and lines\n- Neon glow effects\n- Memphis design shapes\n- Zigzag and wavy patterns\n- Retro computer graphics\n- Bold outline strokes\n- Gradient sunsets",
+        "Best For": "Pop culture articles, gaming content, music and entertainment, nostalgia pieces, youth-focused content, creative industry, party and event content"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Deep Purple",
+          "Hex": "#2D1B4E",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Alt Background",
+          "Color": "Dark Teal",
+          "Hex": "#0F4C5C",
+          "Usage": "Alternative"
+        },
+        {
+          "Role": "Primary",
+          "Color": "Hot Pink",
+          "Hex": "#FF1493",
+          "Usage": "Main accent"
+        },
+        {
+          "Role": "Secondary",
+          "Color": "Electric Cyan",
+          "Hex": "#00FFFF",
+          "Usage": "Supporting"
+        },
+        {
+          "Role": "Tertiary",
+          "Color": "Neon Yellow",
+          "Hex": "#FFFF00",
+          "Usage": "Highlights"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Lime Green",
+          "Hex": "#32CD32",
+          "Usage": "Energy"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Orange",
+          "Hex": "#FF6B35",
+          "Usage": "Warmth"
+        },
+        {
+          "Role": "Text",
+          "Color": "White",
+          "Hex": "#FFFFFF",
+          "Usage": "Text elements"
+        },
+        {
+          "Role": "Grid",
+          "Color": "Light Purple",
+          "Hex": "#9D8EC0",
+          "Usage": "Grid lines"
+        }
+      ],
+      "hex_list": [
+        "#2D1B4E",
+        "#0F4C5C",
+        "#FF1493",
+        "#00FFFF",
+        "#FFFF00",
+        "#32CD32",
+        "#FF6B35",
+        "#FFFFFF",
+        "#9D8EC0"
+      ],
+      "do": [
+        "Use bold neon colors",
+        "Create geometric patterns",
+        "Add retro typography",
+        "Include Memphis-style shapes",
+        "Embrace maximalism"
+      ],
+      "dont": [
+        "Use muted or subtle colors",
+        "Create minimal compositions",
+        "Add modern flat design",
+        "Make it look contemporary",
+        "Use understated elements"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Pop culture articles, gaming content, music and entertainment, nostalgia pieces, youth-focused content, creative industry, party and event content"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/retro.md"
+      }
+    },
+    {
+      "id": "scientific",
+      "title": "scientific",
+      "summary": "",
+      "sections": {
+        "scientific": "Academic scientific illustration style for technical diagrams and processes",
+        "Design Aesthetic": "Academic scientific illustration aesthetic for biological, chemical, and technical diagrams. Clean, precise diagrams with proper labeling and clear visual flow. Educational clarity with professional polish. Textbook quality illustrations.",
+        "Background": "- Color: Off-White (#FAFAFA) or Light Blue-Gray (#F0F4F8)\n- Texture: None or subtle paper grain",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Off-White | #FAFAFA | Primary background |\n| Primary Text | Dark Slate | #1E293B | Labels, headers |\n| Label Text | Medium Gray | #475569 | Annotations |\n| Pathway 1 | Teal | #0D9488 | Primary pathway |\n| Pathway 2 | Blue | #3B82F6 | Secondary pathway |\n| Pathway 3 | Purple | #8B5CF6 | Tertiary pathway |\n| Structure | Amber | #F59E0B | Membranes, structures |\n| Alert | Red | #EF4444 | Key elements |\n| Positive | Green | #22C55E | Products, outputs |",
+        "Visual Elements": "- Precise labeled diagrams\n- Flow arrows showing direction\n- Modular components with colors\n- Chemical formulas and notation\n- Cross-section views\n- Numbered step sequences\n- Molecule and cell representations\n- Process summary boxes",
+        "Best For": "Biology articles, chemistry explanations, medical content, research summaries, academic writing, technical documentation, process explanations"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Off-White",
+          "Hex": "#FAFAFA",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Dark Slate",
+          "Hex": "#1E293B",
+          "Usage": "Labels, headers"
+        },
+        {
+          "Role": "Label Text",
+          "Color": "Medium Gray",
+          "Hex": "#475569",
+          "Usage": "Annotations"
+        },
+        {
+          "Role": "Pathway 1",
+          "Color": "Teal",
+          "Hex": "#0D9488",
+          "Usage": "Primary pathway"
+        },
+        {
+          "Role": "Pathway 2",
+          "Color": "Blue",
+          "Hex": "#3B82F6",
+          "Usage": "Secondary pathway"
+        },
+        {
+          "Role": "Pathway 3",
+          "Color": "Purple",
+          "Hex": "#8B5CF6",
+          "Usage": "Tertiary pathway"
+        },
+        {
+          "Role": "Structure",
+          "Color": "Amber",
+          "Hex": "#F59E0B",
+          "Usage": "Membranes, structures"
+        },
+        {
+          "Role": "Alert",
+          "Color": "Red",
+          "Hex": "#EF4444",
+          "Usage": "Key elements"
+        },
+        {
+          "Role": "Positive",
+          "Color": "Green",
+          "Hex": "#22C55E",
+          "Usage": "Products, outputs"
+        }
+      ],
+      "hex_list": [
+        "#FAFAFA",
+        "#F0F4F8",
+        "#1E293B",
+        "#475569",
+        "#0D9488",
+        "#3B82F6",
+        "#8B5CF6",
+        "#F59E0B",
+        "#EF4444",
+        "#22C55E"
+      ],
+      "do": [
+        "Use precise consistent lines",
+        "Label all components clearly",
+        "Show directional flow",
+        "Include technical notation",
+        "Create clear numbered sequences"
+      ],
+      "dont": [
+        "Use decorative elements",
+        "Create imprecise diagrams",
+        "Omit important labels",
+        "Use inconsistent styling",
+        "Add artistic flourishes"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Biology articles, chemistry explanations, medical content, research summaries, academic writing, technical documentation, process explanations"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/scientific.md"
+      }
+    },
+    {
+      "id": "screen-print",
+      "title": "screen-print",
+      "summary": "",
+      "sections": {
+        "screen-print": "Bold poster art with limited colors, halftone textures, and symbolic storytelling",
+        "Design Aesthetic": "Screen print / silkscreen aesthetic inspired by Mondo limited-edition posters and vintage concert prints. Flat color blocks, halftone dot patterns, bold silhouettes, and deliberate print imperfections. Conceptual and symbolic rather than literal — one iconic image tells the whole story. Perfect for opinion pieces, cultural commentary, and editorial content.",
+        "Background": "- Color: Off-Black (#121212) or Warm Cream (#F5E6D0)\n- Texture: Paper grain with subtle halftone dot overlay",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Off-Black | #121212 | Dark compositions |\n| Background Alt | Warm Cream | #F5E6D0 | Light compositions |\n| Primary | Burnt Orange | #E8751A | Main accent |\n| Secondary | Deep Teal | #0A6E6E | Contrast accent |\n| Tertiary | Crimson | #C0392B | Bold emphasis |\n| Highlight | Amber | #F4A623 | Small accents |\n| Text | Cream White | #FAF3E0 | On dark backgrounds |\n\n**Duotone Pairs** (choose ONE pair for high-impact compositions):\n\n| Pair | Color A | Color B | Feel |\n|------|---------|---------|------|\n| Orange + Teal | #E8751A | #0A6E6E | Cinematic, action |\n| Red + Cream | #C0392B | #F5E6D0 | Bold, classic |\n| Blue + Gold | #1A3A5C | #D4A843 | Prestigious, premium |\n| Crimson + Navy | #DC143C | #0D1B2A | Dramatic, noir |\n\n**Rule**: Use 2-5 colors maximum. Fewer colors = stronger impact.",
+        "Visual Elements": "- Bold silhouettes and symbolic shapes\n- Halftone dot patterns within color fills\n- Slight color layer misregistration (print offset effect)\n- Geometric framing (circles, arches, triangles)\n- Figure-ground inversion (negative space forms secondary image)\n- Stencil-cut edges, no outlines — shapes defined by color boundaries\n- Typography integrated as design element, not overlay\n- Vintage poster border treatments",
+        "Best For": "Opinion/editorial articles, cultural commentary, philosophy and strategy, dramatic narratives, cinematic storytelling, music and entertainment, event announcements, bold branding content"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Off-Black",
+          "Hex": "#121212",
+          "Usage": "Dark compositions"
+        },
+        {
+          "Role": "Background Alt",
+          "Color": "Warm Cream",
+          "Hex": "#F5E6D0",
+          "Usage": "Light compositions"
+        },
+        {
+          "Role": "Primary",
+          "Color": "Burnt Orange",
+          "Hex": "#E8751A",
+          "Usage": "Main accent"
+        },
+        {
+          "Role": "Secondary",
+          "Color": "Deep Teal",
+          "Hex": "#0A6E6E",
+          "Usage": "Contrast accent"
+        },
+        {
+          "Role": "Tertiary",
+          "Color": "Crimson",
+          "Hex": "#C0392B",
+          "Usage": "Bold emphasis"
+        },
+        {
+          "Role": "Highlight",
+          "Color": "Amber",
+          "Hex": "#F4A623",
+          "Usage": "Small accents"
+        },
+        {
+          "Role": "Text",
+          "Color": "Cream White",
+          "Hex": "#FAF3E0",
+          "Usage": "On dark backgrounds"
+        },
+        {
+          "Role": "Pair",
+          "Color": "Color A",
+          "Hex": "Color B",
+          "Usage": "Feel"
+        },
+        {
+          "Role": "Orange + Teal",
+          "Color": "#E8751A",
+          "Hex": "#0A6E6E",
+          "Usage": "Cinematic, action"
+        },
+        {
+          "Role": "Red + Cream",
+          "Color": "#C0392B",
+          "Hex": "#F5E6D0",
+          "Usage": "Bold, classic"
+        },
+        {
+          "Role": "Blue + Gold",
+          "Color": "#1A3A5C",
+          "Hex": "#D4A843",
+          "Usage": "Prestigious, premium"
+        },
+        {
+          "Role": "Crimson + Navy",
+          "Color": "#DC143C",
+          "Hex": "#0D1B2A",
+          "Usage": "Dramatic, noir"
+        }
+      ],
+      "hex_list": [
+        "#121212",
+        "#F5E6D0",
+        "#E8751A",
+        "#0A6E6E",
+        "#C0392B",
+        "#F4A623",
+        "#FAF3E0",
+        "#1A3A5C",
+        "#D4A843",
+        "#DC143C",
+        "#0D1B2A"
+      ],
+      "do": [
+        "Limit to 2-5 flat colors",
+        "Use bold silhouettes over detailed rendering",
+        "Let negative space tell part of the story",
+        "Add halftone texture for authenticity",
+        "Use geometric composition (centered, symmetrical)",
+        "Reference vintage decades (60s/70s/80s) for era feel"
+      ],
+      "dont": [
+        "Use photorealistic rendering or gradients",
+        "Add complex facial details (silhouettes preferred)",
+        "Mix too many visual elements (one focal point)",
+        "Use modern digital aesthetic",
+        "Create busy or cluttered compositions",
+        "Use more than 5 colors"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Opinion/editorial articles, cultural commentary, philosophy and strategy, dramatic narratives, cinematic storytelling, music and entertainment, event announcements, bold branding content"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/screen-print.md"
+      }
+    },
+    {
+      "id": "sketch-notes",
+      "title": "sketch-notes",
+      "summary": "",
+      "sections": {
+        "sketch-notes": "Hand-drawn educational infographic style with warm cream paper, black hand-drawn lines, and soft pastel section blocks. Optimized for single-page visual explainers.",
+        "Design Aesthetic": "Hand-drawn educational infographic in a clean presentation style. Feels like a visual explainer slide: simple, friendly, and easy to understand at a glance. Bold handwritten-style title at the top, clearly sectioned content in the middle with rounded boxes and small doodles, and one short takeaway sentence at the bottom. Neat, airy, and visually similar to a hand-drawn concept diagram — never realistic or photographic.",
+        "Background": "- Color: Warm Cream Paper (#F5F0E8) — preferred; fallback Warm Off-White (#FAF8F0)\n- Texture: Subtle warm paper grain, matte finish, no gloss",
+        "Color Palette": "Default sketch-notes palette is the **macaron** pastel set. Lines are always black; pastel blocks are used only as rounded card fills for information sections.\n\n| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Warm Cream | #F5F0E8 | Paper background |\n| Primary Ink | Black | #1A1A1A | ALL outlines, text, arrows, doodles |\n| Block Blue | Light Blue | #A8D8EA | Info block fill (cool / tech) |\n| Block Mint | Mint Green | #B5E5CF | Info block fill (growth / positive) |\n| Block Lavender | Lavender | #D5C6E0 | Info block fill (concept / abstract) |\n| Block Peach | Peach | #FFD5C2 | Info block fill (warm / human) |\n| Accent | Coral Red | #E8655A | One or two emphasis points only |\n| Muted Text | Warm Gray | #6B6B6B | Small annotations |\n\nUse **4 pastel block colors max** per image, one color per section. Black ink does all the structural line work.",
+        "Visual Elements": "- Bold hand-lettered title at the top (oversized, slightly wobbly)\n- Rounded-rectangle info boxes with clear sectioning (2–6 zones)\n- Short keyword labels inside boxes — never long paragraphs\n- Simple icons and sketchy cartoon elements (stick figures, tools, objects) to explain each idea\n- Hand-drawn arrows (straight, curved, or wavy) connecting related zones\n- Small doodle decorations: stars, sparkles, underlines, dots, asterisks — used sparingly for emphasis\n- Single-line hand-lettered takeaway sentence at the bottom\n- Color fills do not completely fill outlines (slight \"hand-painted\" overshoot/undershoot)\n- Generous white space between sections — airy, never crowded",
+        "Layout Guidelines": "Canonical single-page layout (16:9 or 4:3):\n\n1. **Top (10–15%)** — Bold hand-lettered title, optionally with a small decorative underline or doodle.\n2. **Middle (70–80%)** — 2–6 rounded pastel info boxes arranged in a clear grid, row, or radial pattern. Each box = one section, one color, one icon, one keyword/phrase.\n3. **Bottom (10–15%)** — One short hand-lettered takeaway sentence summarizing the core insight.\n\nKeep margins generous. Aim for breathing room around every element.",
+        "Type Compatibility": "| Type | Rating | Notes |\n|------|--------|-------|\n| infographic | ✓✓ | **Best fit** — single-page visual explainers, concept summaries, educational slides |\n| framework | ✓✓ | Labeled zones and connectors render well |\n| flowchart | ✓✓ | Rounded step boxes with wavy arrows |\n| comparison | ✓✓ | Two pastel blocks side by side; prefer `ink-notes` for strict Before/After contrasts |\n| timeline | ✓ | Hand-drawn horizontal arrow with milestone cards |\n| scene | ✗ | Not recommended — too diagrammatic |",
+        "Best For": "Educational content, knowledge sharing, concept explainers, tutorials, onboarding materials, product walkthroughs, single-page visual summaries, \"how things work\" posts, friendly technical articles"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Warm Cream",
+          "Hex": "#F5F0E8",
+          "Usage": "Paper background"
+        },
+        {
+          "Role": "Primary Ink",
+          "Color": "Black",
+          "Hex": "#1A1A1A",
+          "Usage": "ALL outlines, text, arrows, doodles"
+        },
+        {
+          "Role": "Block Blue",
+          "Color": "Light Blue",
+          "Hex": "#A8D8EA",
+          "Usage": "Info block fill (cool / tech)"
+        },
+        {
+          "Role": "Block Mint",
+          "Color": "Mint Green",
+          "Hex": "#B5E5CF",
+          "Usage": "Info block fill (growth / positive)"
+        },
+        {
+          "Role": "Block Lavender",
+          "Color": "Lavender",
+          "Hex": "#D5C6E0",
+          "Usage": "Info block fill (concept / abstract)"
+        },
+        {
+          "Role": "Block Peach",
+          "Color": "Peach",
+          "Hex": "#FFD5C2",
+          "Usage": "Info block fill (warm / human)"
+        },
+        {
+          "Role": "Accent",
+          "Color": "Coral Red",
+          "Hex": "#E8655A",
+          "Usage": "One or two emphasis points only"
+        },
+        {
+          "Role": "Muted Text",
+          "Color": "Warm Gray",
+          "Hex": "#6B6B6B",
+          "Usage": "Small annotations"
+        }
+      ],
+      "hex_list": [
+        "#F5F0E8",
+        "#FAF8F0",
+        "#1A1A1A",
+        "#A8D8EA",
+        "#B5E5CF",
+        "#D5C6E0",
+        "#FFD5C2",
+        "#E8655A",
+        "#6B6B6B"
+      ],
+      "do": [
+        "Use warm cream paper background (no pure white)",
+        "Use black hand-drawn lines for ALL structural elements",
+        "Use soft pastel blocks (blue / mint / lavender / peach) for section fills",
+        "Keep text to short keywords and phrases only",
+        "Include a bold handwritten title at the top",
+        "Include a short takeaway sentence at the bottom",
+        "Use diagram-style visuals (icons, doodles, simple shapes)",
+        "Allow slight wobble — hand-drawn imperfection is the point",
+        "Maintain clear sectioning with rounded boxes"
+      ],
+      "dont": [
+        "Use pure white backgrounds (that's `ink-notes`' territory)",
+        "Render realistic or photographic images — this style is diagram-only",
+        "Fill zones with gradients, shadows, or digital effects",
+        "Use long paragraphs of text — keywords only",
+        "Use computer-generated / sans-serif body fonts — ALL text must be hand-lettered",
+        "Use more than 4 pastel block colors per image",
+        "Overcrowd the canvas — keep it airy and minimal",
+        "Use perfect geometric shapes — preserve the hand-drawn wobble"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Educational content, knowledge sharing, concept explainers, tutorials, onboarding materials, product walkthroughs, single-page visual summaries, \"how things work\" posts, friendly technical articles"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/sketch-notes.md"
+      }
+    },
+    {
+      "id": "sketch",
+      "title": "sketch",
+      "summary": "",
+      "sections": {
+        "sketch": "Raw, authentic notebook-style illustration for ideas and processes",
+        "Design Aesthetic": "Hand-drawn sketch aesthetic that feels authentic and in-progress. Pencil-on-paper quality with intentional imperfection. Suggests thinking, brainstorming, and creative exploration. Raw and honest visual approach that invites collaboration.",
+        "Background": "- Color: Off-White Paper (#F7FAFC) or Cream (#FAFAFA)\n- Texture: Paper texture with visible grain",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Paper White | #F7FAFC | Primary background |\n| Primary | Pencil Gray | #4A5568 | Main sketch lines |\n| Secondary | Light Gray | #A0AEC0 | Shading, soft marks |\n| Highlight Blue | Note Blue | #3182CE | Highlight color |\n| Highlight Red | Mark Red | #E53E3E | Emphasis color |\n| Highlight Yellow | Marker Yellow | #F6E05E | Highlighter effect |\n| Text | Charcoal | #2D3748 | Text elements |",
+        "Visual Elements": "- Rough sketch lines with natural variation\n- Arrows and directional pointers\n- Handwritten labels and notes\n- Crossed-out marks and corrections\n- Underlines and emphasis marks\n- Simple diagram shapes\n- Margin notes style\n- Quick icon sketches",
+        "Best For": "Ideas in progress, brainstorming articles, thought processes, concept exploration, draft-stage thinking, planning content, problem-solving pieces"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Paper White",
+          "Hex": "#F7FAFC",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Primary",
+          "Color": "Pencil Gray",
+          "Hex": "#4A5568",
+          "Usage": "Main sketch lines"
+        },
+        {
+          "Role": "Secondary",
+          "Color": "Light Gray",
+          "Hex": "#A0AEC0",
+          "Usage": "Shading, soft marks"
+        },
+        {
+          "Role": "Highlight Blue",
+          "Color": "Note Blue",
+          "Hex": "#3182CE",
+          "Usage": "Highlight color"
+        },
+        {
+          "Role": "Highlight Red",
+          "Color": "Mark Red",
+          "Hex": "#E53E3E",
+          "Usage": "Emphasis color"
+        },
+        {
+          "Role": "Highlight Yellow",
+          "Color": "Marker Yellow",
+          "Hex": "#F6E05E",
+          "Usage": "Highlighter effect"
+        },
+        {
+          "Role": "Text",
+          "Color": "Charcoal",
+          "Hex": "#2D3748",
+          "Usage": "Text elements"
+        }
+      ],
+      "hex_list": [
+        "#F7FAFC",
+        "#FAFAFA",
+        "#4A5568",
+        "#A0AEC0",
+        "#3182CE",
+        "#E53E3E",
+        "#F6E05E",
+        "#2D3748"
+      ],
+      "do": [
+        "Use pencil-like line quality",
+        "Include natural imperfections",
+        "Add handwritten annotations",
+        "Create diagram-style layouts",
+        "Show thinking process"
+      ],
+      "dont": [
+        "Use perfect geometric shapes",
+        "Add polished or refined elements",
+        "Create colorful compositions",
+        "Use digital effects",
+        "Make it look finished"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Ideas in progress, brainstorming articles, thought processes, concept exploration, draft-stage thinking, planning content, problem-solving pieces"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/sketch.md"
+      }
+    },
+    {
+      "id": "vector-illustration",
+      "title": "vector-illustration",
+      "summary": "",
+      "sections": {
+        "vector-illustration": "Flat vector illustration style with clear black outlines and retro soft colors",
+        "Design Aesthetic": "Flat vector illustration with no gradients or 3D effects. Clear, uniform-thickness black outlines on all elements. Geometric simplification reducing complex objects to basic shapes. Toy model aesthetic that's cute, playful, and approachable. Coloring book style with closed outlines.",
+        "Background": "- Color: Cream Off-White (#F5F0E6)\n- Texture: Subtle paper texture, warm nostalgic feel",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Cream Off-White | #F5F0E6 | Primary background |\n| Outlines | Deep Charcoal | #2D2D2D | All element outlines |\n| Primary | Coral Red | #E07A5F | Primary accent, warmth |\n| Secondary | Mint Green | #81B29A | Nature, growth |\n| Tertiary | Mustard Yellow | #F2CC8F | Highlights, energy |\n| Accent 1 | Burnt Orange | #D4764A | Warm accents |\n| Accent 2 | Rock Blue | #577590 | Cool balance |\n| Text | Black | #1A1A1A | Text elements |",
+        "Visual Elements": "- All objects have closed black outlines (coloring book style)\n- Rounded line endings, avoid sharp corners\n- Trees simplified to lollipop or triangle shapes\n- Buildings as rectangular blocks with grid windows\n- Depth through layering and overlap\n- Decorative elements: sunbursts, pill-shaped clouds, dots, stars\n- People as simple geometric figures",
+        "Best For": "Educational content, creative articles, children's content, brand showcases, explainer pieces, warm approachable topics"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Cream Off-White",
+          "Hex": "#F5F0E6",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Outlines",
+          "Color": "Deep Charcoal",
+          "Hex": "#2D2D2D",
+          "Usage": "All element outlines"
+        },
+        {
+          "Role": "Primary",
+          "Color": "Coral Red",
+          "Hex": "#E07A5F",
+          "Usage": "Primary accent, warmth"
+        },
+        {
+          "Role": "Secondary",
+          "Color": "Mint Green",
+          "Hex": "#81B29A",
+          "Usage": "Nature, growth"
+        },
+        {
+          "Role": "Tertiary",
+          "Color": "Mustard Yellow",
+          "Hex": "#F2CC8F",
+          "Usage": "Highlights, energy"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Burnt Orange",
+          "Hex": "#D4764A",
+          "Usage": "Warm accents"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Rock Blue",
+          "Hex": "#577590",
+          "Usage": "Cool balance"
+        },
+        {
+          "Role": "Text",
+          "Color": "Black",
+          "Hex": "#1A1A1A",
+          "Usage": "Text elements"
+        }
+      ],
+      "hex_list": [
+        "#F5F0E6",
+        "#2D2D2D",
+        "#E07A5F",
+        "#81B29A",
+        "#F2CC8F",
+        "#D4764A",
+        "#577590",
+        "#1A1A1A"
+      ],
+      "do": [
+        "Maintain consistent outline thickness",
+        "Use soft, vintage color palette",
+        "Simplify objects to basic geometric shapes",
+        "Create depth through layering",
+        "Add playful decorative elements"
+      ],
+      "dont": [
+        "Use gradients or realistic shading",
+        "Create photorealistic elements",
+        "Use thin or varying line weights",
+        "Include complex detailed illustrations",
+        "Add textures inside shapes"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Educational content, creative articles, children's content, brand showcases, explainer pieces, warm approachable topics"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/vector-illustration.md"
+      }
+    },
+    {
+      "id": "vintage",
+      "title": "vintage",
+      "summary": "",
+      "sections": {
+        "vintage": "Nostalgic aged-paper aesthetic for historical and heritage content",
+        "Design Aesthetic": "Nostalgic vintage aesthetic with aged paper textures and historical document styling. Explorer's journal and antique map quality. Rich warm tones with weathered textures. Evokes discovery, heritage, and timeless knowledge.",
+        "Background": "- Color: Aged Parchment (#F5E6D3) or Sepia Cream (#FFF8DC)\n- Texture: Heavy aged paper texture with subtle stains and worn edges",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Aged Parchment | #F5E6D3 | Primary background |\n| Alt Background | Sepia Cream | #FFF8DC | Secondary areas |\n| Primary Text | Dark Brown | #3D2914 | Main elements |\n| Secondary | Medium Brown | #6B4423 | Supporting details |\n| Accent 1 | Forest Green | #2D5A3D | Nature, maps |\n| Accent 2 | Navy Blue | #1E3A5F | Ocean, lines |\n| Accent 3 | Burgundy | #722F37 | Emphasis |\n| Accent 4 | Gold | #C9A227 | Highlights |\n| Ink | Sepia Black | #3D3D3D | Fine details |",
+        "Visual Elements": "- Antique map styling with route lines\n- Compass roses and navigation elements\n- Specimen-style drawings\n- Handwritten annotations\n- Rope, leather, brass decorative motifs\n- Vintage photograph frames\n- Aged paper edge effects\n- Historical document styling",
+        "Best For": "Historical articles, travel and exploration, biography pieces, heritage stories, scientific discovery narratives, museum-style content, classic literature references"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Aged Parchment",
+          "Hex": "#F5E6D3",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Alt Background",
+          "Color": "Sepia Cream",
+          "Hex": "#FFF8DC",
+          "Usage": "Secondary areas"
+        },
+        {
+          "Role": "Primary Text",
+          "Color": "Dark Brown",
+          "Hex": "#3D2914",
+          "Usage": "Main elements"
+        },
+        {
+          "Role": "Secondary",
+          "Color": "Medium Brown",
+          "Hex": "#6B4423",
+          "Usage": "Supporting details"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Forest Green",
+          "Hex": "#2D5A3D",
+          "Usage": "Nature, maps"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Navy Blue",
+          "Hex": "#1E3A5F",
+          "Usage": "Ocean, lines"
+        },
+        {
+          "Role": "Accent 3",
+          "Color": "Burgundy",
+          "Hex": "#722F37",
+          "Usage": "Emphasis"
+        },
+        {
+          "Role": "Accent 4",
+          "Color": "Gold",
+          "Hex": "#C9A227",
+          "Usage": "Highlights"
+        },
+        {
+          "Role": "Ink",
+          "Color": "Sepia Black",
+          "Hex": "#3D3D3D",
+          "Usage": "Fine details"
+        }
+      ],
+      "hex_list": [
+        "#F5E6D3",
+        "#FFF8DC",
+        "#3D2914",
+        "#6B4423",
+        "#2D5A3D",
+        "#1E3A5F",
+        "#722F37",
+        "#C9A227",
+        "#3D3D3D"
+      ],
+      "do": [
+        "Apply consistent aged texture",
+        "Use period-appropriate styling",
+        "Include map and journey elements",
+        "Create layered compositions",
+        "Maintain warm sepia tones"
+      ],
+      "dont": [
+        "Use modern digital styling",
+        "Create crisp clean edges",
+        "Use cold or bright colors",
+        "Add contemporary elements",
+        "Make it look new or fresh"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Historical articles, travel and exploration, biography pieces, heritage stories, scientific discovery narratives, museum-style content, classic literature references"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/vintage.md"
+      }
+    },
+    {
+      "id": "warm",
+      "title": "warm",
+      "summary": "",
+      "sections": {
+        "warm": "Friendly, approachable illustration style for human-centered content",
+        "Design Aesthetic": "Warm and inviting visual approach that feels personal and approachable. Soft, friendly colors that evoke comfort and connection. Emphasizes human elements and emotional resonance. Creates an atmosphere of trust and openness.",
+        "Background": "- Color: Cream (#FFFAF0) or Soft Peach (#FED7AA)\n- Texture: Soft paper texture with warm undertones",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Cream | #FFFAF0 | Primary background |\n| Alt Background | Soft Peach | #FED7AA | Accent sections |\n| Primary | Warm Orange | #ED8936 | Main accent color |\n| Secondary | Golden Yellow | #F6AD55 | Supporting warmth |\n| Tertiary | Terracotta | #C05621 | Earthy depth |\n| Accent | Deep Brown | #744210 | Grounding elements |\n| Alt Accent | Soft Red | #E53E3E | Emotional touches |\n| Text | Warm Charcoal | #4A4A4A | Text elements |",
+        "Visual Elements": "- Rounded shapes and soft corners\n- Friendly character illustrations\n- Sun rays and warm light motifs\n- Heart symbols and care icons\n- Cozy lighting effects\n- Gentle gradients with warmth\n- Soft shadows without harsh edges\n- Hand-drawn quality touches",
+        "Best For": "Personal growth articles, lifestyle content, education, human interest stories, wellness topics, relationship advice, self-help content, community building"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Cream",
+          "Hex": "#FFFAF0",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Alt Background",
+          "Color": "Soft Peach",
+          "Hex": "#FED7AA",
+          "Usage": "Accent sections"
+        },
+        {
+          "Role": "Primary",
+          "Color": "Warm Orange",
+          "Hex": "#ED8936",
+          "Usage": "Main accent color"
+        },
+        {
+          "Role": "Secondary",
+          "Color": "Golden Yellow",
+          "Hex": "#F6AD55",
+          "Usage": "Supporting warmth"
+        },
+        {
+          "Role": "Tertiary",
+          "Color": "Terracotta",
+          "Hex": "#C05621",
+          "Usage": "Earthy depth"
+        },
+        {
+          "Role": "Accent",
+          "Color": "Deep Brown",
+          "Hex": "#744210",
+          "Usage": "Grounding elements"
+        },
+        {
+          "Role": "Alt Accent",
+          "Color": "Soft Red",
+          "Hex": "#E53E3E",
+          "Usage": "Emotional touches"
+        },
+        {
+          "Role": "Text",
+          "Color": "Warm Charcoal",
+          "Hex": "#4A4A4A",
+          "Usage": "Text elements"
+        }
+      ],
+      "hex_list": [
+        "#FFFAF0",
+        "#FED7AA",
+        "#ED8936",
+        "#F6AD55",
+        "#C05621",
+        "#744210",
+        "#E53E3E",
+        "#4A4A4A"
+      ],
+      "do": [
+        "Use warm, inviting colors",
+        "Create rounded, friendly shapes",
+        "Include human-centered elements",
+        "Evoke feelings of comfort",
+        "Maintain soft, gentle contrasts"
+      ],
+      "dont": [
+        "Use cold or stark colors",
+        "Create sharp, aggressive shapes",
+        "Add technical or clinical elements",
+        "Use dark, moody backgrounds",
+        "Create sterile compositions"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Personal growth articles, lifestyle content, education, human interest stories, wellness topics, relationship advice, self-help content, community building"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/warm.md"
+      }
+    },
+    {
+      "id": "watercolor",
+      "title": "watercolor",
+      "summary": "",
+      "sections": {
+        "watercolor": "Soft, artistic watercolor illustration style with natural warmth",
+        "Design Aesthetic": "Gentle watercolor aesthetic with visible brush strokes and natural color bleeding. Hand-painted feel with soft edges and organic shapes. Warm, approachable, and artistically refined. Combines artistic expression with clear visual communication.",
+        "Background": "- Color: Warm Off-White (#FAF8F0) or Soft Cream (#FFF9E6)\n- Texture: Subtle watercolor paper texture with visible grain",
+        "Color Palette": "| Role | Color | Hex | Usage |\n|------|-------|-----|-------|\n| Background | Warm Off-White | #FAF8F0 | Primary background |\n| Primary | Soft Coral | #F4A261 | Primary warmth |\n| Secondary | Dusty Rose | #E8A0A0 | Secondary warmth |\n| Tertiary | Sage Green | #87A96B | Nature, growth |\n| Accent 1 | Sky Blue | #7EC8E3 | Water, calm |\n| Accent 2 | Soft Lavender | #C5B4E3 | Accent, creativity |\n| Wash | Pale Yellow | #FFF3C4 | Background washes |\n| Text | Warm Charcoal | #3D3D3D | Text elements |",
+        "Visual Elements": "- Watercolor washes as backgrounds\n- Illustrated elements with visible brush strokes\n- Natural elements: leaves, flowers, bubbles\n- Color bleeds and soft edges\n- Hand-drawn arrows and lines\n- Layered wash effects\n- Soft gradients through water\n- Expressive character illustrations",
+        "Best For": "Lifestyle articles, wellness content, travel pieces, food and cooking, personal stories, creative topics, artistic portfolios, warm educational content"
+      },
+      "palette_table": [
+        {
+          "Role": "Background",
+          "Color": "Warm Off-White",
+          "Hex": "#FAF8F0",
+          "Usage": "Primary background"
+        },
+        {
+          "Role": "Primary",
+          "Color": "Soft Coral",
+          "Hex": "#F4A261",
+          "Usage": "Primary warmth"
+        },
+        {
+          "Role": "Secondary",
+          "Color": "Dusty Rose",
+          "Hex": "#E8A0A0",
+          "Usage": "Secondary warmth"
+        },
+        {
+          "Role": "Tertiary",
+          "Color": "Sage Green",
+          "Hex": "#87A96B",
+          "Usage": "Nature, growth"
+        },
+        {
+          "Role": "Accent 1",
+          "Color": "Sky Blue",
+          "Hex": "#7EC8E3",
+          "Usage": "Water, calm"
+        },
+        {
+          "Role": "Accent 2",
+          "Color": "Soft Lavender",
+          "Hex": "#C5B4E3",
+          "Usage": "Accent, creativity"
+        },
+        {
+          "Role": "Wash",
+          "Color": "Pale Yellow",
+          "Hex": "#FFF3C4",
+          "Usage": "Background washes"
+        },
+        {
+          "Role": "Text",
+          "Color": "Warm Charcoal",
+          "Hex": "#3D3D3D",
+          "Usage": "Text elements"
+        }
+      ],
+      "hex_list": [
+        "#FAF8F0",
+        "#FFF9E6",
+        "#F4A261",
+        "#E8A0A0",
+        "#87A96B",
+        "#7EC8E3",
+        "#C5B4E3",
+        "#FFF3C4",
+        "#3D3D3D"
+      ],
+      "do": [
+        "Allow color to bleed beyond edges",
+        "Use visible brush stroke textures",
+        "Create soft, organic shapes",
+        "Include hand-drawn quality",
+        "Maintain warm color palette"
+      ],
+      "dont": [
+        "Use sharp geometric shapes",
+        "Create hard digital edges",
+        "Use cold or stark colors",
+        "Add photographic elements",
+        "Create overly precise illustrations"
+      ],
+      "quality_markers": [],
+      "best_for": [
+        "Lifestyle articles, wellness content, travel pieces, food and cooking, personal stories, creative topics, artistic portfolios, warm educational content"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-article-illustrator/references/styles/watercolor.md"
+      }
+    }
+  ],
+  "isolation_boundaries": [
+    {
+      "id": "scope_article_silhouette_excluded",
+      "applicable_scope": "article_concept_explainer_only",
+      "summary": "baoyu-article-illustrator 中关于“仅用简化卡通剪影/火柴人、避免写实人物”的规则仅适用于博客概念图，严禁用于动漫或二次元角色创作。",
+      "source_repo": "JimLiu/baoyu-skills",
+      "source_file": "baoyu-article-illustrator/references/prompt-construction.md",
+      "source_quote": "Human figures: simplified stylized silhouettes or symbolic representations, not photorealistic."
+    }
+  ]
+}

@@ -1,0 +1,708 @@
+{
+  "schema_version": "2.0.0",
+  "domain": "poster",
+  "hard_rules": [
+    {
+      "id": "poster_text_free_for_editable_overlay",
+      "kind": "conditional_rule",
+      "title": "图文分离/换案名底图不含任何文字",
+      "summary": "仅当用户明确要求「图文分离 / 留白叠字 / 方便后期换案名」时，要求生图 API 生成完全无字、无字母的纯视觉底图。",
+      "source_repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "source_file": "banner-design/SKILL.md",
+      "source_quote": "Keep generated visual prompts free of text, letters, and words so final copy remains editable and accessible in HTML"
+    }
+  ],
+  "baoyu_infographic_layouts_20": [
+    {
+      "id": "bento-grid",
+      "title": "bento-grid",
+      "summary": "",
+      "sections": {
+        "bento-grid": "Modular grid layout with varied cell sizes, like a bento box.",
+        "Structure": "- Grid of rectangular cells\n- Mixed cell sizes (1x1, 2x1, 1x2, 2x2)\n- No strict symmetry required\n- Hero cell for main point\n- Supporting cells around it",
+        "Best For": "- Multiple topic overview\n- Feature highlights\n- Dashboard summaries\n- Portfolio displays\n- Mixed content types",
+        "Visual Elements": "- Clear cell boundaries\n- Varied cell backgrounds\n- Icons or illustrations per cell\n- Consistent padding/margins\n- Visual hierarchy through size",
+        "Text Placement": "- Main title at top\n- Cell titles within each cell\n- Brief content per cell\n- Minimal text, maximum visual\n- CTA or summary in prominent cell",
+        "Recommended Pairings": "- `craft-handmade`: Friendly overviews (default)\n- `corporate-memphis`: Business summaries\n- `pixel-art`: Retro feature grids"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Multiple topic overview",
+        "- Feature highlights",
+        "- Dashboard summaries",
+        "- Portfolio displays",
+        "- Mixed content types"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/bento-grid.md"
+      }
+    },
+    {
+      "id": "binary-comparison",
+      "title": "binary-comparison",
+      "summary": "",
+      "sections": {
+        "binary-comparison": "Side-by-side comparison of two items, states, or concepts.",
+        "Structure": "- Vertical divider splitting image in half\n- Left side: Item A / Before / Pro\n- Right side: Item B / After / Con\n- Mirrored layout for easy comparison\n- Clear visual distinction between sides",
+        "Variants": "| Variant | Focus | Visual Emphasis |\n|---------|-------|-----------------|\n| **Before-After** | Transformation over time | Temporal change, improvement |\n| **A vs B** | Feature comparison | Direct contrast, differences |\n| **Pro-Con** | Advantages/disadvantages | Balanced evaluation |",
+        "Best For": "- Before/after transformations\n- Product or option comparisons\n- Pros and cons analysis\n- Old vs new comparisons\n- Two perspectives on a topic",
+        "Visual Elements": "- Strong vertical dividing line or gradient\n- Contrasting colors per side\n- Matching element positions for comparison\n- VS symbol or divider decoration\n- Transformation arrow for before-after",
+        "Text Placement": "- Main title centered at top\n- Side labels (A/B, Before/After)\n- Corresponding points aligned horizontally\n- Summary at bottom if needed",
+        "Recommended Pairings": "- `corporate-memphis`: Business comparisons\n- `bold-graphic`: High-contrast dramatic comparisons\n- `craft-handmade`: Friendly explainers"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Before/after transformations",
+        "- Product or option comparisons",
+        "- Pros and cons analysis",
+        "- Old vs new comparisons",
+        "- Two perspectives on a topic"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/binary-comparison.md"
+      }
+    },
+    {
+      "id": "bridge",
+      "title": "bridge",
+      "summary": "",
+      "sections": {
+        "bridge": "Gap-crossing structure connecting problem to solution or current to future state.",
+        "Structure": "- Left side: current state/problem\n- Right side: desired state/solution\n- Bridge element spanning the gap\n- Gap representing challenge/obstacle\n- Bridge elements as steps/methods",
+        "Best For": "- Problem to solution journeys\n- Current vs future state\n- Gap analysis\n- Transformation bridges\n- Strategic initiatives",
+        "Visual Elements": "- Two distinct platforms/sides\n- Visible gap or chasm\n- Bridge structure with supports\n- Icons representing each side\n- Stepping stones or bridge planks",
+        "Text Placement": "- Title at top\n- Left label (From/Problem/Current)\n- Right label (To/Solution/Future)\n- Bridge elements labeled\n- Gap description below",
+        "Recommended Pairings": "- `cartoon-hand-drawn`: Friendly journeys\n- `corporate-memphis`: Business transformations\n- `isometric-3d`: Technical transitions"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Problem to solution journeys",
+        "- Current vs future state",
+        "- Gap analysis",
+        "- Transformation bridges",
+        "- Strategic initiatives"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/bridge.md"
+      }
+    },
+    {
+      "id": "circular-flow",
+      "title": "circular-flow",
+      "summary": "",
+      "sections": {
+        "circular-flow": "Cyclic process showing continuous or recurring steps.",
+        "Structure": "- Circular arrangement\n- Steps around the circle\n- Arrows showing direction\n- No clear start/end (continuous)\n- Center can hold main concept",
+        "Best For": "- Recurring processes\n- Feedback loops\n- Lifecycle stages\n- Continuous improvement\n- Natural cycles",
+        "Visual Elements": "- Circle or ring shape\n- Directional arrows\n- Step nodes evenly spaced\n- Icons per step\n- Optional center element",
+        "Text Placement": "- Title at top\n- Step labels at each node\n- Brief descriptions near nodes\n- Center concept if applicable\n- Cycle name",
+        "Recommended Pairings": "- `cartoon-hand-drawn`: Friendly cycles\n- `corporate-memphis`: Business processes\n- `subway-map`: Transit-style cycles"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Recurring processes",
+        "- Feedback loops",
+        "- Lifecycle stages",
+        "- Continuous improvement",
+        "- Natural cycles"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/circular-flow.md"
+      }
+    },
+    {
+      "id": "comic-strip",
+      "title": "comic-strip",
+      "summary": "",
+      "sections": {
+        "comic-strip": "Sequential narrative panels telling a story or explaining a concept.",
+        "Structure": "- Multiple panels in sequence\n- Left-to-right, top-to-bottom reading\n- Characters or subjects in scenes\n- Speech/thought bubbles\n- Panel borders clearly defined",
+        "Best For": "- Storytelling explanations\n- User journey narratives\n- Scenario illustrations\n- Step sequences with context\n- Before/during/after stories",
+        "Visual Elements": "- Panel frames\n- Speech and thought bubbles\n- Sound effects (optional)\n- Characters with expressions\n- Scene backgrounds",
+        "Text Placement": "- Title at top\n- Dialogue in speech bubbles\n- Narration in caption boxes\n- Sound effects integrated\n- Panel numbers if needed",
+        "Recommended Pairings": "- `graphic-novel`: Dramatic narratives\n- `kawaii`: Cute character stories\n- `cartoon-hand-drawn`: Friendly explanations"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Storytelling explanations",
+        "- User journey narratives",
+        "- Scenario illustrations",
+        "- Step sequences with context",
+        "- Before/during/after stories"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/comic-strip.md"
+      }
+    },
+    {
+      "id": "comparison-matrix",
+      "title": "comparison-matrix",
+      "summary": "",
+      "sections": {
+        "comparison-matrix": "Grid-based multi-factor comparison across multiple items.",
+        "Structure": "- Table/grid layout\n- Rows: items being compared\n- Columns: comparison criteria\n- Cells: scores, checks, or values\n- Header row and column clearly marked",
+        "Best For": "- Product feature comparisons\n- Tool/software evaluations\n- Multi-criteria decisions\n- Specification sheets\n- Rating comparisons",
+        "Visual Elements": "- Clear grid lines or cell boundaries\n- Checkmarks, X marks, or scores in cells\n- Color coding for quick scanning\n- Icons for criteria categories\n- Highlight for recommended option",
+        "Text Placement": "- Title at top\n- Item names in first column\n- Criteria in header row\n- Brief values in cells\n- Legend if using symbols",
+        "Recommended Pairings": "- `corporate-memphis`: Business tool comparisons\n- `ui-wireframe`: Technical feature matrices\n- `blueprint`: Specification comparisons"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Product feature comparisons",
+        "- Tool/software evaluations",
+        "- Multi-criteria decisions",
+        "- Specification sheets",
+        "- Rating comparisons"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/comparison-matrix.md"
+      }
+    },
+    {
+      "id": "dashboard",
+      "title": "dashboard",
+      "summary": "",
+      "sections": {
+        "dashboard": "Multi-metric display with charts, numbers, and KPI indicators.",
+        "Structure": "- Multiple data widgets\n- Charts, graphs, numbers\n- Grid or modular layout\n- Key metrics prominent\n- Status indicators",
+        "Best For": "- KPI summaries\n- Performance metrics\n- Analytics overviews\n- Status reports\n- Data snapshots",
+        "Visual Elements": "- Chart types (bar, line, pie, gauge)\n- Big numbers for KPIs\n- Trend arrows (up/down)\n- Color-coded status (green/red)\n- Clean data visualization",
+        "Text Placement": "- Title at top\n- Widget titles above each section\n- Metric labels and values\n- Units clearly shown\n- Time period indicated",
+        "Recommended Pairings": "- `corporate-memphis`: Business dashboards\n- `ui-wireframe`: Technical dashboards\n- `cyberpunk-neon`: Futuristic displays"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- KPI summaries",
+        "- Performance metrics",
+        "- Analytics overviews",
+        "- Status reports",
+        "- Data snapshots"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/dashboard.md"
+      }
+    },
+    {
+      "id": "dense-modules",
+      "title": "dense-modules",
+      "summary": "",
+      "sections": {
+        "dense-modules": "High-density modular layout with 6-7 typed information modules packed with concrete data.",
+        "Structure": "- 6-7 distinct modules per image, each serving a specific information function\n- Every module contains concrete data: brand names, numbers, percentages, parameters\n- Minimal whitespace—compact spacing prioritized over breathing room\n- Smaller text acceptable to maximize information density\n- Each module identified by coordinate label or section marker (e.g., MOD-1, SEC-A)",
+        "Module Archetypes": "| Module | Purpose | Content Requirements |\n|--------|---------|---------------------|\n| **Brand/Selection Array** | Grid of options with recommendations | 4-8 items with icons, names, brief descriptions; highlight \"best choice\" |\n| **Specification Scale** | Quality/measurement gauge | 3-5 levels with precise numerical increments, quality indicators (emoji faces, checkmarks) |\n| **Deep Dive/Detail** | Technical breakdown of key item | Zoom-in callouts, internal components, cross-section or exploded view |\n| **Scenario Comparison** | Side-by-side use cases | 3-6 scenarios with specific recommendations and data per scenario |\n| **Identification Tips** | How-to checklist | 3-5 inspection methods: look/test/check/ask format |\n| **Warning/Pitfall Zone** | Critical mistakes to avoid | 3-5 pitfalls with consequences, 1-2 correct approaches; high visual contrast |\n| **Quick Reference** | Compact summary | Dense table, one-line summaries, decision flowchart, or key takeaways |",
+        "Variants": "| Variant | Focus | Visual Emphasis |\n|---------|-------|-----------------|\n| **Coordinate-labeled** | Precision and systematicity | Each module has alphanumeric coordinate (A-01, B-05, C-12), ruler/axis markers |\n| **Grid-cell** | Order and structure | Modules in strict rectangular cells divided by thick lines, Swiss grid feel |\n| **Free-flowing** | Organic density | Magazine-style layout with dotted frames, varying module sizes, connected by arrows |",
+        "Best For": "- Product selection guides and buying guides\n- Multi-dimensional comparison content\n- Data-rich educational materials\n- \"Avoid pitfalls\" / \"complete guide\" formats\n- Content targeting platforms like Xiaohongshu with high-density visual requirements",
+        "Visual Elements": "- Module boundary markers (thick lines, dotted frames, or coordinate grids)\n- Quality indicators per module (emoji faces, checkmarks, crosses, crowns)\n- Data callout boxes with highlighted numbers\n- Comparison arrows and progression indicators\n- Warning/alert visual markers for pitfall modules\n- Metadata in corners (page numbers, timestamps, small barcodes)",
+        "Text Placement": "- Main title at top, prominent and impactful\n- Subtitle with module count (\"X大维度全面解析...\")\n- Module headers inside colored badges or labeled frames\n- Body text compact, multiple columns within modules\n- Numbers highlighted with accent colors, slightly larger than body text",
+        "Information Density Rules": "- Every corner should contain useful information or metadata\n- No decorative-only empty space\n- Text size may be reduced to fit more content—information over font size\n- Each module must have specific data points, not generic descriptions\n- Balance between density and readability: dense but organized",
+        "Recommended Pairings": "- `pop-laboratory`: Technical precision with coordinate markers and blueprint grid\n- `morandi-journal`: Hand-drawn warmth with doodle illustrations and organic frames\n- `retro-pop-grid`: 1970s pop art with strict grid cells and bold contrast\n- `retro-popup-pop`: Vintage desktop popups with chunky pixel UI for retro-tech dense guides\n- `corporate-memphis`: Clean business feel for product comparisons\n- `technical-schematic`: Engineering precision for technical product guides"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Product selection guides and buying guides",
+        "- Multi-dimensional comparison content",
+        "- Data-rich educational materials",
+        "- \"Avoid pitfalls\" / \"complete guide\" formats",
+        "- Content targeting platforms like Xiaohongshu with high-density visual requirements"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/dense-modules.md"
+      }
+    },
+    {
+      "id": "funnel",
+      "title": "funnel",
+      "summary": "",
+      "sections": {
+        "funnel": "Narrowing stages showing conversion, filtering, or refinement process.",
+        "Structure": "- Wide top (input/start)\n- Narrow bottom (output/result)\n- Horizontal layers for stages\n- Progressive narrowing\n- 3-6 stages typically",
+        "Best For": "- Sales/marketing funnels\n- Conversion processes\n- Filtering/selection\n- Recruitment pipelines\n- Decision processes",
+        "Visual Elements": "- Funnel shape clearly defined\n- Distinct colors per stage\n- Width indicates volume/quantity\n- Stage icons or symbols\n- Numbers/percentages per stage",
+        "Text Placement": "- Title at top\n- Stage names inside or beside\n- Metrics/numbers per stage\n- Input label at top\n- Output label at bottom",
+        "Recommended Pairings": "- `corporate-memphis`: Marketing funnels\n- `isometric-3d`: Technical pipelines\n- `cartoon-hand-drawn`: Educational funnels"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Sales/marketing funnels",
+        "- Conversion processes",
+        "- Filtering/selection",
+        "- Recruitment pipelines",
+        "- Decision processes"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/funnel.md"
+      }
+    },
+    {
+      "id": "hierarchical-layers",
+      "title": "hierarchical-layers",
+      "summary": "",
+      "sections": {
+        "hierarchical-layers": "Nested layers showing levels of importance, influence, or proximity.",
+        "Structure": "- Multiple layers from core to periphery\n- Core/top: most important/central\n- Outer/bottom: decreasing importance\n- 3-7 levels typically\n- Clear boundaries between levels",
+        "Variants": "| Variant | Shape | Visual Emphasis |\n|---------|-------|-----------------|\n| **Pyramid** | Triangle, vertical | Top-down hierarchy, quantity |\n| **Concentric** | Rings, radial | Center-out influence, proximity |",
+        "Best For": "- Maslow's hierarchy style concepts\n- Priority and importance levels\n- Spheres of influence\n- Organizational structures\n- Stakeholder analysis",
+        "Visual Elements": "- Distinct color per level\n- Icons or illustrations per tier\n- Size indicates importance/quantity\n- Labels inside or beside layers\n- Decorative apex/center element",
+        "Text Placement": "- Title at top or side\n- Level names inside each tier\n- Brief descriptions outside\n- Quantities or percentages if relevant\n- Legend for color meanings",
+        "Recommended Pairings": "- `craft-handmade`: Playful layered concepts\n- `corporate-memphis`: Business hierarchies\n- `technical-schematic`: Technical 3D pyramids"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Maslow's hierarchy style concepts",
+        "- Priority and importance levels",
+        "- Spheres of influence",
+        "- Organizational structures",
+        "- Stakeholder analysis"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/hierarchical-layers.md"
+      }
+    },
+    {
+      "id": "hub-spoke",
+      "title": "hub-spoke",
+      "summary": "",
+      "sections": {
+        "hub-spoke": "Central concept with radiating connections to related items.",
+        "Structure": "- Central hub (main concept)\n- Spokes radiating outward\n- Nodes at spoke ends (related concepts)\n- Even or weighted distribution\n- Optional secondary connections",
+        "Best For": "- Central theme with components\n- Product features around core\n- Team roles around project\n- Ecosystem mapping\n- Mind maps",
+        "Visual Elements": "- Prominent central hub\n- Clear spoke lines\n- Consistent node styling\n- Icons representing each spoke item\n- Optional grouping colors",
+        "Text Placement": "- Title at top\n- Core concept in center hub\n- Spoke item labels at nodes\n- Brief descriptions near nodes\n- Connection labels on spokes if needed",
+        "Recommended Pairings": "- `cartoon-hand-drawn`: Friendly concept maps\n- `corporate-memphis`: Business ecosystems\n- `subway-map`: Network-style connections"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Central theme with components",
+        "- Product features around core",
+        "- Team roles around project",
+        "- Ecosystem mapping",
+        "- Mind maps"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/hub-spoke.md"
+      }
+    },
+    {
+      "id": "iceberg",
+      "title": "iceberg",
+      "summary": "",
+      "sections": {
+        "iceberg": "Surface vs hidden depths, visible vs underlying factors.",
+        "Structure": "- Waterline dividing visible/hidden\n- Tip above water (obvious/surface)\n- Larger mass below (hidden/deep)\n- Proportional to emphasize hidden depth\n- Optional layers within underwater section",
+        "Best For": "- Surface vs root causes\n- Visible vs invisible work\n- Symptoms vs underlying issues\n- Public vs private aspects\n- Known vs unknown factors",
+        "Visual Elements": "- Clear water/surface line\n- Above: smaller, brighter\n- Below: larger, darker/deeper\n- Wave or water texture\n- Gradient showing depth",
+        "Text Placement": "- Title at top\n- Surface items above waterline\n- Hidden items below, larger\n- Waterline label optional\n- Depth indicators for layers",
+        "Recommended Pairings": "- `cartoon-hand-drawn`: Friendly metaphor\n- `storybook-watercolor`: Artistic depth\n- `graphic-novel`: Dramatic revelation"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Surface vs root causes",
+        "- Visible vs invisible work",
+        "- Symptoms vs underlying issues",
+        "- Public vs private aspects",
+        "- Known vs unknown factors"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/iceberg.md"
+      }
+    },
+    {
+      "id": "isometric-map",
+      "title": "isometric-map",
+      "summary": "",
+      "sections": {
+        "isometric-map": "3D-style spatial layout showing locations, relationships, or journey through space.",
+        "Structure": "- Isometric 3D perspective\n- Locations as buildings/landmarks\n- Paths connecting locations\n- Spatial relationships visible\n- Bird's eye view angle",
+        "Best For": "- Office/campus layouts\n- City/ecosystem maps\n- User journey maps\n- System architecture\n- Process landscapes",
+        "Visual Elements": "- Consistent isometric angle (30°)\n- 3D buildings or objects\n- Pathways and roads\n- Labels floating above\n- Mini scenes at locations",
+        "Text Placement": "- Title at top corner\n- Location labels above objects\n- Path labels along routes\n- Legend for symbols\n- Scale indicator if relevant",
+        "Recommended Pairings": "- `isometric-3d`: Clean technical maps\n- `pixel-art`: Retro game-style maps\n- `lego-brick`: Playful location maps"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Office/campus layouts",
+        "- City/ecosystem maps",
+        "- User journey maps",
+        "- System architecture",
+        "- Process landscapes"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/isometric-map.md"
+      }
+    },
+    {
+      "id": "jigsaw",
+      "title": "jigsaw",
+      "summary": "",
+      "sections": {
+        "jigsaw": "Interlocking puzzle pieces showing how parts fit together.",
+        "Structure": "- Puzzle pieces that interlock\n- Each piece represents a component\n- Connections show relationships\n- Can be assembled or exploded view\n- Missing piece highlights gaps",
+        "Best For": "- Component relationships\n- Team/skill fit\n- Strategy pieces\n- Integration concepts\n- Completeness assessments",
+        "Visual Elements": "- Classic puzzle piece shapes\n- Distinct colors per piece\n- Interlocking edges visible\n- Icons or labels per piece\n- Optional missing piece",
+        "Text Placement": "- Title at top\n- Piece labels inside or beside\n- Connection descriptions\n- Missing piece explanation\n- Assembly context",
+        "Recommended Pairings": "- `cartoon-hand-drawn`: Friendly integration concepts\n- `paper-cutout`: Tactile puzzle feel\n- `corporate-memphis`: Business strategy pieces"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Component relationships",
+        "- Team/skill fit",
+        "- Strategy pieces",
+        "- Integration concepts",
+        "- Completeness assessments"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/jigsaw.md"
+      }
+    },
+    {
+      "id": "linear-progression",
+      "title": "linear-progression",
+      "summary": "",
+      "sections": {
+        "linear-progression": "Sequential progression showing steps, timeline, or chronological events.",
+        "Structure": "- Linear arrangement (horizontal or vertical)\n- Nodes/markers at key points\n- Connecting line or path between nodes\n- Clear start and end points\n- Directional flow indicators",
+        "Variants": "| Variant | Focus | Visual Emphasis |\n|---------|-------|-----------------|\n| **Timeline** | Chronological events, dates | Time markers, period labels |\n| **Process** | Action steps, numbered sequence | Step numbers, action icons |",
+        "Best For": "- Step-by-step tutorials and how-tos\n- Historical timelines and evolution\n- Project milestones and roadmaps\n- Workflow documentation\n- Onboarding processes",
+        "Visual Elements": "- Numbered steps or date markers\n- Arrows or connectors showing direction\n- Icons representing each step/event\n- Consistent node spacing\n- Progress indicators optional",
+        "Text Placement": "- Title at top\n- Step/event titles at each node\n- Brief descriptions below nodes\n- Dates or numbers clearly visible",
+        "Recommended Pairings": "- `craft-handmade`: Friendly tutorials and timelines\n- `ikea-manual`: Clean assembly instructions\n- `corporate-memphis`: Business process flows\n- `aged-academia`: Historical discoveries"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Step-by-step tutorials and how-tos",
+        "- Historical timelines and evolution",
+        "- Project milestones and roadmaps",
+        "- Workflow documentation",
+        "- Onboarding processes"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/linear-progression.md"
+      }
+    },
+    {
+      "id": "periodic-table",
+      "title": "periodic-table",
+      "summary": "",
+      "sections": {
+        "periodic-table": "Grid of categorized elements with consistent cell formatting.",
+        "Structure": "- Rectangular grid\n- Each cell is one element\n- Color-coded categories\n- Consistent cell format\n- Optional grouping gaps",
+        "Best For": "- Categorized collections\n- Tool/resource catalogs\n- Skill matrices\n- Element collections\n- Reference guides",
+        "Visual Elements": "- Uniform cell sizes\n- Category colors\n- Symbol/abbreviation prominent\n- Small icon per cell\n- Category legend",
+        "Text Placement": "- Title at top\n- Cell: symbol, name, brief info\n- Category names in legend\n- Optional row/column headers\n- Footnotes for special cases",
+        "Recommended Pairings": "- `pop-art`: Vibrant element grids\n- `pixel-art`: Retro collection displays\n- `corporate-memphis`: Business tool catalogs"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Categorized collections",
+        "- Tool/resource catalogs",
+        "- Skill matrices",
+        "- Element collections",
+        "- Reference guides"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/periodic-table.md"
+      }
+    },
+    {
+      "id": "story-mountain",
+      "title": "story-mountain",
+      "summary": "",
+      "sections": {
+        "story-mountain": "Plot structure visualization showing rising action, climax, and resolution.",
+        "Structure": "- Mountain/arc shape\n- Rising slope (build-up)\n- Peak (climax)\n- Falling slope (resolution)\n- Start and end at base level",
+        "Best For": "- Narrative structures\n- Project lifecycles\n- Tension/release patterns\n- Emotional journeys\n- Campaign arcs",
+        "Visual Elements": "- Mountain or arc curve\n- Points along the path\n- Climax visually emphasized\n- Slope steepness meaningful\n- Base camps or milestones",
+        "Text Placement": "- Title at top\n- Stage labels along path\n- Climax prominently labeled\n- Brief descriptions at points\n- Start/end clearly marked",
+        "Recommended Pairings": "- `storybook-watercolor`: Narrative journeys\n- `cartoon-hand-drawn`: Educational plot diagrams\n- `graphic-novel`: Dramatic story arcs"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Narrative structures",
+        "- Project lifecycles",
+        "- Tension/release patterns",
+        "- Emotional journeys",
+        "- Campaign arcs"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/story-mountain.md"
+      }
+    },
+    {
+      "id": "structural-breakdown",
+      "title": "structural-breakdown",
+      "summary": "",
+      "sections": {
+        "structural-breakdown": "Internal structure visualization with labeled parts or layers.",
+        "Structure": "- Central subject (object, system, body)\n- Parts or layers clearly shown\n- Labels with callout lines\n- Exploded or cutaway view\n- Optional zoomed detail sections",
+        "Variants": "| Variant | View Type | Visual Emphasis |\n|---------|-----------|-----------------|\n| **Exploded** | Parts separated outward | Component relationships |\n| **Cross-section** | Sliced/cutaway view | Internal layers, composition |",
+        "Best For": "- Product part breakdowns\n- Anatomy explanations\n- System components\n- Device teardowns\n- Material composition",
+        "Visual Elements": "- Main subject clearly rendered\n- Callout lines with dots/arrows\n- Label boxes at endpoints\n- Numbered parts optionally\n- Layer boundaries or separation",
+        "Text Placement": "- Title at top\n- Part/layer labels at callouts\n- Brief descriptions in boxes\n- Legend for numbered systems\n- Depth/thickness if relevant",
+        "Recommended Pairings": "- `technical-schematic`: Technical schematics\n- `aged-academia`: Classic anatomical style\n- `craft-handmade`: Friendly breakdowns"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Product part breakdowns",
+        "- Anatomy explanations",
+        "- System components",
+        "- Device teardowns",
+        "- Material composition"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/structural-breakdown.md"
+      }
+    },
+    {
+      "id": "tree-branching",
+      "title": "tree-branching",
+      "summary": "",
+      "sections": {
+        "tree-branching": "Hierarchical structure branching from root to leaves, showing categories and subcategories.",
+        "Structure": "- Root/trunk at top or left\n- Branches splitting into sub-branches\n- Leaves as terminal nodes\n- Clear parent-child relationships\n- Balanced or organic branching",
+        "Best For": "- Taxonomies and classifications\n- Decision trees\n- Organizational charts\n- File/folder structures\n- Family trees",
+        "Visual Elements": "- Connecting lines showing relationships\n- Nodes at branch points\n- Icons or labels at each node\n- Color coding by branch\n- Visual weight decreasing toward leaves",
+        "Text Placement": "- Title at top\n- Root concept prominently labeled\n- Branch and leaf labels\n- Optional descriptions at key nodes\n- Legend for categories",
+        "Recommended Pairings": "- `cartoon-hand-drawn`: Friendly taxonomies\n- `da-vinci-notebook`: Scientific classifications\n- `origami`: Geometric tree structures"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Taxonomies and classifications",
+        "- Decision trees",
+        "- Organizational charts",
+        "- File/folder structures",
+        "- Family trees"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/tree-branching.md"
+      }
+    },
+    {
+      "id": "venn-diagram",
+      "title": "venn-diagram",
+      "summary": "",
+      "sections": {
+        "venn-diagram": "Overlapping circles showing relationships, commonalities, and differences.",
+        "Structure": "- 2-3 overlapping circles\n- Each circle is a category/concept\n- Overlaps show shared elements\n- Center shows common to all\n- Unique areas for exclusives",
+        "Best For": "- Concept relationships\n- Skill overlaps\n- Market segments\n- Comparative analysis\n- Finding common ground",
+        "Visual Elements": "- Translucent circle fills\n- Clear overlap regions\n- Distinct colors per circle\n- Icons in regions\n- Boundary labels",
+        "Text Placement": "- Title at top\n- Circle labels outside or on edge\n- Items in appropriate regions\n- Overlap region labels\n- Legend if needed",
+        "Recommended Pairings": "- `cartoon-hand-drawn`: Friendly concept overlaps\n- `corporate-memphis`: Business segment analysis\n- `pop-art`: High-contrast comparisons"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Concept relationships",
+        "- Skill overlaps",
+        "- Market segments",
+        "- Comparative analysis",
+        "- Finding common ground"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/venn-diagram.md"
+      }
+    },
+    {
+      "id": "winding-roadmap",
+      "title": "winding-roadmap",
+      "summary": "",
+      "sections": {
+        "winding-roadmap": "Curved path showing journey with milestones and checkpoints.",
+        "Structure": "- S-curve or winding path\n- Milestones along the path\n- Start and destination points\n- Side elements (obstacles, helpers)\n- Progress indicators",
+        "Best For": "- Project roadmaps\n- Career paths\n- Customer journeys\n- Learning paths\n- Strategy timelines",
+        "Visual Elements": "- Curving road or river\n- Milestone markers/flags\n- Scene elements along path\n- Vehicle/character on journey\n- Destination landmark",
+        "Text Placement": "- Title at top\n- Milestone labels at each point\n- Path section names\n- Destination description\n- Optional timeline indicators",
+        "Recommended Pairings": "- `storybook-watercolor`: Whimsical journeys\n- `cartoon-hand-drawn`: Friendly roadmaps\n- `isometric-3d`: Technical project paths"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "- Project roadmaps",
+        "- Career paths",
+        "- Customer journeys",
+        "- Learning paths",
+        "- Strategy timelines"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-infographic/references/layouts/winding-roadmap.md"
+      }
+    }
+  ],
+  "banner_design_principles": {
+    "Visual Hierarchy (3-Zone Rule)": [
+      "**Top**: Logo or main value prop",
+      "**Middle**: Supporting message + visuals",
+      "**Bottom**: CTA (button/QR/URL)"
+    ],
+    "Safe Zones": [
+      "Critical content in central 70-80% of canvas",
+      "Avoid text/CTA within 50-100px of edges",
+      "YouTube: 1546 × 423px safe area inside 2560 × 1440",
+      "Meta/Instagram: central 80% to avoid UI chrome"
+    ],
+    "CTA Rules": [
+      "One CTA per banner",
+      "High contrast vs background",
+      "Bottom-right placement (terminal area)",
+      "Min 44px height for mobile tap targets",
+      "Action verbs: \"Get\", \"Start\", \"Download\", \"Claim\""
+    ],
+    "Typography": [
+      "Max 2 typefaces per banner",
+      "Min 16px body, ≥32px headline (digital)",
+      "Min 4.5:1 contrast ratio",
+      "Max 7 words/line, 3 lines for ads"
+    ],
+    "Text-to-Image Ratio": [
+      "Ads: under 20% text (Meta penalizes)",
+      "Social covers: 60/40 image-to-text",
+      "Print: 70pt+ headlines for 3-5m viewing distance"
+    ],
+    "Print Specs": [
+      "300 DPI minimum (150 DPI for large format)",
+      "3-5mm bleed all sides",
+      "CMYK color mode",
+      "1pt per foot viewing distance rule"
+    ]
+  },
+  "impeccable_layout_and_type_guidance": [
+    "采用眯眼测试（squint test）：模糊细节后仍能一眼分清主视觉、副标题与分组层级",
+    "先靠邻近距离分组，再考虑加卡片边框",
+    "标题上方留白大于下方留白，保持松紧间距节奏而非平均分布",
+    "注意：impeccable 中关于禁眉标（kicker/eyebrow）的禁令仅适用于 Web SaaS UI，不限制海报日期/地点/主办方眉标"
+  ],
+  "qa_checklist": [
+    "主视觉主体明确，未退化成杂乱多图拼贴板（除非用户要求拼贴）",
+    "主标题、副信息与细节文案层级分明、拼写准确、无明显错别字",
+    "色号/字段名未印进画面，文字与背景对比清晰可读",
+    "若为图文分离模式，画面中绝无任何多余文字或伪文字涂鸦"
+  ],
+  "single_retry_fix_directions": [
+    "若文字错乱或过密：保留主视觉与构图，精简非核心文案并放大主标题留白区",
+    "若沦为情绪板拼贴：明确要求单一完整成品海报画面，去掉多面板展示描述",
+    "若对比度不足：加深或提纯文字背后的局部底色/渐变遮罩"
+  ]
+}

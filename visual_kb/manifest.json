@@ -1,0 +1,118 @@
+{
+  "schema_version": "2.0.0",
+  "built_at": "2026-12-02T13:19:27+08:00",
+  "edition": "mit-compliant-10-repos",
+  "upstream_repos": {
+    "nextlevelbuilder/ui-ux-pro-max-skill": {
+      "stars": 157060,
+      "license": "MIT",
+      "role": "PPT 版式/策略/文案/图表 + 194 行业色板 + 80 视觉风格 + 22 Banner 风格 + CIP 品牌视觉",
+      "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill"
+    },
+    "pbakaus/impeccable": {
+      "stars": 120426,
+      "license": "Apache-2.0",
+      "role": "语义理解（Brief Wins / 4 模式）+ 色彩角色/对比度 + 版式/字体层级 + 成品审美回检",
+      "url": "https://github.com/pbakaus/impeccable"
+    },
+    "freestylefly/awesome-gpt-image-2": {
+      "stars": 36344,
+      "license": "MIT",
+      "role": "21 个 GPT-Image2 模板（海报/信息图/插画/角色/场景/古风等）与原生 Guidance/Pitfalls",
+      "url": "https://github.com/freestylefly/awesome-gpt-image-2"
+    },
+    "JimLiu/baoyu-skills": {
+      "stars": 28136,
+      "license": "MIT",
+      "role": "17 PPT 风格 + 封面/小红书/信息图构图与配色 + 漫画 6 画风/7 基调/7 分镜 + 插画 23 风格",
+      "url": "https://github.com/JimLiu/baoyu-skills"
+    },
+    "catppuccin/palette": {
+      "stars": 19989,
+      "license": "MIT",
+      "role": "4 套官方主题（Latte/Frappe/Macchiato/Mocha）× 26 命名色",
+      "url": "https://github.com/catppuccin/palette"
+    },
+    "yeun/open-color": {
+      "stars": 5584,
+      "license": "MIT",
+      "role": "15 组感知等距色阶（PPT/信息图/现代极简）",
+      "url": "https://github.com/yeun/open-color"
+    },
+    "karthik/wesanderson": {
+      "stars": 2178,
+      "license": "MIT",
+      "role": "24 套电影原版调色板",
+      "url": "https://github.com/karthik/wesanderson"
+    },
+    "BlakeRMills/MetBrewer": {
+      "stars": 1290,
+      "license": "CC0-1.0",
+      "role": "56 套大都会艺术博物馆名画原版色板（含浮世绘/印象派）",
+      "url": "https://github.com/BlakeRMills/MetBrewer"
+    },
+    "mattdesl/dictionary-of-colour-combinations": {
+      "stars": 565,
+      "license": "MIT",
+      "role": "和田三造 159 色与 348 组原版配色组合",
+      "url": "https://github.com/mattdesl/dictionary-of-colour-combinations"
+    },
+    "ewenme/ghibli": {
+      "stars": 453,
+      "license": "MIT",
+      "role": "27 套吉卜力动画色板",
+      "url": "https://github.com/ewenme/ghibli"
+    }
+  },
+  "extraction_counts": {
+    "awesome_gpt_image_2_templates": 22,
+    "baoyu_slide_deck_styles": 17,
+    "baoyu_cover_image_palettes": 11,
+    "baoyu_infographic_layouts": 21,
+    "baoyu_infographic_styles": 22,
+    "baoyu_xhs_presets": 12,
+    "baoyu_comic_art_styles": 6,
+    "baoyu_comic_tones": 7,
+    "baoyu_comic_layouts": 7,
+    "baoyu_article_styles": 23,
+    "uiux_colors": 194,
+    "uiux_active_styles": 80,
+    "uiux_typography_pairings": 74,
+    "uiux_slide_layouts": 25,
+    "uiux_slide_strategies": 15,
+    "uiux_slide_copy_formulas": 25,
+    "uiux_banner_art_directions": 22,
+    "uiux_cip_styles": 20,
+    "catppuccin_themes": 4,
+    "open_color_groups": 15,
+    "wesanderson_palettes": 24,
+    "metbrewer_palettes": 56,
+    "ghibli_palettes": 27,
+    "sanzo_wada_colors": 159,
+    "sanzo_wada_combinations": 348,
+    "total_indexed_palettes": 686
+  },
+  "anti_mismatch_valves": [
+    "阀门1: 三大赛道(poster/ppt/anime)物理分仓与色板准入过滤",
+    "阀门2: 主力常驻层(primary)与全量扩展层(extended)分级按需唤醒",
+    "阀门3: 用户原话最高权(显式光影/颜色自动退让)与低把握宁空勿错"
+  ],
+  "workflow_contract": "提示词匹配激活 -> 强化提示词送API -> 成品送回当前激活区块检查 -> 合格放行 / 不合格仅修1次后直接放行",
+  "modules_bytes": {
+    "core/semantic_understanding.json": 5276,
+    "core/color_theory_and_roles.json": 14232,
+    "core/qa_gate_and_single_retry.json": 2589,
+    "domains/poster/styles_and_templates.json": 332122,
+    "domains/poster/compositions_and_qa.json": 40276,
+    "domains/ppt/visual_slide_styles.json": 117108,
+    "domains/ppt/editable_pptx_specs.json": 136709,
+    "domains/anime/styles_and_tones.json": 184969,
+    "domains/anime/compositions_identity_qa.json": 15622,
+    "palettes/primary_curated_palettes.json": 115050,
+    "palettes/extended_uiux_industry_palettes.json": 239978,
+    "palettes/extended_open_color_scales.json": 7885,
+    "palettes/extended_sanzo_wada_combinations.json": 333772,
+    "palettes/palette_index.json": 470949
+  },
+  "total_kb": 1969.3
+}

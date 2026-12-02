@@ -1,0 +1,45 @@
+{
+  "schema_version": "2.0.0",
+  "purpose": "API 成品回检门禁与「最多仅修改 1 次后直接放行」闭环契约",
+  "closed_loop_contract": {
+    "step_1": "接收用户提示词 -> 路由匹配并仅激活当前赛道与意图区块",
+    "step_2": "用激活区块强化用户提示词 -> 送达生图 API 生成首版成品",
+    "step_3": "成品送回当前激活区块对应的 qa_checklist 做 1 次检查",
+    "step_4_pass": "检查通过 -> 直接放行交付",
+    "step_4_fail": "检查不通过 -> 根据缺陷清单仅执行 1 次针对性修正重绘，之后不再检查直接放行",
+    "max_retries": 1,
+    "on_retry_exhausted": "pass_through_unconditionally"
+  },
+  "hard_rules": [
+    {
+      "id": "qa_no_bitmap_text_patching",
+      "kind": "hard_rule",
+      "title": "禁止对成品图做位图覆盖贴字修补",
+      "summary": "若成品图文字出错，只能通过修正提示词重新生图（或采用可编辑 PPTX 文本层），绝不在已生成位图上用代码贴字覆盖。",
+      "source_repo": "JimLiu/baoyu-skills",
+      "source_file": "baoyu-slide-deck/SKILL.md",
+      "source_quote": "never use ImageMagick, Pillow, Canvas, SVG, HTML/CSS, OCR scripts, or any other overlay to cover, rewrite, erase, stroke, or replace slide titles, bullets, or any other text inside an already generated slide image."
+    },
+    {
+      "id": "qa_raster_only_for_visual_slides",
+      "kind": "conditional_rule",
+      "title": "整页视觉图模式要求纯栅格成图",
+      "summary": "当走整页视觉图路径时，由生图后端产出完整图像，不用粗糙代码矢量拼贴替代。",
+      "source_repo": "JimLiu/baoyu-skills",
+      "source_file": "baoyu-slide-deck/SKILL.md",
+      "source_quote": "never substitute SVG, HTML/CSS, canvas, or other code-based rendering for a raster image"
+    }
+  ],
+  "universal_visual_checks": [
+    "核对用户原话指定的核心主体、场景、光影与文字是否完整落地",
+    "检查画面中是否意外印出了 Hex 色号（如 #FFFFFF）或提示词字段标签",
+    "检查可见文字清晰可读，无明显乱码、缺字或低对比度糊成一团",
+    "检查无仇恨/极端敏感装饰符号"
+  ],
+  "cognitive_load_checks_from_impeccable": {
+    "working_memory_rule": "单屏/单区同时需要消化的独立分组建议 <= 4 项",
+    "source_quote": "Humans can hold ≤4 items in working memory at once",
+    "source_repo": "pbakaus/impeccable",
+    "source_file": "reference/critique-rubric.md"
+  }
+}

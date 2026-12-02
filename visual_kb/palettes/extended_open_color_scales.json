@@ -1,0 +1,350 @@
+{
+  "schema_version": "2.0.0",
+  "tier": "extended",
+  "license": "MIT",
+  "count": 15,
+  "palettes": [
+    {
+      "palette_id": "open_color_white",
+      "name": "Open Color white",
+      "group": "white",
+      "hex_list": [
+        "#FFFFFF"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "yeun/open-color",
+        "license": "MIT",
+        "file": "open-color.json",
+        "original_id": "white"
+      }
+    },
+    {
+      "palette_id": "open_color_black",
+      "name": "Open Color black",
+      "group": "black",
+      "hex_list": [
+        "#000000"
+      ],
+      "lightness_mode": "dark",
+      "provenance": {
+        "repo": "yeun/open-color",
+        "license": "MIT",
+        "file": "open-color.json",
+        "original_id": "black"
+      }
+    },
+    {
+      "palette_id": "open_color_gray",
+      "name": "Open Color gray",
+      "group": "gray",
+      "hex_list": [
+        "#F8F9FA",
+        "#F1F3F5",
+        "#E9ECEF",
+        "#DEE2E6",
+        "#CED4DA",
+        "#ADB5BD",
+        "#868E96",
+        "#495057",
+        "#343A40",
+        "#212529"
+      ],
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "yeun/open-color",
+        "license": "MIT",
+        "file": "open-color.json",
+        "original_id": "gray"
+      }
+    },
+    {
+      "palette_id": "open_color_red",
+      "name": "Open Color red",
+      "group": "red",
+      "hex_list": [
+        "#FFF5F5",
+        "#FFE3E3",
+        "#FFC9C9",
+        "#FFA8A8",
+        "#FF8787",
+        "#FF6B6B",
+        "#FA5252",
+        "#F03E3E",
+        "#E03131",
+        "#C92A2A"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "yeun/open-color",
+        "license": "MIT",
+        "file": "open-color.json",
+        "original_id": "red"
+      }
+    },
+    {
+      "palette_id": "open_color_pink",
+      "name": "Open Color pink",
+      "group": "pink",
+      "hex_list": [
+        "#FFF0F6",
+        "#FFDEEB",
+        "#FCC2D7",
+        "#FAA2C1",
+        "#F783AC",
+        "#F06595",
+        "#E64980",
+        "#D6336C",
+        "#C2255C",
+        "#A61E4D"
+      ],
+      "lightness_mode": "mixed",
+      "provenance": {
+        "repo": "yeun/open-color",
+        "license": "MIT",
+        "file": "open-color.json",
+        "original_id": "pink"
+      }
+    },
+    {
+      "palette_id": "open_color_grape",
+      "name": "Open Color grape",
+      "group": "grape",
+      "hex_list": [
+        "#F8F0FC",
+        "#F3D9FA",
+        "#EEBEFA",
+        "#E599F7",
+        "#DA77F2",
+        "#CC5DE8",
+        "#BE4BDB",
+        "#AE3EC9",
+        "#9C36B5",
+        "#862E9C"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "yeun/open-color",
+        "license": "MIT",
+        "file": "open-color.json",
+        "original_id": "grape"
+      }
+    },
+    {
+      "palette_id": "open_color_violet",
+      "name": "Open Color violet",
+      "group": "violet",
+      "hex_list": [
+        "#F3F0FF",
+        "#E5DBFF",
+        "#D0BFFF",
+        "#B197FC",
+        "#9775FA",
+        "#845EF7",
+        "#7950F2",
+        "#7048E8",
+        "#6741D9",
+        "#5F3DC4"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "yeun/open-color",
+        "license": "MIT",
+        "file": "open-color.json",
+        "original_id": "violet"
+      }
+    },
+    {
+      "palette_id": "open_color_indigo",
+      "name": "Open Color indigo",
+      "group": "indigo",
+      "hex_list": [
+        "#EDF2FF",
+        "#DBE4FF",
+        "#BAC8FF",
+        "#91A7FF",
+        "#748FFC",
+        "#5C7CFA",
+        "#4C6EF5",
+        "#4263EB",
+        "#3B5BDB",
+        "#364FC7"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "yeun/open-color",
+        "license": "MIT",
+        "file": "open-color.json",
+        "original_id": "indigo"
+      }
+    },
+    {
+      "palette_id": "open_color_blue",
+      "name": "Open Color blue",
+      "group": "blue",
+      "hex_list": [
+        "#E7F5FF",
+        "#D0EBFF",
+        "#A5D8FF",
+        "#74C0FC",
+        "#4DABF7",
+        "#339AF0",
+        "#228BE6",
+        "#1C7ED6",
+        "#1971C2",
+        "#1864AB"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "yeun/open-color",
+        "license": "MIT",
+        "file": "open-color.json",
+        "original_id": "blue"
+      }
+    },
+    {
+      "palette_id": "open_color_cyan",
+      "name": "Open Color cyan",
+      "group": "cyan",
+      "hex_list": [
+        "#E3FAFC",
+        "#C5F6FA",
+        "#99E9F2",
+        "#66D9E8",
+        "#3BC9DB",
+        "#22B8CF",
+        "#15AABF",
+        "#1098AD",
+        "#0C8599",
+        "#0B7285"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "yeun/open-color",
+        "license": "MIT",
+        "file": "open-color.json",
+        "original_id": "cyan"
+      }
+    },
+    {
+      "palette_id": "open_color_teal",
+      "name": "Open Color teal",
+      "group": "teal",
+      "hex_list": [
+        "#E6FCF5",
+        "#C3FAE8",
+        "#96F2D7",
+        "#63E6BE",
+        "#38D9A9",
+        "#20C997",
+        "#12B886",
+        "#0CA678",
+        "#099268",
+        "#087F5B"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "yeun/open-color",
+        "license": "MIT",
+        "file": "open-color.json",
+        "original_id": "teal"
+      }
+    },
+    {
+      "palette_id": "open_color_green",
+      "name": "Open Color green",
+      "group": "green",
+      "hex_list": [
+        "#EBFBEE",
+        "#D3F9D8",
+        "#B2F2BB",
+        "#8CE99A",
+        "#69DB7C",
+        "#51CF66",
+        "#40C057",
+        "#37B24D",
+        "#2F9E44",
+        "#2B8A3E"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "yeun/open-color",
+        "license": "MIT",
+        "file": "open-color.json",
+        "original_id": "green"
+      }
+    },
+    {
+      "palette_id": "open_color_lime",
+      "name": "Open Color lime",
+      "group": "lime",
+      "hex_list": [
+        "#F4FCE3",
+        "#E9FAC8",
+        "#D8F5A2",
+        "#C0EB75",
+        "#A9E34B",
+        "#94D82D",
+        "#82C91E",
+        "#74B816",
+        "#66A80F",
+        "#5C940D"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "yeun/open-color",
+        "license": "MIT",
+        "file": "open-color.json",
+        "original_id": "lime"
+      }
+    },
+    {
+      "palette_id": "open_color_yellow",
+      "name": "Open Color yellow",
+      "group": "yellow",
+      "hex_list": [
+        "#FFF9DB",
+        "#FFF3BF",
+        "#FFEC99",
+        "#FFE066",
+        "#FFD43B",
+        "#FCC419",
+        "#FAB005",
+        "#F59F00",
+        "#F08C00",
+        "#E67700"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "yeun/open-color",
+        "license": "MIT",
+        "file": "open-color.json",
+        "original_id": "yellow"
+      }
+    },
+    {
+      "palette_id": "open_color_orange",
+      "name": "Open Color orange",
+      "group": "orange",
+      "hex_list": [
+        "#FFF4E6",
+        "#FFE8CC",
+        "#FFD8A8",
+        "#FFC078",
+        "#FFA94D",
+        "#FF922B",
+        "#FD7E14",
+        "#F76707",
+        "#E8590C",
+        "#D9480F"
+      ],
+      "lightness_mode": "light",
+      "provenance": {
+        "repo": "yeun/open-color",
+        "license": "MIT",
+        "file": "open-color.json",
+        "original_id": "orange"
+      }
+    }
+  ]
+}

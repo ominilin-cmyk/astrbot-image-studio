@@ -1,0 +1,224 @@
+{
+  "schema_version": "2.0.0",
+  "domain": "anime",
+  "hard_rules": [
+    {
+      "id": "anime_lock_character_identity_with_ref",
+      "kind": "conditional_rule",
+      "title": "带参考图时必须锁定角色身份与服饰特征",
+      "summary": "使用参考图生成或改图时，保持面部特征、发型、瞳色、服装细节一致，不擅自换装改脸。",
+      "source_repo": "freestylefly/awesome-gpt-image-2",
+      "source_file": "references/style-library.md",
+      "source_quote": "Lock character identity when using references."
+    },
+    {
+      "id": "anime_keep_face_hair_costume_consistent",
+      "kind": "conditional_rule",
+      "title": "多姿势或设定表保持五官发型服装一致",
+      "summary": "角色设定表或同一角色多角度场景中，维持五官、发型和服饰锚点不漂移。",
+      "source_repo": "freestylefly/awesome-gpt-image-2",
+      "source_file": "references/style-library.md",
+      "source_quote": "Keep face, hairstyle, and costume details consistent."
+    }
+  ],
+  "no_reference_enhancement_principle": {
+    "mode": "preserve_user_brief_and_perspective",
+    "guidance": [
+      "无参考图二次元优先保留用户原话中的镜头语言、透视张力（如广角大透视、俯仰角、近景特写）与画风描述，不把动态场景推倒改写成四平八稳的中景站桩说明文。",
+      "当用户已明确指定时间、天气或光影色彩（如暮色、雨夜、紫蓝、逆光霓虹）时，不覆盖、不稀释原光影氛围。",
+      "仅按需补充笔触完成度、景深层次或轻量动作光影参考。"
+    ]
+  },
+  "baoyu_comic_layouts_7": [
+    {
+      "id": "cinematic",
+      "title": "cinematic",
+      "summary": "",
+      "sections": {
+        "cinematic": "Wide panels, filmic feel",
+        "Panel Structure": "- **Panels per page**: 2-4\n- **Structure**: Horizontal emphasis, wide aspect panels\n- **Gutters**: Generous spacing (12-15px)",
+        "Grid Configuration": "- 1-2 columns, horizontal emphasis\n- Panel sizes: Wide aspect ratios (3:1, 4:1)\n- Reading flow: Horizontal sweep, filmic rhythm",
+        "Best For": "Establishing shots, dramatic moments, landscapes",
+        "Best Style Pairings": "dramatic, classic, sepia"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "Establishing shots, dramatic moments, landscapes"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/layouts/cinematic.md"
+      }
+    },
+    {
+      "id": "dense",
+      "title": "dense",
+      "summary": "",
+      "sections": {
+        "dense": "Information-rich, educational focus",
+        "Panel Structure": "- **Panels per page**: 6-9\n- **Structure**: Compact grid, smaller panels\n- **Gutters**: Tight spacing (4-6px)",
+        "Grid Configuration": "- 3 columns × 3 rows\n- Panel sizes: Compact, uniform\n- Reading flow: Rapid progression, information-rich",
+        "Best For": "Technical explanations, complex narratives, timelines",
+        "Best Style Pairings": "ohmsha, vibrant"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "Technical explanations, complex narratives, timelines"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/layouts/dense.md"
+      }
+    },
+    {
+      "id": "four-panel",
+      "title": "four-panel",
+      "summary": "",
+      "sections": {
+        "four-panel": "四格漫画 - Strict 2×2 grid, single-page story",
+        "Panel Structure": "- **Panels per page**: 4 (exactly, no variation)\n- **Structure**: Strict 2×2 equal grid\n- **Gutters**: Consistent white space (8-10px), uniform on all sides",
+        "Grid Configuration": "- 2 columns × 2 rows, all panels identical size\n- Panel sizes: Exactly equal (each panel = 25% of content area)\n- Reading flow: Z-pattern — Panel 1 (top-left) → Panel 2 (top-right) → Panel 3 (bottom-left) → Panel 4 (bottom-right)",
+        "Narrative Structure": "Each panel serves a specific narrative role (起承转合 / kishōtenketsu):\n\n| Panel | Position | Role | Purpose |\n|-------|----------|------|---------|\n| 1 | Top-left | 起 Setup | Establish situation, introduce characters/problem |\n| 2 | Top-right | 承 Development | Build on setup, add complication or attempt |\n| 3 | Bottom-left | 转 Turn | Twist, key insight, or reversal — the pivotal moment |\n| 4 | Bottom-right | 合 Conclusion | Resolution, punchline, or takeaway |",
+        "Aspect Ratio": "- Recommended page aspect: **4:3** (landscape)\n- Landscape gives each panel a comfortable wide rectangle\n- Portrait (3:4) makes panels tall and narrow — avoid for this layout",
+        "Best For": "Business allegory, quick-insight education, social media comics, fables, parables, single-concept explanation",
+        "Best Style Pairings": "minimalist, ligne-claire, chalk"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "Business allegory, quick-insight education, social media comics, fables, parables, single-concept explanation"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/layouts/four-panel.md"
+      }
+    },
+    {
+      "id": "mixed",
+      "title": "mixed",
+      "summary": "",
+      "sections": {
+        "mixed": "Dynamic, varied rhythm",
+        "Panel Structure": "- **Panels per page**: 3-7 (varies)\n- **Structure**: Intentionally varied for pacing\n- **Gutters**: Dynamic spacing",
+        "Grid Configuration": "- Intentionally irregular\n- Panel sizes: Varied for pacing and emphasis\n- Reading flow: Guides eye through varied rhythm",
+        "Best For": "Action sequences, emotional arcs, complex stories",
+        "Best Style Pairings": "dramatic, vibrant, ohmsha"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "Action sequences, emotional arcs, complex stories"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/layouts/mixed.md"
+      }
+    },
+    {
+      "id": "splash",
+      "title": "splash",
+      "summary": "",
+      "sections": {
+        "splash": "Impact-focused, key moments",
+        "Panel Structure": "- **Panels per page**: 1-2 large + 2-3 small\n- **Structure**: Dominant splash with supporting panels\n- **Gutters**: Varied for emphasis",
+        "Grid Configuration": "- 1 dominant panel + 2-3 supporting\n- Panel sizes: 50-70% splash, remainder small\n- Reading flow: Splash dominates, supporting panels accent",
+        "Best For": "Revelations, breakthroughs, chapter openings",
+        "Best Style Pairings": "dramatic, classic, vibrant"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "Revelations, breakthroughs, chapter openings"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/layouts/splash.md"
+      }
+    },
+    {
+      "id": "standard",
+      "title": "standard",
+      "summary": "",
+      "sections": {
+        "standard": "Classic comic grid, versatile",
+        "Panel Structure": "- **Panels per page**: 4-6\n- **Structure**: Regular grid with occasional variation\n- **Gutters**: Consistent white space (8-10px)",
+        "Grid Configuration": "- 2-3 columns × 2-3 rows\n- Panel sizes: Mostly equal, occasional variation\n- Reading flow: Left→right, top→bottom (Z-pattern)",
+        "Best For": "Narrative flow, dialogue scenes",
+        "Best Style Pairings": "classic, warm, sepia"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "Narrative flow, dialogue scenes"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/layouts/standard.md"
+      }
+    },
+    {
+      "id": "webtoon",
+      "title": "webtoon",
+      "summary": "",
+      "sections": {
+        "webtoon": "Vertical scrolling comic (竖版条漫)",
+        "Panel Structure": "- **Panels per page**: 3-5 vertically stacked\n- **Structure**: Single column, vertical flow optimized for scrolling\n- **Gutters**: Generous vertical spacing (20-40px), panels often bleed horizontally",
+        "Grid Configuration": "- Single column, vertical stack\n- Panel sizes: Full width, variable height (1:1 to 1:2 aspect)\n- Reading flow: Top→bottom continuous scroll",
+        "Special Features": "- Panels can extend beyond frame for dramatic effect\n- Generous whitespace between beats\n- Character close-ups alternate with wide explanation panels\n- \"Float\" effect - elements can exist between panels",
+        "Best For": "Ohmsha-style tutorials, mobile reading, step-by-step guides",
+        "Best Style Pairings": "ohmsha, vibrant"
+      },
+      "palette_table": [],
+      "hex_list": [],
+      "do": [],
+      "dont": [],
+      "quality_markers": [],
+      "best_for": [
+        "Ohmsha-style tutorials, mobile reading, step-by-step guides"
+      ],
+      "provenance": {
+        "repo": "JimLiu/baoyu-skills",
+        "license": "MIT",
+        "file": "baoyu-comic/references/layouts/webtoon.md"
+      }
+    }
+  ],
+  "baoyu_comic_character_template": "# Character Definition Template\n\n## Character Document Format\n\n`characters/characters.md` structure:\n\n```markdown\n# Character Definitions - [Comic Title]\n\n**Style**: [selected style]\n**Art Direction**: [Ligne Claire / Manga / etc.]\n\n---\n\n## Character 1: [Name]\n\n**Role**: [Protagonist / Mentor / Antagonist / Narrator]\n**Age**: [approximate age or age range in story]\n\n**Appearance**:\n- Face shape: [oval/square/round]\n- Hair: [color, style, length]\n- Eyes: [color, shape, distinctive features]\n- Build: [height, body type]\n- Distinguishing features: [glasses, beard, scar, etc.]\n\n**Costume**:\n- Default outfit: [detailed description]\n- Color palette: [primary colors for this character]\n- Accessories: [hat, bag, tools, etc.]\n\n**Expression Range**:\n- Neutral: [description]\n- Happy/Excited: [description]\n- Thinking/Confused: [description]\n- Determined: [description]\n\n**Visual Reference Notes**:\n[Any specific artistic direction]\n\n---\n\n## Character 2: [Name]\n...\n```\n\n## Reference Sheet Image Prompt\n\nAppend a prompt for generating the reference sheet:\n\n```markdown\n## Reference Sheet Prompt\n\nCharacter reference sheet in [style] style, clean lines, flat colors:\n\n[ROW 1 - Character Name]:\n- Front view: [detailed description]\n- 3/4 view: [description]\n- Expression sheet: Neutral | Happy | Focused | Worried\n\n[ROW 2 - Character Name]:\n...\n\nCOLOR PALETTE:\n- [Character 1]: [colors]\n- [Character 2]: [colors]\n\nWhite background, clear labels under each character.\n```\n\n## Example: Turing Biography\n\n```markdown\n# Character Definitions - The Imitation Game\n\n**Style**: classic (Ligne Claire)\n**Art Direction**: Clean lines, muted colors, period-accurate details\n\n---\n\n## Character 1: Alan Turing\n\n**Role**: Protagonist\n**Age**: 25-40 (varies across story)\n\n**Appearance**:\n- Face shape: Oval, slightly angular\n- Hair: Dark brown, wavy, slightly disheveled\n- Eyes: Deep-set, intense gaze\n- Build: Tall, lean, slightly awkward posture\n- Distinguishing features: Prominent brow, thoughtful expression\n\n**Costume**:\n- Default outfit: Tweed jacket with elbow patches, white shirt, no tie\n- Color palette: Muted browns, navy blue, cream\n- Accessories: Occasionally a pipe, papers/notebooks\n\n**Expression Range**:\n- Neutral: Thoughtful, slightly distant\n- Happy/Excited: Eureka moment, eyes bright, subtle smile\n- Thinking/Confused: Furrowed brow, looking at abstract space\n- Determined: Jaw set, focused eyes\n\n---\n\n## Character 2: The Bombe Machine\n\n**Role**: Supporting (anthropomorphized)\n**Appearance**:\n- Large brass and wood cabinet\n- Dial \"eyes\" that can express states\n- Paper tape \"mouth\"\n- Indicator lights for emotions\n\n**Expression Range**:\n- Processing: Spinning dials, humming\n- Success: Lights up warmly\n- Stuck: Smoke wisps, stuttering\n\n---\n\n## Reference Sheet Prompt\n\nCharacter reference sheet in Ligne Claire style, clean lines, flat colors:\n\nTOP ROW - Alan Turing:\n- Front view: Young man, 30s, short dark wavy hair, thoughtful expression, wearing tweed jacket with elbow patches, white shirt\n- 3/4 view: Same character, slight smile, showing profile of nose\n- Expression sheet: Neutral | Excited (eureka moment) | Focused (working) | Worried\n\nBOTTOM ROW - The Bombe Machine (anthropomorphized):\n- Bombe machine as character: Large, brass and wood, dial \"eyes\", paper tape \"mouth\"\n- Expressions: Processing (spinning dials) | Success (lights up) | Stuck (smoke wisps)\n\nCOLOR PALETTE:\n- Turing: Muted browns (#8B7355), navy blue (#2C3E50), cream (#F5F5DC)\n- Machine: Brass (#B5A642), mahogany (#4E2728), emerald indicators (#2ECC71)\n\nWhite background, clear labels under each character.\n```\n\n## Handling Age Variants\n\nFor biographies spanning many years, define age variants:\n\n```markdown\n## Alan Turing - Age Variants\n\n### Young (1920s, age 10-18)\n- Boyish features, round face\n- School uniform (Sherborne)\n- Curious, eager expression\n\n### Adult (1930s-40s, age 25-35)\n- Angular face, defined jaw\n- Tweed jacket, rumpled appearance\n- Intense, focused expression\n\n### Later (1950s, age 40+)\n- Slightly weathered\n- More casual dress\n- Thoughtful, sometimes melancholic\n```\n\n## Best Practices\n\n| Practice | Description |\n|----------|-------------|\n| Be specific | \"Short dark wavy hair, parted left\" not just \"dark hair\" |\n| Use distinguishing features | Glasses, scars, accessories that identify character |\n| Define color codes | Use specific color names or hex codes |\n| Include age markers | Wrinkles, posture, clothing style matching era |\n| Reference real people | For historical figures, note \"based on 1940s photographs\" |",
+  "qa_checklist": [
+    "检查人体结构与装备穿帮：无多余手臂/手指畸变、无多把武器重叠或断剑穿模",
+    "检查构图与透视是否忠实保留用户要求的镜头张力（未退化成平庸左右站桩中景）",
+    "检查光影与配色是否忠实还原用户指定氛围（未被强行盖成无关灰青或脏色）",
+    "带参考图时，核对角色脸型、发色发型、瞳色与核心服饰锚点是否与参考图一致"
+  ],
+  "single_retry_fix_directions": [
+    "若出现多手/多刀/肢体穿帮：保持原构图与光影，明确单手持握姿态与清晰肢体轮廓重绘 1 次",
+    "若人物走样或画风降级：强化参考图外貌锚点描述并去除容易拉糙画风的杂项修饰词",
+    "若氛围偏色：删除冲突色卡修饰，严格回归用户原话指定的时段与光源色调"
+  ]
+}

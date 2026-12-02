@@ -1,18 +1,15 @@
-"""纯 Python 固定状态机生图工作流核心引擎。
+"""纯 Python 视觉提示词与可编辑 PPTX 核心引擎（v2.0.0，挂载 visual_prompt_kb）。
 
-流程（零 Agent CLI、零本地显卡、零 Shell 风险）：
-1. 输入清洗与参考图安全重编码
-2. 分类与单模板路由（enum{poster_native, poster_layout, anime}）
-3. 参考图不可变特征提取（二次元带图时）
-4. 单模板规划 -> 严格 JSON spec（锁定文案 / 构图 / 配色 / 画幅 / 禁用项）
-5. 云端出图（支持生成与定向修改）
-6. 质检闭环（海报盲转写字符比对 + 二次元特征表逐项 是/否 + 内容安全检查）
-7. 最多 1 轮 Edit-to-Fix 定点修正，始终保留 v0，v0/v1 按分数择优
-8. 若为图文分离海报，执行本地无头浏览器 HTML/CSS 精准排版合成 final.png
+支持四大执行路径，全部严格遵守「检查 1 次 -> 合格放行 / 不合格仅修 1 次后直接放行」：
+1. 常规无参考图 生图（海报 / 信息图 / 动漫 -> .png）
+2. 带参考图 生图 / 改图（提取不可变特征锚点 + 参考图生图 + 1 次对比质检 -> .png）
+3. 可编辑海报（生图/改图含「可编辑」「能编辑」-> 无字主视觉底图 + 原生文本框单页 .pptx）
+4. 严格 @bot 生成PPT（默认母版共享可编辑多页 .pptx；显式「整图版」时封装整页图 .pptx）
 """
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 import shutil
@@ -24,20 +21,17 @@ from typing import Any
 
 from PIL import Image
 
-from .critic import (
-    CriticVerdict,
-    OcrHook,
-    evaluate_anime,
-    evaluate_poster_base_clean,
-    evaluate_poster_native,
+from .pptx_builder import (
+    build_editable_deck_pptx,
+    build_editable_poster_pptx,
+    build_visual_fullbleed_deck_pptx,
+    resolve_palette_roles,
 )
-from .gemini_client import GeminiClient, GeminiEnvConfig, load_gemini_env
-from .layout_renderer import PosterLayoutFields, render_poster_layout
-from .template_registry import StyleTemplate, TemplateRegistry
 
 MAX_PROMPT_LEN = 1200
 MAX_REFERENCE_IMAGES = 4
 MAX_REF_SIDE = 2048
+DEFAULT_KB_ROOT = Path(__file__).resolve().parent / "visual_kb"
 
 _URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
 _CODE_FENCE_RE = re.compile(r"```[\s\S]*?```")
@@ -76,16 +70,38 @@ def sanitize_reference_image(src_path: Path, dst_path: Path) -> Path:
     return dst_path
 
 
+def _safe_filename(stem: str, suffix: str = ".pptx") -> str:
+    cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", (stem or "").strip())
+    cleaned = re.sub(r"\s+", "_", cleaned).strip("._ ")
+    if not cleaned:
+        cleaned = "视觉成品"
+    return f"{cleaned[:42]}{suffix}"
+
+
+def _load_kb_router(kb_root: Path):
+    router_file = kb_root / "kb_router.py"
+    if not router_file.is_file():
+        raise RuntimeError(f"未找到知识库路由文件：{router_file}")
+    spec = importlib.util.spec_from_file_location("visual_prompt_kb_router_dyn", str(router_file))
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 @dataclass(slots=True)
 class HarnessRequest:
     prompt: str
-    mode: str = "generate"                 # "generate" | "edit"
-    category_hint: str | None = None       # None | "poster" | "anime"
-    force_layout: bool = False             # True -> 图文分离零错字排版模式
+    mode: str = "generate"                 # "generate" | "edit" | "ppt"
+    category_hint: str | None = None       # None | "poster" | "anime" | "ppt"
+    editable_poster: bool = False          # True -> 单页可编辑海报 .pptx
+    ppt_mode: str = "editable_pptx"        # "editable_pptx" | "visual_slide_pptx"
+    ppt_pages: int | None = None
     aspect_ratio: str | None = None        # None | "1:1" | "3:4" | "4:3" | "9:16" | "16:9"
     resolution: str = "1K"                 # "1K" | "2K"
     reference_images: list[Path] = field(default_factory=list)
     enable_critic: bool = True
+    enable_color_rules: bool = True
     max_refinements: int = 1
     job_id: str | None = None
 
@@ -95,17 +111,21 @@ class HarnessResult:
     job_id: str
     job_dir: Path
     final_image_path: Path | None
-    status: str                            # PASS | PASS_AFTER_EDIT | FALLBACK_V0 | SAFETY_BLOCKED | DIRECT_DONE
+    status: str                            # PASS | PASS_AFTER_EDIT | SAFETY_BLOCKED | PPT_DONE
     category: str
     render_track: str
     template_id: str
     aspect_ratio: str
     resolution: str
     spec: dict[str, Any]
+    final_pptx_path: Path | None = None
+    final_pptx_name: str = ""
     v0_verdict: dict[str, Any] | None = None
     v1_verdict: dict[str, Any] | None = None
     selected_version: str = "v0"
     layout_engine: str = ""
+    color_rule_mode: str = ""
+    color_palette_id: str = ""
     total_elapsed_sec: float = 0.0
     step_timings: dict[str, float] = field(default_factory=dict)
     user_notice: str = ""
@@ -114,6 +134,7 @@ class HarnessResult:
         d = asdict(self)
         d["job_dir"] = str(self.job_dir)
         d["final_image_path"] = str(self.final_image_path) if self.final_image_path else None
+        d["final_pptx_path"] = str(self.final_pptx_path) if self.final_pptx_path else None
         return d
 
 
@@ -121,435 +142,440 @@ class ImageHarnessEngine:
     def __init__(
         self,
         *,
-        client: Any = None,
-        env_config: GeminiEnvConfig | None = None,
+        client: Any,
         jobs_root: Path | str | None = None,
-        registry: TemplateRegistry | None = None,
-        ocr_hook: OcrHook | None = None,
+        kb_root: Path | str = DEFAULT_KB_ROOT,
     ):
-        if client is not None:
-            self.client = client
-        else:
-            cfg = env_config or load_gemini_env()
-            self.client = GeminiClient(cfg)
+        self.client = client
         self.jobs_root = Path(jobs_root) if jobs_root else (Path(__file__).resolve().parent / ".runtime" / "jobs")
-        self.registry = registry or TemplateRegistry()
-        self.ocr_hook = ocr_hook
+        self.kb_root = Path(kb_root)
+        self.kb_router = _load_kb_router(self.kb_root)
 
-    async def _classify(self, prompt: str, *, category_hint: str | None, force_layout: bool) -> tuple[str, StyleTemplate, float]:
-        if force_layout:
-            tpl = self.registry.match(prompt, category_hint="poster", force_layout=True)
-            return "poster", tpl, 0.0
+    def _infer_aspect_ratio(self, req: HarnessRequest, domain: str) -> str:
+        if req.aspect_ratio:
+            return req.aspect_ratio
+        if domain == "ppt":
+            return "16:9"
+        if domain == "anime":
+            return "16:9"
+        return "3:4"
 
-        lowered = prompt.casefold()
-        poster_hits = sum(
-            1
-            for k in (
-                "海报", "封面", "宣传", "活动", "招募", "招新", "信息图",
-                "图解", "攻略", "卡片", "通知", "公告", "展览", "音乐节",
-                "poster", "infographic", "cover",
-            )
-            if k in lowered
-        )
-        anime_hits = sum(
-            1
-            for k in (
-                "二次元", "动漫", "角色", "少女", "少年", "立绘", "插画",
-                "同人", "头像", "q版", "赛璐璐", "厚涂", "anime", "chibi",
-            )
-            if k in lowered
-        )
+    def _palette_prompt_text(self, activation: dict[str, Any], enable_color_rules: bool) -> str:
+        if not enable_color_rules:
+            return "未启用配色库增强，严格按用户原话描述用色。"
+        policy = activation.get("color_policy", "")
+        palettes = activation.get("selected_palettes") or []
+        if policy == "user_explicit_brand_palette_wins":
+            return "用户明确要求符合品牌配色，优先遵循品牌经典视觉色系与干净高对比背景，不要套用无关第三方色卡。"
+        if policy == "user_explicit_color_or_lighting_wins":
+            return "用户原话已明确指定光影与色彩氛围，100% 保留用户原氛围，禁止强行覆盖。"
+        if palettes:
+            parts = []
+            for p in palettes[:2]:
+                hexes = ", ".join(p.get("preview_hexes") or [])
+                parts.append(f"- {p['name']} ({p['source_repo']}): 参考色系 {hexes}")
+            return "可选原仓参考配色（按背景/主文字/强调色角色自然融入，严禁把任何 #HEX 色号或英文色名印进画面！）：\n" + "\n".join(parts)
+        return "未匹配特定第三方色板，保持画面干净协调与用户原话一致。"
 
-        if category_hint in {"poster", "anime"}:
-            cat = category_hint
-            tpl = self.registry.match(prompt, category_hint=cat)
-            return cat, tpl, 0.0
-
-        if poster_hits > anime_hits and poster_hits > 0:
-            tpl = self.registry.match(prompt, category_hint="poster")
-            return "poster", tpl, 0.0
-        if anime_hits > poster_hits and anime_hits > 0:
-            tpl = self.registry.match(prompt, category_hint="anime")
-            return "anime", tpl, 0.0
-
-        system_prompt = (
-            "将用户的画图需求分类为 poster 或 anime，并从模板列表里选出最匹配的 1 个 template_id。\n"
-            f"可选模板：\n{self.registry.catalog_summary()}\n"
-            "注意：不要主动选 poster_clean_layout_template，除非用户明确要求「图文分离/精准排版/零错字模板」。\n"
-            "仅输出 JSON：{\"category\": \"poster\"|\"anime\", \"template_id\": \"...\"}"
-        )
-        res = await self.client.generate_json(
-            system_prompt=system_prompt,
-            user_prompt=f"用户需求：{prompt}",
-            model=self.client.config.vlm_model,
-            temperature=0.0,
-            max_output_tokens=256,
-            thinking_level="low",
-            timeout_sec=25.0,
-        )
-        cat = str(res.data.get("category") or "anime").strip().lower()
-        if cat not in {"poster", "anime"}:
-            cat = "anime"
-        tid = str(res.data.get("template_id") or "").strip()
-        if tid == "poster_clean_layout_template":
-            tid = ""
-        tpl = self.registry.match(prompt, category_hint=cat, explicit_template_id=tid or None)
-        return cat, tpl, res.elapsed_sec
-
-    async def _extract_character_anchors(self, ref_paths: list[Path], user_prompt: str) -> tuple[dict[str, Any], float]:
-        system_prompt = (
-            "你是二次元角色设定观察员。请从参考图中精准提取角色的不可变外观锚点，"
-            "用于后续生图时严格保持人物一致性。只描述画面真实可见特征，不要脑补。\n"
-            "仅输出 JSON：\n"
-            "{\"hair_color\": \"\", \"hairstyle\": \"\", \"eye_color\": \"\", "
-            "\"outfit\": \"\", \"signature_accessories\": \"\", \"art_style_hint\": \"\"}"
-        )
-        res = await self.client.generate_json(
-            system_prompt=system_prompt,
-            user_prompt=f"用户打算基于参考图创作：{user_prompt}\n请提取参考图中主角的不可变视觉特征。",
-            images=ref_paths[:2],
-            temperature=0.0,
-            max_output_tokens=4096,
-            thinking_level="auto",
-        )
-        return res.data, res.elapsed_sec
-
-    async def _plan_spec(
+    def _build_image_planner_sys(
         self,
+        activation: dict[str, Any],
         *,
-        user_prompt: str,
-        mode: str,
-        template: StyleTemplate,
-        aspect_ratio_override: str | None,
-        character_anchors: dict[str, Any] | None,
-        has_references: bool,
-    ) -> tuple[dict[str, Any], float]:
-        tpl_block = template.to_prompt_block(self.registry.global_defaults)
-        anchor_block = ""
-        if character_anchors:
-            anchor_block = "\n【参考图已提取的角色不可变特征（必须原样锁定进 final_prompt）】\n" + json.dumps(
-                character_anchors, ensure_ascii=False
-            )
+        has_refs: bool,
+        editable_poster: bool,
+        enable_color_rules: bool,
+    ) -> str:
+        domain = activation["domain"]
+        dp = activation.get("domain_payload") or {}
+        palette_text = self._palette_prompt_text(activation, enable_color_rules)
 
-        if template.render_track == "poster_layout":
-            extra_rule = (
-                "本次走「图文分离」模式：\n"
-                "1. final_prompt 必须明确要求生成**彻底不含任何文字、字母、数字或招牌符号的纯视觉底图**，且顶部 30% 保留干净简洁留白区；\n"
-                "2. 同时把需要程序叠加的精准中文文案填入 layout_fields（brand_kicker, title, subtitle, badges[最多3个短标签], footer_left, footer_right, accent_color十六进制, theme为light或dark）；\n"
-                "3. locked_texts 保持空数组 []（因为底图不应有字）。"
-            )
-        elif template.category == "poster":
-            extra_rule = (
-                "本次走「海报原生出字」模式：\n"
-                "1. 从用户需求中抽取必须一字不差渲染在画面里的核心中文短句（主标题、副标题、最多 3 个短标签/落款），放入 locked_texts（每条尽量简洁，绝不编造长段废话）；\n"
-                "2. 在 final_prompt 中用引号明确写出每一条 locked_texts 及其所在版式位置与大小层级，强调简体中文笔画清晰工整、绝不错字乱码；\n"
-                "3. layout_fields 置空对象 {}。"
-            )
-        else:
-            extra_rule = (
-                "本次走「二次元/角色插画」模式：\n"
-                "1. 明确写清画风、景别、镜头角度、人物动作表情、光影方向、环境叙事与景深；\n"
-                "2. 若有参考图且非换装要求，必须原样复述参考图不可变特征表；\n"
-                "3. 除非用户明确要求画面出现文字，否则 locked_texts 为 []，并在 final_prompt 明确声明画面无任何文字或水印；\n"
-                "4. layout_fields 置空对象 {}。"
-            )
-
-        edit_rule = (
-            "\n【当前为精改模式】必须基于提供的参考图进行定向修改，保留原图未要求改动的主体、构图和身份特征，严禁重画成无关画面。"
-            if mode == "edit" and has_references
-            else ""
-        )
-
-        system_prompt = (
-            "你是资深视觉导演与生图提示词规划师。请严格按照命中的单个模板规范，将用户口语需求转化为结构化生图规格 JSON。\n"
-            f"{tpl_block}{anchor_block}\n\n{extra_rule}{edit_rule}\n\n"
-            "注意：\n"
-            "- 用中文编写 final_prompt，语言凝练具体、画面感强；\n"
-            "- 严禁把色号（如 #E8A598）或字段名写进可能被渲染成画面文字的位置；\n"
-            "- aspect_ratio 仅能从 [\"1:1\", \"3:4\", \"4:3\", \"9:16\", \"16:9\"] 中选一个。\n"
-            "仅输出严格 JSON：\n"
-            "{\n"
-            "  \"aspect_ratio\": \"3:4\",\n"
-            "  \"subject\": \"核心主体\",\n"
-            "  \"composition\": \"构图与留白\",\n"
-            "  \"lighting_and_palette\": \"光影与配色\",\n"
-            "  \"locked_texts\": [\"...\"],\n"
-            "  \"layout_fields\": {},\n"
-            "  \"negative_constraints\": [\"...\"],\n"
-            "  \"final_prompt\": \"最终可直接发给生图模型的完整高质量提示词\"\n"
-            "}"
-        )
-        user_msg = f"用户原始需求：{user_prompt}"
-        if aspect_ratio_override:
-            user_msg += f"\n用户指定画幅：{aspect_ratio_override}（必须严格采用此画幅）"
-
-        res = await self.client.generate_json(
-            system_prompt=system_prompt,
-            user_prompt=user_msg,
-            temperature=0.25,
-            max_output_tokens=8192,
-            thinking_level="auto",
-        )
-        spec = res.data
-        if aspect_ratio_override in {"1:1", "3:4", "4:3", "9:16", "16:9"}:
-            spec["aspect_ratio"] = aspect_ratio_override
-        elif spec.get("aspect_ratio") not in {"1:1", "3:4", "4:3", "9:16", "16:9"}:
-            spec["aspect_ratio"] = template.default_aspect_ratio
-
-        if not str(spec.get("final_prompt") or "").strip():
-            spec["final_prompt"] = user_prompt
-        if not isinstance(spec.get("locked_texts"), list):
-            spec["locked_texts"] = []
-        if not isinstance(spec.get("layout_fields"), dict):
-            spec["layout_fields"] = {}
-        return spec, res.elapsed_sec
-
-    def _build_edit_prompt(self, *, track: str, spec: dict[str, Any], verdict: CriticVerdict) -> str:
-        locked = [str(x) for x in (spec.get("locked_texts") or []) if str(x).strip()]
-        if track == "poster_native":
-            locked_str = "；".join(f"「{t}」" for t in locked) if locked else "无"
+        if editable_poster:
             return (
-                "请严格基于第一张待修改的海报初图进行局部定点修正，尽量保留原本已经画好的构图、配色、画风与主体：\n"
-                f"- 重点修正区域：{verdict.defect_region or '文字及构图瑕疵区域'}\n"
-                f"- 具体修改指令：{verdict.fix_instruction}\n"
-                f"- 必须一字不差、笔画清晰工整呈现的锁定文字：{locked_str}\n"
-                "- 禁止引入新的错别字、乱码或杂乱装饰，保持画面干净高级。"
+                "你是商业视觉拆解专家（可编辑海报 .pptx 模式）。请把用户需求拆解成两部分：\n"
+                "1. 【纯视觉无字底图提示词 `bg_image_prompt`】：只画干净高级的主视觉插画/摄影/空间画面，上下保留温和留白或浅色渐变区方便后续叠加文本框；**绝对禁止在底图中生成任何文字、字母、数字、Logo 文字或伪文字涂鸦**。\n"
+                "2. 【可编辑文本层 `poster_spec`】：提炼出放在 PowerPoint 原生文本框中的文案（eyebrow, title, subtitle, highlights 最多4条短词, footer_lines 最多3行）。如果用户提供了主标题、副标题或时间地点，准确放入对应字段；去掉“可编辑/能编辑/做一张/高级感”等元词。\n"
+                f"3. 【色彩政策】：{palette_text}\n"
+                f"4. 【安全检查】：若涉及暴力、色情或极端违法内容，设 safety_blocked=true。\n\n"
+                "输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", \"bg_image_prompt\": \"...\", "
+                "\"poster_spec\": {\"eyebrow\": \"...\", \"title\": \"...\", \"subtitle\": \"...\", \"highlights\": [\"...\"], \"footer_lines\": [\"...\"]}}"
             )
-        if track == "poster_layout":
+
+        if domain == "anime" and not has_refs:
+            tpls = dp.get("matched_templates") or []
+            tone = dp.get("activated_tone") or {}
             return (
-                "请严格基于这张底图进行局部修正，保留整体画面氛围与主体质感：\n"
-                f"- 具体修改指令：{verdict.fix_instruction}\n"
-                "- 强制要求：彻底移除画面中所有文字、数字、字母与招牌符号，并保持画面顶部 30% 为干净柔和的留白区。"
+                "你是二次元视觉提示词强化专家。必须严格遵循以下原则输出 JSON：\n"
+                "1. 【用户原话最高权】：100% 保留用户原话中的主体设定、动作瞬间、时间/天气光影氛围与原生镜头张力。\n"
+                "2. 【禁止推倒改写】：严禁把动态近景改成“广角中全景 / 左右对称站桩 / 粗糙手绘草图”，严禁覆盖用户指定的暮色/雨夜色调。\n"
+                "3. 【正向轻量增效】：围绕近景广角大透视冲击力、现代高精度日系动画厚涂与电影级光影质感做精炼强化。\n"
+                "4. 【结构防穿帮硬约束】：明确人物手部与武器数量结构干净准确，严禁多余手臂或悬浮断刃。\n"
+                f"5. 【色彩政策】：{palette_text}\n"
+                f"6. 【激活模板与基调】：{json.dumps(tpls, ensure_ascii=False)}；{json.dumps(tone, ensure_ascii=False)}\n\n"
+                "输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", \"final_image_prompt\": \"...\", \"expected_visible_texts\": []}"
             )
+
+        if has_refs:
+            return (
+                "你是带参考图生图/改图规划专家。请结合参考图与用户修改指令输出 JSON：\n"
+                "1. 【身份与原貌锁定】：先观察参考图，提取必须保持不变的核心锚点（人物脸型、发色发型、瞳色、核心服饰或原图主体结构）写入 `anchor_summary`。\n"
+                "2. 【精确改图指令】：在 `final_image_prompt` 中明确说明“基于参考图保持主体/人物身份与特征不变，仅按用户要求修改指定区域/背景/光影/动作”，不擅自替换未要求改动的部分。\n"
+                f"3. 【色彩政策】：{palette_text}\n"
+                "4. 【安全检查】：若请求明显违法违规设 safety_blocked=true。\n\n"
+                "输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", \"anchor_summary\": \"...\", \"final_image_prompt\": \"...\", \"expected_visible_texts\": []}"
+            )
+
+        tpls = dp.get("matched_templates") or []
+        extra_layout = dp.get("recommended_infographic_layout")
+        layout_guidance = dp.get("layout_guidance") or []
         return (
-            "请严格基于待修改的二次元初图进行局部定点修正（若附带原始角色参考图，请严格还原参考图中的角色发色、瞳色与服饰特征），"
-            "保留原本已画好的整体构图、光影与氛围：\n"
-            f"- 重点修正区域：{verdict.defect_region or '局部瑕疵位置'}\n"
-            f"- 具体修改指令：{verdict.fix_instruction}\n"
-            "- 保持精致二次元画风，不要添加任何多余文字或水印。"
+            "你是商业视觉与信息图提示词强化专家。必须严格遵循以下原则输出 JSON：\n"
+            "1. 【语义剥离】：严格区分「画面主视觉」与「时间/地点等版面落款文字」，不要把举办地址大门口当成海报背景照片。\n"
+            "2. 【剥离元词】：去掉“做一张”、“要求整体有高级感”、“符合品牌配色”等元指令词，绝不印成画面文字。\n"
+            "3. 【结构与禁止印 Hex】：商业海报建立清晰主副标题与落款层级；信息图采用 2x2 Bento 模块或闭环卡片；严禁在画面渲染任何 #HEX 色号或字段标签。\n"
+            f"4. 【色彩政策】：{palette_text}\n"
+            f"5. 【激活模板】：{json.dumps(tpls, ensure_ascii=False)}\n"
+            + (f"6. 【推荐版式】：{json.dumps(extra_layout, ensure_ascii=False)}\n" if extra_layout else "")
+            + f"7. 【版式指引】：{json.dumps(layout_guidance, ensure_ascii=False)}\n\n"
+            "输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", \"final_image_prompt\": \"...\", \"expected_visible_texts\": [...]}"
         )
 
-    async def _evaluate(
+    def _build_image_critic_sys(self, activation: dict[str, Any], *, has_refs: bool, text_free: bool) -> str:
+        domain = activation["domain"]
+        dp = activation.get("domain_payload") or {}
+        qa_list = dp.get("qa_checklist") or []
+        univ = activation.get("universal_qa_checks") or []
+        fix_dirs = dp.get("single_retry_fix_directions") or []
+
+        if text_free:
+            focus = "【无字底图专项核验】：1）检查整张图是否完全干净无字（不得出现任何中文、英文字母、数字、Logo文字或伪文字涂鸦）；2）画面构图与质感是否干净高级。"
+        elif has_refs:
+            focus = "【参考图对比核验】：对照第一张原参考图与第二张生成图，检查：1）用户要求修改的部分是否到位；2）参考图人物五官/发型/服饰或主体结构是否走样；3）有无手部/肢体/文字穿帮。"
+        elif domain == "anime":
+            focus = "重点核查：1）刀剑/武器数量与手部握持是否穿帮；2）是否保持近景大透视动态张力；3）是否保留用户指定的光影色调。"
+        else:
+            focus = "重点核查：1）中英文文字是否清晰准确无乱码错字；2）是否误印了 #HEX 色号或元词；3）文字对比度是否清晰可读。"
+
+        return (
+            "你是视觉成品回检门禁。请严格检查生成图，若发现明显缺陷则输出 passed=false 并给出仅 1 次可执行的修改提示词：\n"
+            f"- 通用核验：{json.dumps(univ, ensure_ascii=False)}\n"
+            f"- 赛道核验：{json.dumps(qa_list, ensure_ascii=False)}\n"
+            f"- {focus}\n"
+            f"- 修正方向参考：{json.dumps(fix_dirs, ensure_ascii=False)}\n\n"
+            "输出严格 JSON：{\"passed\": true/false, \"failed_items\": [...], \"single_retry_prompt\": \"...\"}"
+        )
+
+    async def _generate_and_single_check_image(
         self,
         *,
-        track: str,
-        image_path: Path,
-        user_prompt: str,
-        spec: dict[str, Any],
-        character_anchors: dict[str, Any] | None,
-        ref_paths: list[Path],
-    ) -> CriticVerdict:
-        if track == "poster_native":
-            return await evaluate_poster_native(
-                self.client,
-                image_path,
-                user_request=user_prompt,
-                locked_texts=[str(x) for x in (spec.get("locked_texts") or [])],
-                ocr_hook=self.ocr_hook,
-            )
-        if track == "poster_layout":
-            return await evaluate_poster_base_clean(
-                self.client,
-                image_path,
-                user_request=user_prompt,
-                ocr_hook=self.ocr_hook,
-            )
-        return await evaluate_anime(
-            self.client,
-            image_path,
-            user_request=user_prompt,
-            character_anchors=character_anchors,
-            reference_images=ref_paths,
+        job_dir: Path,
+        tag: str,
+        prompt: str,
+        aspect_ratio: str,
+        activation: dict[str, Any],
+        clean_refs: list[Path],
+        expected_texts: list[str],
+        text_free: bool,
+        enable_critic: bool,
+        max_refinements: int,
+        timings: dict[str, float],
+    ) -> tuple[Path, str, dict[str, Any] | None]:
+        """核心单图闭环：生图 v0 -> 检查 1 次 -> 不合格最多仅改 1 次直接放行。"""
+        res_v0 = await self.client.generate_image(
+            prompt=prompt,
+            reference_images=clean_refs or None,
+            aspect_ratio=aspect_ratio,
+        )
+        timings[f"generate_{tag}_v0"] = res_v0.elapsed_sec
+        v0_path = job_dir / f"{tag}_v0.png"
+        v0_path.write_bytes(res_v0.image_bytes)
+
+        if not enable_critic:
+            return v0_path, "v0", None
+
+        critic_images = [clean_refs[0], v0_path] if clean_refs else [v0_path]
+        critic_res = await self.client.generate_json(
+            system_prompt=self._build_image_critic_sys(activation, has_refs=bool(clean_refs), text_free=text_free),
+            user_prompt=(
+                f"生成提示词：{prompt}\n"
+                f"预期可见文字：{json.dumps(expected_texts, ensure_ascii=False)}"
+            ),
+            images=critic_images,
+            temperature=0.1,
+        )
+        timings[f"critic_{tag}_v0"] = critic_res.elapsed_sec
+        verdict = critic_res.data
+        (job_dir / f"critic_{tag}_v0.json").write_text(
+            json.dumps(verdict, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
 
-    async def run(self, request: HarnessRequest) -> HarnessResult:
-        t_start = time.perf_counter()
+        if bool(verdict.get("passed", True)) or max_refinements < 1:
+            return v0_path, "v0", verdict
+
+        retry_prompt = str(verdict.get("single_retry_prompt") or "").strip() or prompt
+        res_v1 = await self.client.generate_image(
+            prompt=retry_prompt,
+            reference_images=clean_refs or None,
+            aspect_ratio=aspect_ratio,
+        )
+        timings[f"generate_{tag}_v1"] = res_v1.elapsed_sec
+        v1_path = job_dir / f"{tag}_v1.png"
+        v1_path.write_bytes(res_v1.image_bytes)
+        return v1_path, "v1", verdict
+
+    async def _run_ppt_job(
+        self,
+        *,
+        req: HarnessRequest,
+        clean_prompt: str,
+        job_id: str,
+        job_dir: Path,
+        timings: dict[str, float],
+    ) -> HarnessResult:
+        activation = self.kb_router.match_and_activate(
+            clean_prompt, has_reference_image=False, pptx_mode=req.ppt_mode
+        )
+        (job_dir / "activation.json").write_text(
+            json.dumps(activation, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+
+        target_pages = req.ppt_pages or 7
+        palette_text = self._palette_prompt_text(activation, req.enable_color_rules)
+        palette_roles = resolve_palette_roles(activation.get("selected_palettes"))
+
+        if req.ppt_mode == "visual_slide_pptx":
+            # 整页视觉大片模式：规划每页 16:9 完整提示词
+            sys_prompt = (
+                "你是视觉大片演示文稿策划师（整页图模式）。请根据用户主题规划演示大纲。\n"
+                f"页数要求：严格规划 {target_pages} 页（如用户未指定页数可在 5-8 页之间）。\n"
+                f"色彩参考：{palette_text}\n"
+                "输出严格 JSON：{\"safety_blocked\": false, \"deck_title\": \"简短文件名\", "
+                "\"slides\": [{\"title\": \"...\", \"image_prompt\": \"完整的16:9幻灯片画面提示词\", \"speaker_notes\": \"...\"}]}"
+            )
+            plan_res = await self.client.generate_json(
+                system_prompt=sys_prompt,
+                user_prompt=f"PPT 主题与要求：{clean_prompt}",
+                temperature=0.2,
+            )
+            timings["plan_ppt"] = plan_res.elapsed_sec
+            plan_data = plan_res.data
+            if plan_data.get("safety_blocked"):
+                return HarnessResult(
+                    job_id=job_id, job_dir=job_dir, final_image_path=None,
+                    status="SAFETY_BLOCKED", category="ppt", render_track="visual_slide_pptx",
+                    template_id="visual_slide_pptx", aspect_ratio="16:9", resolution=req.resolution,
+                    spec=plan_data, total_elapsed_sec=round(sum(timings.values()), 2),
+                    step_timings=timings, user_notice="请求内容未通过安全审查。",
+                )
+            slide_imgs: list[Path] = []
+            notes_list: list[str] = []
+            for i, sl in enumerate(plan_data.get("slides") or []):
+                img_p, _, _ = await self._generate_and_single_check_image(
+                    job_dir=job_dir,
+                    tag=f"slide_{i+1}",
+                    prompt=str(sl.get("image_prompt") or sl.get("title") or clean_prompt),
+                    aspect_ratio="16:9",
+                    activation=activation,
+                    clean_refs=[],
+                    expected_texts=[str(sl.get("title") or "")],
+                    text_free=False,
+                    enable_critic=req.enable_critic,
+                    max_refinements=req.max_refinements,
+                    timings=timings,
+                )
+                slide_imgs.append(img_p)
+                notes_list.append(str(sl.get("speaker_notes") or ""))
+            fname = _safe_filename(str(plan_data.get("deck_title") or "演示文稿"), ".pptx")
+            pptx_path = job_dir / fname
+            build_visual_fullbleed_deck_pptx(pptx_path, slide_images=slide_imgs, speaker_notes=notes_list)
+            return HarnessResult(
+                job_id=job_id, job_dir=job_dir, final_image_path=slide_imgs[0],
+                final_pptx_path=pptx_path, final_pptx_name=fname,
+                status="PPT_DONE", category="ppt", render_track="visual_slide_pptx",
+                template_id="visual_slide_pptx", aspect_ratio="16:9", resolution=req.resolution,
+                spec=plan_data, selected_version="v0",
+                total_elapsed_sec=round(sum(timings.values()), 2), step_timings=timings,
+            )
+
+        # 默认：母版共享可编辑 .pptx 模式
+        layouts_avail = ["title_cover", "agenda_overview", "two_column_split", "bento_grid", "metrics_big_numbers", "timeline_or_closing"]
+        sys_prompt = (
+            "你是资深商业演示策划与可编辑 PPTX 架构师。请规划一套结构严谨、内容精炼的可编辑演示文稿。\n"
+            f"1. 【页数要求】：{'严格 ' + str(req.ppt_pages) + ' 页' if req.ppt_pages else '6-8 页（默认 6 页左右）'}；第 1 页用 title_cover，内页灵活选用 {layouts_avail[1:]}，多页时最后 1 页用 timeline_or_closing。\n"
+            "2. 【母版无字底图（最多仅 2 张）】：\n"
+            "   - `cover_bg_prompt`：16:9 高级封面/封底纯视觉背景底图；**绝对禁止出现任何文字、字母、数字或水印**；\n"
+            "   - `content_bg_prompt`：16:9 极其干净、浅色柔和留白肌理的内页通用背景底板（若仅 1 页可为空）；**绝对禁止出现任何文字或杂乱图案**。\n"
+            f"3. 【色彩政策】：{palette_text}\n"
+            "4. 【文案精炼】：每张卡片/要点字数克制，方便 PowerPoint 直接展示与双击改字；`metrics_big_numbers` 的 items 用 {metric, label, desc}，其他用 {heading, desc}。\n\n"
+            "输出严格 JSON：{\"safety_blocked\": false, \"deck_title\": \"简短文件名\", \"cover_bg_prompt\": \"...\", \"content_bg_prompt\": \"...\", "
+            "\"slides\": [{\"layout\": \"title_cover|...\", \"section_tag\": \"...\", \"title\": \"...\", \"subtitle\": \"...\", "
+            "\"items\": [{\"heading\": \"...\", \"desc\": \"...\"}], \"footer\": \"...\", \"speaker_notes\": \"...\"}]}"
+        )
+        plan_res = await self.client.generate_json(
+            system_prompt=sys_prompt,
+            user_prompt=f"PPT 主题与要求：{clean_prompt}",
+            temperature=0.2,
+        )
+        timings["plan_ppt"] = plan_res.elapsed_sec
+        plan_data = plan_res.data
+        (job_dir / "plan.json").write_text(json.dumps(plan_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+        if plan_data.get("safety_blocked"):
+            return HarnessResult(
+                job_id=job_id, job_dir=job_dir, final_image_path=None,
+                status="SAFETY_BLOCKED", category="ppt", render_track="editable_pptx",
+                template_id="editable_pptx", aspect_ratio="16:9", resolution=req.resolution,
+                spec=plan_data, total_elapsed_sec=round(sum(timings.values()), 2),
+                step_timings=timings, user_notice="请求内容未通过安全审查。",
+            )
+
+        cover_prompt = str(plan_data.get("cover_bg_prompt") or f"16:9 现代高级商业视觉背景，主题围绕{clean_prompt}，干净留白构图，画面中不要出现任何文字、字母或数字。").strip()
+        cover_bg, cover_ver, cover_critic = await self._generate_and_single_check_image(
+            job_dir=job_dir, tag="cover_bg", prompt=cover_prompt, aspect_ratio="16:9",
+            activation=activation, clean_refs=[], expected_texts=[], text_free=True,
+            enable_critic=req.enable_critic, max_refinements=req.max_refinements, timings=timings,
+        )
+
+        slides_list = plan_data.get("slides") or []
+        content_bg: Path | None = None
+        if len(slides_list) > 1:
+            content_prompt = str(plan_data.get("content_bg_prompt") or "16:9 极简干净浅米白商务PPT内页背景底板，柔和微弱几何光影肌理，大面积留白，画面中不要出现任何文字、字母或数字。").strip()
+            content_bg, _, _ = await self._generate_and_single_check_image(
+                job_dir=job_dir, tag="content_bg", prompt=content_prompt, aspect_ratio="16:9",
+                activation=activation, clean_refs=[], expected_texts=[], text_free=True,
+                enable_critic=req.enable_critic, max_refinements=req.max_refinements, timings=timings,
+            )
+
+        fname = _safe_filename(str(plan_data.get("deck_title") or "可编辑演示文稿"), ".pptx")
+        pptx_path = job_dir / fname
+        build_editable_deck_pptx(
+            pptx_path,
+            cover_bg_path=cover_bg,
+            content_bg_path=content_bg,
+            deck_spec=plan_data,
+            palette_roles=palette_roles,
+        )
+
+        return HarnessResult(
+            job_id=job_id, job_dir=job_dir, final_image_path=cover_bg,
+            final_pptx_path=pptx_path, final_pptx_name=fname,
+            status="PPT_DONE", category="ppt", render_track="editable_pptx",
+            template_id="editable_pptx", aspect_ratio="16:9", resolution=req.resolution,
+            spec=plan_data, v0_verdict=cover_critic, selected_version=cover_ver,
+            layout_engine="python-pptx",
+            color_rule_mode=activation.get("color_policy", ""),
+            color_palette_id=",".join(p["palette_id"] for p in (activation.get("selected_palettes") or [])),
+            total_elapsed_sec=round(sum(timings.values()), 2), step_timings=timings,
+        )
+
+    async def run(self, req: HarnessRequest) -> HarnessResult:
+        job_id = req.job_id or f"job_{int(time.time())}_{uuid.uuid4().hex[:6]}"
+        job_dir = self.jobs_root / job_id
+        job_dir.mkdir(parents=True, exist_ok=True)
         timings: dict[str, float] = {}
 
-        clean_prompt = sanitize_user_prompt(request.prompt)
-        if not clean_prompt:
-            raise ValueError("提示词为空或不包含有效内容")
-
-        job_id = request.job_id or f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}"
-        job_dir = self.jobs_root / job_id
-        refs_dir = job_dir / "refs"
-        job_dir.mkdir(parents=True, exist_ok=True)
-
-        # 1. 参考图安全清洗与重编码
-        sanitized_refs: list[Path] = []
-        for idx, raw_ref in enumerate(request.reference_images[:MAX_REFERENCE_IMAGES]):
-            src = Path(raw_ref)
-            if src.is_file():
-                dst = refs_dir / f"ref_{idx + 1}.png"
-                sanitized_refs.append(sanitize_reference_image(src, dst))
-
-        # 2. 分类 + 命中单个视觉模板
-        category, template, t_cls = await self._classify(
-            clean_prompt,
-            category_hint=request.category_hint,
-            force_layout=request.force_layout,
-        )
-        timings["classify"] = t_cls
-
-        # 3. 二次元带参考图时先提取角色不可变特征表
-        character_anchors: dict[str, Any] | None = None
-        if category == "anime" and sanitized_refs:
-            character_anchors, t_anchor = await self._extract_character_anchors(sanitized_refs, clean_prompt)
-            timings["extract_anchors"] = t_anchor
-
-        # 4. 规划严格 JSON spec
-        spec, t_plan = await self._plan_spec(
-            user_prompt=clean_prompt,
-            mode=request.mode,
-            template=template,
-            aspect_ratio_override=request.aspect_ratio,
-            character_anchors=character_anchors,
-            has_references=bool(sanitized_refs),
-        )
-        timings["plan"] = t_plan
-        spec["category"] = category
-        spec["render_track"] = template.render_track
-        spec["template_id"] = template.id
-        if character_anchors:
-            spec["character_anchors"] = character_anchors
-        (job_dir / "spec.json").write_text(json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8")
-
-        aspect_ratio = str(spec["aspect_ratio"])
-        resolution = request.resolution or "1K"
-
-        # 5. 初次云端出图 -> v0
-        v0_res = await self.client.generate_image(
-            prompt=str(spec["final_prompt"]),
-            reference_images=sanitized_refs,
-            aspect_ratio=aspect_ratio,
-            resolution=resolution,
-        )
-        timings["generate_v0"] = v0_res.elapsed_sec
-        v0_ext = ".jpg" if "jpeg" in v0_res.mime_type else ".png"
-        v0_path = job_dir / f"v0{v0_ext}"
-        v0_path.write_bytes(v0_res.image_bytes)
-
-        v0_verdict: CriticVerdict | None = None
-        v1_verdict: CriticVerdict | None = None
-        winner_path = v0_path
-        selected_version = "v0"
-        status = "DIRECT_DONE"
-        user_notice = ""
-
-        # 6. 质检 + 最多 1 轮 Edit-to-Fix + v0/v1 择优
-        if request.enable_critic:
-            v0_verdict = await self._evaluate(
-                track=template.render_track,
-                image_path=v0_path,
-                user_prompt=clean_prompt,
-                spec=spec,
-                character_anchors=character_anchors,
-                ref_paths=sanitized_refs,
+        clean_prompt = sanitize_user_prompt(req.prompt)
+        if req.mode == "ppt":
+            return await self._run_ppt_job(
+                req=req, clean_prompt=clean_prompt, job_id=job_id, job_dir=job_dir, timings=timings
             )
-            timings["critic_v0"] = v0_verdict.elapsed_sec
 
-            if not v0_verdict.content_safe:
-                status = "SAFETY_BLOCKED"
-                winner_path = None
-                user_notice = "这张生成图未通过内容安全复核，已拦截不予发送。请调整画面描述后再试。"
-            elif v0_verdict.passed:
-                status = "PASS"
-            elif request.max_refinements >= 1 and v0_verdict.fix_instruction:
-                edit_prompt = self._build_edit_prompt(
-                    track=template.render_track, spec=spec, verdict=v0_verdict
-                )
-                (job_dir / "edit_prompt.txt").write_text(edit_prompt, encoding="utf-8")
-                edit_refs = [v0_path] + (sanitized_refs[:1] if category == "anime" and sanitized_refs else [])
-                try:
-                    v1_res = await self.client.generate_image(
-                        prompt=edit_prompt,
-                        reference_images=edit_refs,
-                        aspect_ratio=aspect_ratio,
-                        resolution=resolution,
-                    )
-                    timings["generate_v1"] = v1_res.elapsed_sec
-                    v1_ext = ".jpg" if "jpeg" in v1_res.mime_type else ".png"
-                    v1_path = job_dir / f"v1{v1_ext}"
-                    v1_path.write_bytes(v1_res.image_bytes)
+        clean_refs: list[Path] = []
+        for idx, rp in enumerate(req.reference_images[:MAX_REFERENCE_IMAGES]):
+            src = Path(rp)
+            if src.is_file():
+                clean_refs.append(sanitize_reference_image(src, job_dir / f"ref_{idx + 1}.png"))
 
-                    v1_verdict = await self._evaluate(
-                        track=template.render_track,
-                        image_path=v1_path,
-                        user_prompt=clean_prompt,
-                        spec=spec,
-                        character_anchors=character_anchors,
-                        ref_paths=sanitized_refs,
-                    )
-                    timings["critic_v1"] = v1_verdict.elapsed_sec
-
-                    if not v1_verdict.content_safe:
-                        winner_path = v0_path
-                        selected_version = "v0"
-                        status = "FALLBACK_V0"
-                    elif v1_verdict.passed or v1_verdict.score > v0_verdict.score:
-                        winner_path = v1_path
-                        selected_version = "v1"
-                        status = "PASS_AFTER_EDIT" if v1_verdict.passed else "FALLBACK_V1_BETTER"
-                    else:
-                        winner_path = v0_path
-                        selected_version = "v0"
-                        status = "FALLBACK_V0"
-                except Exception as exc:
-                    timings["edit_error"] = 0.0
-                    (job_dir / "edit_error.txt").write_text(str(exc), encoding="utf-8")
-                    winner_path = v0_path
-                    selected_version = "v0"
-                    status = "FALLBACK_V0"
-            else:
-                status = "FALLBACK_V0"
-
-        # 7. 最终成图落盘（若为图文分离模式则叠加本地 HTML/CSS 排版）
-        final_path: Path | None = None
-        layout_engine = ""
-        if winner_path is not None:
-            if template.render_track == "poster_layout":
-                lf = spec.get("layout_fields") or {}
-                fields = PosterLayoutFields(
-                    brand_kicker=str(lf.get("brand_kicker") or ""),
-                    title=str(lf.get("title") or clean_prompt[:18]),
-                    subtitle=str(lf.get("subtitle") or ""),
-                    badges=[str(b) for b in (lf.get("badges") or []) if str(b).strip()],
-                    footer_left=str(lf.get("footer_left") or ""),
-                    footer_right=str(lf.get("footer_right") or ""),
-                    accent_color=str(lf.get("accent_color") or "#D97757"),
-                    theme="dark" if str(lf.get("theme") or "light").lower() == "dark" else "light",
-                )
-                t_lay = time.perf_counter()
-                final_path = job_dir / "final.png"
-                _, layout_engine = await render_poster_layout(
-                    winner_path, final_path, fields, aspect_ratio=aspect_ratio
-                )
-                timings["layout_render"] = round(time.perf_counter() - t_lay, 2)
-            else:
-                final_path = job_dir / f"final{winner_path.suffix}"
-                shutil.copy2(winner_path, final_path)
-
-        result = HarnessResult(
-            job_id=job_id,
-            job_dir=job_dir,
-            final_image_path=final_path,
-            status=status,
-            category=category,
-            render_track=template.render_track,
-            template_id=template.id,
-            aspect_ratio=aspect_ratio,
-            resolution=resolution,
-            spec=spec,
-            v0_verdict=asdict(v0_verdict) if v0_verdict else None,
-            v1_verdict=asdict(v1_verdict) if v1_verdict else None,
-            selected_version=selected_version,
-            layout_engine=layout_engine,
-            total_elapsed_sec=round(time.perf_counter() - t_start, 2),
-            step_timings=timings,
-            user_notice=user_notice,
+        has_refs = bool(clean_refs)
+        t_act = time.perf_counter()
+        route_query = f"{req.category_hint} {clean_prompt}".strip() if req.category_hint else clean_prompt
+        activation = self.kb_router.match_and_activate(route_query, has_reference_image=has_refs)
+        if req.category_hint in ("poster", "anime") and activation["domain"] != req.category_hint:
+            activation = self.kb_router.match_and_activate(f"{req.category_hint} {clean_prompt}", has_reference_image=has_refs)
+        timings["activate"] = round(time.perf_counter() - t_act, 4)
+        (job_dir / "activation.json").write_text(
+            json.dumps(activation, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
-        (job_dir / "report.json").write_text(
-            json.dumps(result.to_report_dict(), ensure_ascii=False, indent=2),
-            encoding="utf-8",
+
+        domain = activation["domain"]
+        aspect_ratio = self._infer_aspect_ratio(req, domain)
+
+        plan_res = await self.client.generate_json(
+            system_prompt=self._build_image_planner_sys(
+                activation,
+                has_refs=has_refs,
+                editable_poster=req.editable_poster,
+                enable_color_rules=req.enable_color_rules,
+            ),
+            user_prompt=f"用户原始需求：{clean_prompt}\n目标画幅比例：{aspect_ratio}",
+            images=clean_refs or None,
+            temperature=0.2,
         )
-        return result
+        timings["plan"] = plan_res.elapsed_sec
+        plan_data = plan_res.data
+        (job_dir / "plan.json").write_text(
+            json.dumps(plan_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+
+        if plan_data.get("safety_blocked"):
+            return HarnessResult(
+                job_id=job_id, job_dir=job_dir, final_image_path=None,
+                status="SAFETY_BLOCKED", category=domain, render_track="blocked",
+                template_id="", aspect_ratio=aspect_ratio, resolution=req.resolution,
+                spec=plan_data, total_elapsed_sec=round(sum(timings.values()), 2),
+                step_timings=timings, user_notice=str(plan_data.get("safety_reason") or "请求内容未通过安全复核。"),
+            )
+
+        if req.editable_poster:
+            bg_prompt = str(plan_data.get("bg_image_prompt") or clean_prompt).strip()
+            poster_spec = plan_data.get("poster_spec") or {"title": clean_prompt[:20]}
+            bg_path, sel_ver, verdict = await self._generate_and_single_check_image(
+                job_dir=job_dir, tag="poster_bg", prompt=bg_prompt, aspect_ratio=aspect_ratio,
+                activation=activation, clean_refs=clean_refs, expected_texts=[], text_free=True,
+                enable_critic=req.enable_critic, max_refinements=req.max_refinements, timings=timings,
+            )
+            palette_roles = resolve_palette_roles(activation.get("selected_palettes"))
+            fname = _safe_filename(f"{poster_spec.get('title') or '海报'}-可编辑海报", ".pptx")
+            pptx_path = job_dir / fname
+            build_editable_poster_pptx(
+                pptx_path,
+                bg_image_path=bg_path,
+                spec=poster_spec,
+                aspect_ratio=aspect_ratio,
+                palette_roles=palette_roles,
+            )
+            return HarnessResult(
+                job_id=job_id, job_dir=job_dir, final_image_path=bg_path,
+                final_pptx_path=pptx_path, final_pptx_name=fname,
+                status="PASS_AFTER_EDIT" if sel_ver == "v1" else "PASS",
+                category="poster", render_track="editable_poster_pptx",
+                template_id="editable_poster_pptx", aspect_ratio=aspect_ratio,
+                resolution=req.resolution, spec=plan_data,
+                v0_verdict=verdict, selected_version=sel_ver,
+                layout_engine="python-pptx",
+                color_rule_mode=activation.get("color_policy", ""),
+                color_palette_id=",".join(p["palette_id"] for p in (activation.get("selected_palettes") or [])),
+                total_elapsed_sec=round(sum(timings.values()), 2), step_timings=timings,
+            )
+
+        final_prompt = str(plan_data.get("final_image_prompt") or clean_prompt).strip()
+        expected_texts = [str(x) for x in (plan_data.get("expected_visible_texts") or []) if str(x).strip()]
+        img_path, sel_ver, verdict = await self._generate_and_single_check_image(
+            job_dir=job_dir, tag="img", prompt=final_prompt, aspect_ratio=aspect_ratio,
+            activation=activation, clean_refs=clean_refs, expected_texts=expected_texts, text_free=False,
+            enable_critic=req.enable_critic, max_refinements=req.max_refinements, timings=timings,
+        )
+        final_path = job_dir / "final.png"
+        shutil.copy2(img_path, final_path)
+
+        matched_tpls = [t["id"] for t in (activation.get("domain_payload") or {}).get("matched_templates") or []]
+        return HarnessResult(
+            job_id=job_id, job_dir=job_dir, final_image_path=final_path,
+            status="PASS_AFTER_EDIT" if sel_ver == "v1" else "PASS",
+            category=domain, render_track=activation.get("prompt_reinforcement_mode", ""),
+            template_id=matched_tpls[0] if matched_tpls else domain,
+            aspect_ratio=aspect_ratio, resolution=req.resolution,
+            spec=plan_data, v0_verdict=verdict, selected_version=sel_ver,
+            color_rule_mode=activation.get("color_policy", ""),
+            color_palette_id=",".join(p["palette_id"] for p in (activation.get("selected_palettes") or [])),
+            total_elapsed_sec=round(sum(timings.values()), 2), step_timings=timings,
+        )
