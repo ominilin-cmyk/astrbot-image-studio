@@ -337,12 +337,16 @@ def match_and_activate(
     prompt: str,
     has_reference_image: bool = False,
     pptx_mode: str = "auto",
+    domain_override: str | None = None,
 ) -> dict[str, Any]:
     """根据用户提示词按需激活对应赛道、色板与单次回检闭环契约。"""
     prompt_clean = prompt.strip()
     prompt_lower = prompt_clean.lower()
 
-    domain = _classify_domain(prompt_lower)
+    if domain_override in ("poster", "anime", "ppt"):
+        domain = domain_override
+    else:
+        domain = _classify_domain(prompt_lower)
     pptx_submode = _detect_pptx_submode(prompt_lower, pptx_mode) if domain == "ppt" else ""
 
     sem = _load_json_cached("core/semantic_understanding.json")

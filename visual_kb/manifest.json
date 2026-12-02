@@ -100,7 +100,7 @@
   "workflow_contract": "提示词匹配激活 -> 强化提示词送API -> 成品送回当前激活区块检查 -> 合格放行 / 不合格仅修1次后直接放行",
   "modules_bytes": {
     "core/semantic_understanding.json": 5276,
-    "core/color_theory_and_roles.json": 14232,
+    "core/color_theory_and_roles.json": 2853,
     "core/qa_gate_and_single_retry.json": 2589,
     "domains/poster/styles_and_templates.json": 332122,
     "domains/poster/compositions_and_qa.json": 40276,
@@ -114,5 +114,5 @@
     "palettes/extended_sanzo_wada_combinations.json": 333772,
     "palettes/palette_index.json": 470949
   },
-  "total_kb": 1969.3
+  "total_kb": 1958.2
 }

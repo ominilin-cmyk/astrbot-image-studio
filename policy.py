@@ -79,6 +79,7 @@ class SharedPolicyStore:
     def __init__(self, db_path: Path | str):
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._lease_days: dict[str, str] = {}
         self._init_db()
 
     def _connect(self) -> sqlite3.Connection:
@@ -156,6 +157,7 @@ class SharedPolicyStore:
         group_id: str,
         is_admin: bool,
         now: float | None = None,
+        lease_ttl_sec: int | None = None,
     ) -> str:
         ts = now if now is not None else time.time()
         day = self._today_str(ts)
@@ -209,9 +211,10 @@ class SharedPolicyStore:
                         raise PolicyDenied(_pick_reply(cfg.quota_lines, DEFAULT_QUOTA_LINES))
 
                 # 5. 原子记账与加锁
+                effective_ttl = max(int(lease_ttl_sec if lease_ttl_sec is not None else cfg.lease_ttl_sec), 60)
                 conn.execute(
                     "INSERT INTO active_leases (lease_id, platform, user_id, expires_at) VALUES (?, ?, ?, ?)",
-                    (lease_id, platform, user_id, ts + cfg.lease_ttl_sec),
+                    (lease_id, platform, user_id, ts + effective_ttl),
                 )
                 if not effective_admin and cfg.user_cooldown_sec > 0:
                     conn.execute(
@@ -229,6 +232,7 @@ class SharedPolicyStore:
             except BaseException:
                 conn.execute("ROLLBACK")
                 raise
+        self._lease_days[lease_id] = day
         return lease_id
 
     def release(
@@ -244,7 +248,7 @@ class SharedPolicyStore:
         now: float | None = None,
     ) -> None:
         ts = now if now is not None else time.time()
-        day = self._today_str(ts)
+        day = self._lease_days.pop(lease_id, None) or self._today_str(ts)
         user_key = f"{platform}:{user_id}" if platform and user_id else ""
         group_key = f"{platform}:{group_id}" if platform and group_id else ""
 

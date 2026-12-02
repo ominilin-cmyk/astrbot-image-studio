@@ -78,6 +78,40 @@ def _safe_filename(stem: str, suffix: str = ".pptx") -> str:
     return f"{cleaned[:42]}{suffix}"
 
 
+def _is_verdict_passed(verdict: dict[str, Any]) -> bool:
+    raw = verdict.get("passed", True)
+    if isinstance(raw, bool):
+        return raw
+    if isinstance(raw, (int, float)):
+        return bool(raw)
+    s = str(raw).strip().lower()
+    if s in {"false", "0", "no", "n", "fail", "failed"}:
+        return False
+    return True
+
+
+def _prune_old_jobs(jobs_root: Path, *, max_age_days: int = 7, max_dirs: int = 100) -> None:
+    """自动轮转清理超过保留期或数量上限的历史 job_ 目录，避免磁盘无限膨胀。"""
+    try:
+        if not jobs_root.is_dir():
+            return
+        job_dirs = [p for p in jobs_root.iterdir() if p.is_dir() and p.name.startswith("job_")]
+        cutoff = time.time() - max_age_days * 86400
+        kept: list[tuple[float, Path]] = []
+        for p in job_dirs:
+            mtime = p.stat().st_mtime
+            if mtime < cutoff:
+                shutil.rmtree(p, ignore_errors=True)
+            else:
+                kept.append((mtime, p))
+        if len(kept) > max_dirs:
+            kept.sort(key=lambda x: x[0], reverse=True)
+            for _, p in kept[max_dirs:]:
+                shutil.rmtree(p, ignore_errors=True)
+    except OSError:
+        pass
+
+
 def _load_kb_router(kb_root: Path):
     router_file = kb_root / "kb_router.py"
     if not router_file.is_file():
@@ -271,6 +305,7 @@ class ImageHarnessEngine:
         tag: str,
         prompt: str,
         aspect_ratio: str,
+        resolution: str = "1K",
         activation: dict[str, Any],
         clean_refs: list[Path],
         expected_texts: list[str],
@@ -279,11 +314,12 @@ class ImageHarnessEngine:
         max_refinements: int,
         timings: dict[str, float],
     ) -> tuple[Path, str, dict[str, Any] | None]:
-        """核心单图闭环：生图 v0 -> 检查 1 次 -> 不合格最多仅改 1 次直接放行。"""
+        """核心单图闭环：生图 v0 -> 检查 1 次（异常自动降级放行 v0）-> 不合格最多仅改 1 次直接放行。"""
         res_v0 = await self.client.generate_image(
             prompt=prompt,
             reference_images=clean_refs or None,
             aspect_ratio=aspect_ratio,
+            resolution=resolution,
         )
         timings[f"generate_{tag}_v0"] = res_v0.elapsed_sec
         v0_path = job_dir / f"{tag}_v0.png"
@@ -293,30 +329,47 @@ class ImageHarnessEngine:
             return v0_path, "v0", None
 
         critic_images = [clean_refs[0], v0_path] if clean_refs else [v0_path]
-        critic_res = await self.client.generate_json(
-            system_prompt=self._build_image_critic_sys(activation, has_refs=bool(clean_refs), text_free=text_free),
-            user_prompt=(
-                f"生成提示词：{prompt}\n"
-                f"预期可见文字：{json.dumps(expected_texts, ensure_ascii=False)}"
-            ),
-            images=critic_images,
-            temperature=0.1,
-        )
-        timings[f"critic_{tag}_v0"] = critic_res.elapsed_sec
-        verdict = critic_res.data
+        try:
+            critic_res = await self.client.generate_json(
+                system_prompt=self._build_image_critic_sys(activation, has_refs=bool(clean_refs), text_free=text_free),
+                user_prompt=(
+                    f"生成提示词：{prompt}\n"
+                    f"预期可见文字：{json.dumps(expected_texts, ensure_ascii=False)}"
+                ),
+                images=critic_images,
+                temperature=0.1,
+            )
+            timings[f"critic_{tag}_v0"] = critic_res.elapsed_sec
+            verdict = critic_res.data
+        except Exception as exc:
+            verdict = {"passed": True, "critic_degraded": True, "error": type(exc).__name__}
+            (job_dir / f"critic_{tag}_v0.json").write_text(
+                json.dumps(verdict, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+            return v0_path, "v0", verdict
+
         (job_dir / f"critic_{tag}_v0.json").write_text(
             json.dumps(verdict, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
 
-        if bool(verdict.get("passed", True)) or max_refinements < 1:
+        if _is_verdict_passed(verdict) or max_refinements < 1:
             return v0_path, "v0", verdict
 
         retry_prompt = str(verdict.get("single_retry_prompt") or "").strip() or prompt
-        res_v1 = await self.client.generate_image(
-            prompt=retry_prompt,
-            reference_images=clean_refs or None,
-            aspect_ratio=aspect_ratio,
-        )
+        try:
+            res_v1 = await self.client.generate_image(
+                prompt=retry_prompt,
+                reference_images=clean_refs or None,
+                aspect_ratio=aspect_ratio,
+                resolution=resolution,
+            )
+        except Exception as exc:
+            verdict = {**verdict, "v1_degraded": True, "v1_error": type(exc).__name__}
+            (job_dir / f"critic_{tag}_v0.json").write_text(
+                json.dumps(verdict, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+            return v0_path, "v0", verdict
+
         timings[f"generate_{tag}_v1"] = res_v1.elapsed_sec
         v1_path = job_dir / f"{tag}_v1.png"
         v1_path.write_bytes(res_v1.image_bytes)
@@ -343,10 +396,11 @@ class ImageHarnessEngine:
         palette_roles = resolve_palette_roles(activation.get("selected_palettes"))
 
         if req.ppt_mode == "visual_slide_pptx":
-            # 整页视觉大片模式：规划每页 16:9 完整提示词
+            # 整页视觉大片模式：严格上限 6 页，规划每页 16:9 完整提示词
+            target_pages = min(req.ppt_pages or 5, 6)
             sys_prompt = (
                 "你是视觉大片演示文稿策划师（整页图模式）。请根据用户主题规划演示大纲。\n"
-                f"页数要求：严格规划 {target_pages} 页（如用户未指定页数可在 5-8 页之间）。\n"
+                f"页数要求：严格规划 {target_pages} 页（上限不超过 6 页）。\n"
                 f"色彩参考：{palette_text}\n"
                 "输出严格 JSON：{\"safety_blocked\": false, \"deck_title\": \"简短文件名\", "
                 "\"slides\": [{\"title\": \"...\", \"image_prompt\": \"完整的16:9幻灯片画面提示词\", \"speaker_notes\": \"...\"}]}"
@@ -366,14 +420,19 @@ class ImageHarnessEngine:
                     spec=plan_data, total_elapsed_sec=round(sum(timings.values()), 2),
                     step_timings=timings, user_notice="请求内容未通过安全审查。",
                 )
+            slides_raw = list(plan_data.get("slides") or [])[:target_pages]
+            if not slides_raw:
+                slides_raw = [{"title": clean_prompt[:24], "image_prompt": clean_prompt, "speaker_notes": ""}]
+            plan_data["slides"] = slides_raw
             slide_imgs: list[Path] = []
             notes_list: list[str] = []
-            for i, sl in enumerate(plan_data.get("slides") or []):
+            for i, sl in enumerate(slides_raw):
                 img_p, _, _ = await self._generate_and_single_check_image(
                     job_dir=job_dir,
                     tag=f"slide_{i+1}",
                     prompt=str(sl.get("image_prompt") or sl.get("title") or clean_prompt),
                     aspect_ratio="16:9",
+                    resolution=req.resolution,
                     activation=activation,
                     clean_refs=[],
                     expected_texts=[str(sl.get("title") or "")],
@@ -430,17 +489,21 @@ class ImageHarnessEngine:
 
         cover_prompt = str(plan_data.get("cover_bg_prompt") or f"16:9 现代高级商业视觉背景，主题围绕{clean_prompt}，干净留白构图，画面中不要出现任何文字、字母或数字。").strip()
         cover_bg, cover_ver, cover_critic = await self._generate_and_single_check_image(
-            job_dir=job_dir, tag="cover_bg", prompt=cover_prompt, aspect_ratio="16:9",
+            job_dir=job_dir, tag="cover_bg", prompt=cover_prompt, aspect_ratio="16:9", resolution=req.resolution,
             activation=activation, clean_refs=[], expected_texts=[], text_free=True,
             enable_critic=req.enable_critic, max_refinements=req.max_refinements, timings=timings,
         )
 
-        slides_list = plan_data.get("slides") or []
+        max_ed_pages = min(req.ppt_pages or 8, 15)
+        slides_list = list(plan_data.get("slides") or [])[:max_ed_pages]
+        if not slides_list:
+            slides_list = [{"layout": "title_cover", "section_tag": "", "title": clean_prompt[:24], "subtitle": "", "items": []}]
+        plan_data["slides"] = slides_list
         content_bg: Path | None = None
         if len(slides_list) > 1:
             content_prompt = str(plan_data.get("content_bg_prompt") or "16:9 极简干净浅米白商务PPT内页背景底板，柔和微弱几何光影肌理，大面积留白，画面中不要出现任何文字、字母或数字。").strip()
             content_bg, _, _ = await self._generate_and_single_check_image(
-                job_dir=job_dir, tag="content_bg", prompt=content_prompt, aspect_ratio="16:9",
+                job_dir=job_dir, tag="content_bg", prompt=content_prompt, aspect_ratio="16:9", resolution=req.resolution,
                 activation=activation, clean_refs=[], expected_texts=[], text_free=True,
                 enable_critic=req.enable_critic, max_refinements=req.max_refinements, timings=timings,
             )
@@ -468,6 +531,7 @@ class ImageHarnessEngine:
         )
 
     async def run(self, req: HarnessRequest) -> HarnessResult:
+        _prune_old_jobs(self.jobs_root)
         job_id = req.job_id or f"job_{int(time.time())}_{uuid.uuid4().hex[:6]}"
         job_dir = self.jobs_root / job_id
         job_dir.mkdir(parents=True, exist_ok=True)
@@ -487,10 +551,10 @@ class ImageHarnessEngine:
 
         has_refs = bool(clean_refs)
         t_act = time.perf_counter()
-        route_query = f"{req.category_hint} {clean_prompt}".strip() if req.category_hint else clean_prompt
-        activation = self.kb_router.match_and_activate(route_query, has_reference_image=has_refs)
-        if req.category_hint in ("poster", "anime") and activation["domain"] != req.category_hint:
-            activation = self.kb_router.match_and_activate(f"{req.category_hint} {clean_prompt}", has_reference_image=has_refs)
+        domain_override = req.category_hint if req.category_hint in ("poster", "anime", "ppt") else None
+        activation = self.kb_router.match_and_activate(
+            clean_prompt, has_reference_image=has_refs, domain_override=domain_override
+        )
         timings["activate"] = round(time.perf_counter() - t_act, 4)
         (job_dir / "activation.json").write_text(
             json.dumps(activation, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -529,7 +593,7 @@ class ImageHarnessEngine:
             bg_prompt = str(plan_data.get("bg_image_prompt") or clean_prompt).strip()
             poster_spec = plan_data.get("poster_spec") or {"title": clean_prompt[:20]}
             bg_path, sel_ver, verdict = await self._generate_and_single_check_image(
-                job_dir=job_dir, tag="poster_bg", prompt=bg_prompt, aspect_ratio=aspect_ratio,
+                job_dir=job_dir, tag="poster_bg", prompt=bg_prompt, aspect_ratio=aspect_ratio, resolution=req.resolution,
                 activation=activation, clean_refs=clean_refs, expected_texts=[], text_free=True,
                 enable_critic=req.enable_critic, max_refinements=req.max_refinements, timings=timings,
             )
@@ -560,7 +624,7 @@ class ImageHarnessEngine:
         final_prompt = str(plan_data.get("final_image_prompt") or clean_prompt).strip()
         expected_texts = [str(x) for x in (plan_data.get("expected_visible_texts") or []) if str(x).strip()]
         img_path, sel_ver, verdict = await self._generate_and_single_check_image(
-            job_dir=job_dir, tag="img", prompt=final_prompt, aspect_ratio=aspect_ratio,
+            job_dir=job_dir, tag="img", prompt=final_prompt, aspect_ratio=aspect_ratio, resolution=req.resolution,
             activation=activation, clean_refs=clean_refs, expected_texts=expected_texts, text_free=False,
             enable_critic=req.enable_critic, max_refinements=req.max_refinements, timings=timings,
         )

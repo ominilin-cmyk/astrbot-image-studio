@@ -221,7 +221,10 @@ class ImageHarnessFilter(filter.CustomFilter):
 
         if platform == "wechat_native":
             raw = getattr(event.message_obj, "raw_message", None)
-            if isinstance(raw, dict):
+            if not isinstance(raw, dict):
+                if is_group:
+                    return False
+            else:
                 mentions = raw.get("mentions") or {}
                 if is_group and not mentions.get("self") and not event.is_at_or_wake_command:
                     return False
@@ -240,7 +243,7 @@ class ImageHarnessFilter(filter.CustomFilter):
     PLUGIN_NAME,
     "ominilin-cmyk",
     "设计级多厂商 AstrBot 生图与可编辑 PPTX 工坊（10 仓视觉知识库、可编辑海报/PPTX、二次元锁脸、单次回检、ChatGPT 订阅生图与多厂商混搭）",
-    "2.0.0",
+    "2.0.1",
     PLUGIN_REPO,
 )
 class ImageHarnessPlugin(Star):
@@ -377,6 +380,11 @@ class ImageHarnessPlugin(Star):
                 await send_text(event, notice)
                 return
 
+            dynamic_ttl = (
+                1500
+                if parsed.kind == "ppt" and parsed.ppt_mode == "visual_slide_pptx"
+                else (900 if parsed.kind == "ppt" else 600)
+            )
             try:
                 lease_id = self.policy_store.reserve(
                     policy_cfg,
@@ -384,13 +392,16 @@ class ImageHarnessPlugin(Star):
                     user_id=user_id,
                     group_id=group_id,
                     is_admin=effective_admin,
+                    lease_ttl_sec=dynamic_ttl,
                 )
             except PolicyDenied as exc:
                 await send_text(event, str(exc))
                 return
 
             engine = self._get_engine()
-            if parsed.kind == "ppt":
+            if parsed.kind == "ppt" and parsed.ppt_mode == "visual_slide_pptx":
+                await send_text(event, "收到，开始逐页绘制整图版 PPTX（上限 6 页），约需 4 到 8 分钟，请稍候。")
+            elif parsed.kind == "ppt":
                 await send_text(event, "收到，开始规划并制作可编辑 PPTX，生成底图与排版约需 2 到 3 分钟，请稍候。")
             else:
                 await send_ack(event, self._str_list("ack_lines"))

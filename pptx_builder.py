@@ -11,6 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from PIL import Image
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
@@ -162,6 +163,32 @@ def _add_textbox(
     return tb
 
 
+def _fit_image_to_aspect(src_path: Path, target_w: float, target_h: float) -> Path:
+    """将底图按目标画幅居中 Cover 等比裁切，防止在 PPTX 中直接拉伸变形。"""
+    dst_ratio = max(target_w, 0.01) / max(target_h, 0.01)
+    out_path = src_path.with_name(f"{src_path.stem}_fit_{int(round(dst_ratio * 100))}.png")
+    if out_path.is_file():
+        return out_path
+    with Image.open(src_path) as img:
+        iw, ih = img.size
+        src_ratio = iw / max(ih, 1)
+        if abs(src_ratio - dst_ratio) / dst_ratio <= 0.02:
+            return src_path
+        if src_ratio > dst_ratio:
+            new_w = max(1, int(round(ih * dst_ratio)))
+            left = max(0, (iw - new_w) // 2)
+            box = (left, 0, left + new_w, ih)
+        else:
+            new_h = max(1, int(round(iw / dst_ratio)))
+            top = max(0, (ih - new_h) // 2)
+            box = (0, top, iw, top + new_h)
+        cropped = img.crop(box)
+        if cropped.mode not in ("RGB", "RGBA"):
+            cropped = cropped.convert("RGB")
+        cropped.save(out_path, format="PNG")
+    return out_path
+
+
 def build_editable_poster_pptx(
     out_path: Path,
     *,
@@ -179,8 +206,9 @@ def build_editable_poster_pptx(
     prs.slide_height = Inches(h_in)
     slide = prs.slides.add_slide(prs.slide_layouts[6])
 
-    # 1. 全幅无字主视觉底图
-    slide.shapes.add_picture(str(bg_image_path), Inches(0), Inches(0), width=Inches(w_in), height=Inches(h_in))
+    # 1. 全幅无字主视觉底图（等比居中裁切铺满，不拉伸变形）
+    fit_bg = _fit_image_to_aspect(bg_image_path, w_in, h_in)
+    slide.shapes.add_picture(str(fit_bg), Inches(0), Inches(0), width=Inches(w_in), height=Inches(h_in))
 
     margin = 0.65
     inner_w = w_in - margin * 2
@@ -525,10 +553,13 @@ def build_editable_deck_pptx(
     prs.slide_height = Inches(7.5)
     total = len(slides_data)
 
+    fit_cover_bg = _fit_image_to_aspect(cover_bg_path, 13.333, 7.5)
+    fit_content_bg = _fit_image_to_aspect(content_bg_path, 13.333, 7.5) if content_bg_path else None
+
     for idx, sdata in enumerate(slides_data):
         slide = prs.slides.add_slide(prs.slide_layouts[6])
-        use_cover = idx == 0 or (idx == total - 1 and sdata.get("layout") == "timeline_or_closing") or content_bg_path is None
-        bg_path = cover_bg_path if use_cover else content_bg_path
+        use_cover = idx == 0 or (idx == total - 1 and sdata.get("layout") == "timeline_or_closing") or fit_content_bg is None
+        bg_path = fit_cover_bg if use_cover else fit_content_bg
         _render_slide_by_layout(
             slide,
             sdata,
@@ -561,23 +592,25 @@ def build_visual_fullbleed_deck_pptx(
     prs.slide_height = Inches(7.5)
     for idx, img_path in enumerate(slide_images):
         slide = prs.slides.add_slide(prs.slide_layouts[6])
-        slide.shapes.add_picture(str(img_path), Inches(0), Inches(0), width=Inches(13.333), height=Inches(7.5))
+        fit_slide = _fit_image_to_aspect(img_path, 13.333, 7.5)
+        slide.shapes.add_picture(str(fit_slide), Inches(0), Inches(0), width=Inches(13.333), height=Inches(7.5))
         if speaker_notes and idx < len(speaker_notes) and speaker_notes[idx]:
             slide.notes_slide.notes_text_frame.text = speaker_notes[idx]
     out_path.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(out_path))
-    _verify_pptx_readable(out_path, expected_slides=len(slide_images))
+    _verify_pptx_readable(out_path, expected_slides=len(slide_images), require_text=False)
     return out_path
 
 
-def _verify_pptx_readable(path: Path, *, expected_slides: int) -> None:
+def _verify_pptx_readable(path: Path, *, expected_slides: int, require_text: bool = True) -> None:
     prs = Presentation(str(path))
     if len(prs.slides) != expected_slides:
         raise RuntimeError(f"PPTX 页数校验失败：预期 {expected_slides} 页，实际 {len(prs.slides)} 页")
-    has_text = any(
-        shape.has_text_frame and shape.text_frame.text.strip()
-        for slide in prs.slides
-        for shape in slide.shapes
-    )
-    if not has_text:
-        raise RuntimeError("PPTX 校验失败：未检测到可编辑文本框内容")
+    if require_text:
+        has_text = any(
+            shape.has_text_frame and shape.text_frame.text.strip()
+            for slide in prs.slides
+            for shape in slide.shapes
+        )
+        if not has_text:
+            raise RuntimeError("PPTX 校验失败：未检测到可编辑文本框内容")

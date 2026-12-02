@@ -1,10 +1,10 @@
 # AstrBot Image Studio
 
-AstrBot Image Studio (`v2.0.0`) turns [AstrBot](https://github.com/AstrBotDevs/AstrBot) into a **design-grade AI visual & editable `.pptx` creation studio** — built to eliminate raw text-to-image gacha: garbled poster text, clashing colors, cluttered collage layouts, and anime characters losing their face or outfit across scenes. Powered by a bundled **10-repo permissively licensed distilled design knowledge base (`visual_kb`, 686 genuine upstream palettes)** with **three anti-mismatch valves** (domain isolation, primary/extended tiering, and user brief supremacy), it activates only the exact slice needed per prompt, generates the asset, runs a **single verification pass**, and permits **at most one targeted fix** before delivery — never looping endlessly or overwriting your mood/lighting.
+AstrBot Image Studio (`v2.0.1`) turns [AstrBot](https://github.com/AstrBotDevs/AstrBot) into a **design-grade AI visual & editable `.pptx` creation studio** — built to eliminate raw text-to-image gacha: garbled poster text, clashing colors, cluttered collage layouts, and anime characters losing their face or outfit across scenes. Powered by a bundled **10-repo permissively licensed distilled design knowledge base (`visual_kb`, 686 genuine upstream palettes)** with **three anti-mismatch valves** (domain isolation, primary/extended tiering, and user brief supremacy), it activates only the exact slice needed per prompt, generates the asset, runs a **single verification pass**, and permits **at most one targeted fix** before delivery — never looping endlessly or overwriting your mood/lighting.
 
 Beyond high-resolution `.png` posters, infographics, and character-locked anime illustrations, **`v2.0.0` natively outputs editable PowerPoint (`.pptx`) files** straight in QQ and WeChat: add `可编辑` / `能编辑` to generate a single-slide editable poster `.pptx` (clean text-free visual background + native PowerPoint text boxes), or trigger `@bot 生成PPT <topic>` for multi-slide `16:9` editable slide decks (shared text-free master backgrounds + 6 native layouts + speaker notes). It also remains one of the few AstrBot plugins supporting **native ChatGPT subscription image generation** via the official local [Codex CLI](https://github.com/openai/codex) (`codex_subscription`, zero extra image API billing) alongside decoupled **DeepSeek V4.1 Flash (1017)** (`deepseek-flash`), **Google Gemini**, **Alibaba DashScope Qwen**, and **OpenAI / compatible relays** — with no local GPU, no Docker, dual group/private allowlists, and strict custom-gateway key isolation.
 
-**当前版本 2.0.0** · **中文译名：AstrBot 精画工坊** · [开源协议 MIT](LICENSE) · [第三方归属与致谢](THIRD_PARTY_NOTICES.md) · [核心能力与知识库](#visual-quality) · [ChatGPT 订阅生图与混搭](#providers) · [严格口令与用法](#usage) · [手动安装](#manual-install)
+**当前版本 2.0.1** · **中文译名：AstrBot 精画工坊** · [开源协议 MIT](LICENSE) · [第三方归属与致谢](THIRD_PARTY_NOTICES.md) · [核心能力与知识库](#visual-quality) · [ChatGPT 订阅生图与混搭](#providers) · [严格口令与用法](#usage) · [手动安装](#manual-install)
 
 <a id="install-with-ai"></a>
 
@@ -70,7 +70,7 @@ Finally, verify startup by having me send "生图帮助" in an admin private cha
 
 如果你本机已有 **ChatGPT 订阅账号**，本插件内置 `codex_subscription` 生图执行器：
 
-- **免额外生图 API Key**：只需在宿主机装一次官方 [OpenAI Codex CLI](https://github.com/openai/codex) 并执行 `codex login` 登录自己的 ChatGPT 订阅，即可直接消耗订阅额度完成文生图与最多 4 张参考图精改。
+- **免额外生图 API Key**：只需在宿主机装一次官方 [OpenAI Codex CLI](https://github.com/openai/codex) 并执行 `codex login` 登录自己的 ChatGPT 订阅，即可直接消耗订阅额度完成文生图与最多 4 张参考图精改。（**合规提醒**：个人 ChatGPT 订阅额度仅供账号持有人本人自用或保持 `owner_only: true` 私有验收；如向公开多人或群聊开放，请改用标准 API Key 路线并遵守各自服务商的使用条款。）
 - **最小权限只读沙箱**：触发时按需临时拉起官方 `codex` 子进程、出图即退出；强制 `-s read-only`、`-c forced_login_method="chatgpt"`、`--ephemeral`，禁用 shell / 浏览器 / 插件等非生图工具，且不透传其他厂商 API Key。
 
 ### 2. 面向中文用户的黄金搭配速查（大脑端与画师端完全解耦）
@@ -152,7 +152,7 @@ Finally, verify startup by having me send "生图帮助" in an admin private cha
 | `vlm_thinking_level` / `default_resolution` / `image_quality` | `medium` / `1K` / `auto` | 思考档位、默认分辨率与 OpenAI 质量档位 |
 | `codex_path` / `codex_home` | `""` / `""` | 可选：Codex CLI 路径与登录目录（仅 `codex_subscription` 生效） |
 | `enable_color_rules` | `true` | 是否启用内置 10 仓 `visual_kb` 色彩与构图增强 |
-| `enable_critic` / `max_refinements` | `true` / `1` | 出图后单次回检与内容安全复核（建议最多修 `1` 次） |
+| `enable_critic` / `max_refinements` | `true` / `1` | 出图后单次视觉质量回检（最多重绘 `1` 次；内容安全前置检查在规划阶段执行） |
 | `max_concurrency` | `1` | 最大并发任务数（默认 `1` 专注画当前任务，繁忙时直接拒单不排队） |
 | `ack_lines` / `busy_lines` / `cooldown_lines` / `quota_lines` / `help_text` | `[]` / `""` | 可选：自定义随机接单/拒单/冷却/限额话术与帮助文案 |
 | `user_cooldown_sec` / `per_user_daily_limit` / `per_group_daily_limit` / `global_daily_limit` | `45` / `5` / `20` / `50` | 冷却时间与三层日预算上限 |

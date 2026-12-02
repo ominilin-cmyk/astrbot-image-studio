@@ -234,6 +234,11 @@ def _collect_generated_bytes(home: Path, raw_events: str, started_ns: int) -> tu
 
     suffix = source.suffix.lower()
     mime = "image/jpeg" if suffix in (".jpg", ".jpeg") else ("image/webp" if suffix == ".webp" else "image/png")
+    try:
+        if folder.parent.resolve() == (home / "generated_images").resolve():
+            shutil.rmtree(folder, ignore_errors=True)
+    except OSError:
+        pass
     return data, mime
 
 

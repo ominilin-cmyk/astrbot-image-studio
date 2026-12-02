@@ -258,6 +258,13 @@ class TestImageStudioSuite(unittest.TestCase):
             self.assertNotIn("local_root", meta)
             self.assertIn(meta["license"], ("MIT", "Apache-2.0", "CC0-1.0"))
 
+        # 确保 visual_kb 内任何 JSON 均无 GPL 字段或仓库残留
+        for jf in sorted(kb_root.rglob("*.json")):
+            txt = jf.read_text(encoding="utf-8")
+            self.assertNotIn("chinese_harmony_logics_11", txt, f"{jf.name} 残留 GPL 字段")
+            self.assertNotIn("zhongguo", txt.lower(), f"{jf.name} 残留 zhongguo 引用")
+            self.assertNotIn("GPL-3.0", txt, f"{jf.name} 残留 GPL-3.0 声明")
+
         idx = json.loads((kb_root / "palettes" / "palette_index.json").read_text(encoding="utf-8"))
         self.assertEqual(len(idx["entries"]), 686)
 
@@ -383,11 +390,76 @@ class TestImageStudioSuite(unittest.TestCase):
                         prompt="二次元少女夕阳",
                         category_hint="anime",
                         reference_images=[ref_file],
+                        resolution="2K",
                         job_id="j5",
                     )
                 )
                 self.assertEqual(r5.status, "PASS")
                 self.assertIn("anchor_summary", r5.spec)
+                self.assertEqual(eng5.client.image_calls[-1].get("resolution"), "2K")
+
+                # 回检异常自动降级放行 v0（不丢掉已生成的图）
+                c_err = FakeGeminiClient(scenario="pass_first")
+                orig_gen_json = c_err.generate_json
+
+                async def broken_critic(**kw):
+                    if "视觉成品回检门禁" in kw.get("system_prompt", ""):
+                        raise GeminiAPIError("模拟回检超时")
+                    return await orig_gen_json(**kw)
+
+                c_err.generate_json = broken_critic  # type: ignore[method-assign]
+                r_deg = await ImageHarnessEngine(client=c_err, jobs_root=jobs).run(
+                    HarnessRequest(prompt="秋季音乐节海报", category_hint="poster", job_id="j_deg")
+                )
+                self.assertEqual(r_deg.status, "PASS")
+                self.assertEqual(r_deg.selected_version, "v0")
+                self.assertTrue(r_deg.final_image_path and r_deg.final_image_path.is_file())
+
+                # 字符串 "passed": "false" 应触发 1 次重绘 v1
+                c_str_false = FakeGeminiClient(scenario="pass_first")
+                orig_gen_json2 = c_str_false.generate_json
+
+                async def str_false_critic(**kw):
+                    if "视觉成品回检门禁" in kw.get("system_prompt", ""):
+                        return JsonGenResult(
+                            data={"passed": "false", "failed_items": ["小瑕疵"], "single_retry_prompt": "微调"},
+                            elapsed_sec=0.01,
+                            model="mock",
+                            usage={},
+                        )
+                    return await orig_gen_json2(**kw)
+
+                c_str_false.generate_json = str_false_critic  # type: ignore[method-assign]
+                r_sf = await ImageHarnessEngine(client=c_str_false, jobs_root=jobs).run(
+                    HarnessRequest(prompt="秋季音乐节海报", category_hint="poster", job_id="j_sf")
+                )
+                self.assertEqual(r_sf.status, "PASS_AFTER_EDIT")
+                self.assertEqual(r_sf.selected_version, "v1")
+
+                # 整图版 PPT 严格上限 6 页截断
+                c_vis = FakeGeminiClient(scenario="pass_first")
+                orig_vis_json = c_vis.generate_json
+
+                async def many_slides_plan(**kw):
+                    if "视觉大片演示文稿策划师" in kw.get("system_prompt", ""):
+                        return JsonGenResult(
+                            data={
+                                "safety_blocked": False,
+                                "deck_title": "超长汇报",
+                                "slides": [{"title": f"第{i}页", "image_prompt": f"第{i}页", "speaker_notes": ""} for i in range(1, 13)],
+                            },
+                            elapsed_sec=0.01,
+                            model="mock",
+                            usage={},
+                        )
+                    return await orig_vis_json(**kw)
+
+                c_vis.generate_json = many_slides_json = many_slides_plan  # type: ignore[method-assign]
+                r_vis = await ImageHarnessEngine(client=c_vis, jobs_root=jobs).run(
+                    HarnessRequest(prompt="超长汇报 10页 整图版", mode="ppt", ppt_mode="visual_slide_pptx", ppt_pages=10, job_id="j_vis")
+                )
+                self.assertEqual(r_vis.status, "PPT_DONE")
+                self.assertEqual(len(Presentation(str(r_vis.final_pptx_path)).slides), 6)
 
         asyncio.run(_run())
 
@@ -461,6 +533,54 @@ class TestImageStudioSuite(unittest.TestCase):
             prs = Presentation(str(out_poster))
             self.assertEqual(len(prs.slides), 1)
 
+            # 2:3 底图（1024x1536）进 3:4 海报 与 3:2 底图（1536x1024）进 16:9 PPT 应居中裁切不拉伸
+            bg_23 = Path(tmp) / "bg_23.png"
+            bg_23.write_bytes(_make_png_bytes((210, 220, 230), size=(1024, 1536)))
+            from astrbot_plugin_image_studio.pptx_builder import _fit_image_to_aspect  # noqa: E402
+            fitted_poster = _fit_image_to_aspect(bg_23, 9.0, 12.0)
+            with PILImage.open(fitted_poster) as im_p:
+                self.assertAlmostEqual(im_p.width / im_p.height, 0.75, places=2)
+
+            bg_32 = Path(tmp) / "bg_32.png"
+            bg_32.write_bytes(_make_png_bytes((210, 220, 230), size=(1536, 1024)))
+            fitted_ppt = _fit_image_to_aspect(bg_32, 13.333, 7.5)
+            with PILImage.open(fitted_ppt) as im_d:
+                self.assertAlmostEqual(im_d.width / im_d.height, 16 / 9, places=2)
+
+    def test_http_image_never_retries_and_midnight_refund_restores_reserve_day(self):
+        async def _run():
+            cfg = UnifiedClientConfig(
+                vlm=VLMProviderConfig(provider="openai_compat", api_key="k", api_base="https://api.openai.com/v1", model="gpt-4o"),
+                image=ImageProviderConfig(provider="openai_images", api_key="k", api_base="https://api.openai.com/v1", model="gpt-image-2.5-sunburst"),
+            )
+            client = UnifiedModelClient(cfg, max_retries=2)
+            calls = []
+
+            async def fake_post(url, *, headers, payload, secret, proxy, timeout_sec, allow_retry=True):
+                calls.append((url, allow_retry))
+                raise ProviderAPIError("timeout", retryable=True)
+
+            client._post_json = fake_post  # type: ignore[method-assign]
+            with self.assertRaises(ProviderAPIError):
+                await client.generate_image(prompt="test")
+            self.assertEqual(len(calls), 1)
+            self.assertFalse(calls[0][1])
+
+        asyncio.run(_run())
+
+        # 跨午夜退款应退回预约当日额度
+        with tempfile.TemporaryDirectory() as tmp:
+            store = SharedPolicyStore(Path(tmp) / "midnight.db")
+            pcfg = PolicyConfig(owner_only=False, allowed_users=("u1",), per_user_daily_limit=1, user_cooldown_sec=0)
+            # 23:59:50 预约，次日 00:00:10 退款释放
+            t_before = 1764691190.0
+            t_after = t_before + 20.0
+            lid = store.reserve(pcfg, platform="qq_official", user_id="u1", group_id="", is_admin=False, now=t_before)
+            store.release(lid, refund=True, platform="qq_official", user_id="u1", group_id="", cfg=pcfg, now=t_after)
+            # 当天额度应已退回，可再次在 t_before 同一天内预约
+            lid2 = store.reserve(pcfg, platform="qq_official", user_id="u1", group_id="", is_admin=False, now=t_before + 5.0)
+            store.release(lid2, refund=False, platform="qq_official", user_id="u1", group_id="", cfg=pcfg, now=t_before + 6.0)
+
     def test_private_and_group_allowlists_with_wildcards(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = SharedPolicyStore(Path(tmp) / "acl.db")
@@ -503,7 +623,7 @@ class TestImageStudioSuite(unittest.TestCase):
             seen_urls = []
             seen_payloads = []
 
-            async def fake_post_json(url, *, headers, payload, secret, proxy, timeout_sec):
+            async def fake_post_json(url, *, headers, payload, secret, proxy, timeout_sec, allow_retry=True):
                 seen_urls.append(url)
                 seen_payloads.append(payload)
                 if len(seen_payloads) == 1 and "response_format" in payload:
@@ -547,7 +667,7 @@ class TestImageStudioSuite(unittest.TestCase):
             )
             client_sub = UnifiedModelClient(cfg_sub)
 
-            async def fake_sub_post(url, *, headers, payload, secret, proxy, timeout_sec):
+            async def fake_sub_post(url, *, headers, payload, secret, proxy, timeout_sec, allow_retry=True):
                 if payload.get("tools"):
                     raise ProviderAPIError("HTTP 400: unsupported_tool: image_generation", status=400)
                 return {

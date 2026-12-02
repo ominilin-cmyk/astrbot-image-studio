@@ -247,6 +247,7 @@ class GeminiClient:
         payload: dict[str, Any],
         *,
         timeout_sec: float | None = None,
+        allow_retry: bool = True,
     ) -> dict[str, Any]:
         url = f"{self.config.api_base}/v1beta/models/{model}:generateContent"
         headers = {
@@ -256,10 +257,11 @@ class GeminiClient:
         effective_timeout = timeout_sec or self.timeout_sec
         delay = 1.5
         last_err: Exception | None = None
+        max_attempts = (self.max_retries + 1) if allow_retry else 1
 
         timeout = aiohttp.ClientTimeout(total=effective_timeout)
         async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
-            for attempt in range(self.max_retries + 1):
+            for attempt in range(max_attempts):
                 try:
                     async with session.post(
                         url,
@@ -282,7 +284,7 @@ class GeminiClient:
                                 status=resp.status,
                                 retryable=True,
                             )
-                            if attempt < self.max_retries:
+                            if attempt + 1 < max_attempts:
                                 await asyncio.sleep(delay)
                                 delay *= 2
                                 continue
@@ -300,7 +302,7 @@ class GeminiClient:
                         f"Gemini 网络或超时错误: {type(exc).__name__}: {_redact(str(exc)[:200], self.config.api_key)}",
                         retryable=True,
                     )
-                    if attempt < self.max_retries:
+                    if attempt + 1 < max_attempts:
                         await asyncio.sleep(delay)
                         delay *= 2
                         continue
@@ -436,7 +438,10 @@ class GeminiClient:
             },
         }
         t0 = time.perf_counter()
-        resp = await self._post_generate_content(target_model, payload, timeout_sec=timeout_sec)
+        # 计费生图请求禁止超时/5xx 自动重试，避免重复扣费
+        resp = await self._post_generate_content(
+            target_model, payload, timeout_sec=timeout_sec, allow_retry=False
+        )
         elapsed = round(time.perf_counter() - t0, 2)
 
         candidates = resp.get("candidates") or []

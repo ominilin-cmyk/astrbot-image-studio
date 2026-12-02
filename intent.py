@@ -123,7 +123,10 @@ def parse_ppt_command_rest(rest_text: str) -> ParsedIntent | None:
     pm = PAGE_COUNT_RE.search(body)
     if pm:
         val = int(pm.group(1))
-        if 1 <= val <= 15:
+        if ppt_mode == "visual_slide_pptx":
+            if 1 <= val <= 15:
+                pages = min(val, 6)
+        elif 1 <= val <= 15:
             pages = val
 
     return ParsedIntent(

@@ -125,7 +125,7 @@
     "options": ["1K", "2K"]
   },
   "enable_critic": {
-    "description": "启用出图后单次回检与内容安全复核（不合格最多定点重绘 1 次后直接放行）",
+    "description": "启用出图后单次视觉质量回检（不合格最多定点重绘 1 次后直接放行；内容安全前置检查在规划阶段执行）",
     "type": "bool",
     "default": true
   },

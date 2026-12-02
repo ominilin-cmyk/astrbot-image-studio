@@ -552,13 +552,15 @@ class UnifiedModelClient:
         secret: str,
         proxy: str | None,
         timeout_sec: float,
+        allow_retry: bool = True,
     ) -> dict[str, Any]:
         delay = 1.5
         last_err: Exception | None = None
         is_local = _is_loopback_url(url)
+        max_attempts = (self.max_retries + 1) if allow_retry else 1
         timeout = aiohttp.ClientTimeout(total=timeout_sec)
         async with aiohttp.ClientSession(timeout=timeout, trust_env=not is_local) as session:
-            for attempt in range(self.max_retries + 1):
+            for attempt in range(max_attempts):
                 try:
                     async with session.post(
                         url,
@@ -579,7 +581,7 @@ class UnifiedModelClient:
                             last_err = ProviderAPIError(
                                 f"HTTP {resp.status}: {err_msg}", status=resp.status, retryable=True
                             )
-                            if attempt < self.max_retries:
+                            if attempt + 1 < max_attempts:
                                 await asyncio.sleep(delay)
                                 delay *= 2
                                 continue
@@ -595,7 +597,7 @@ class UnifiedModelClient:
                         f"网络或超时错误: {type(exc).__name__}: {_redact(str(exc)[:200], secret)}",
                         retryable=True,
                     )
-                    if attempt < self.max_retries:
+                    if attempt + 1 < max_attempts:
                         await asyncio.sleep(delay)
                         delay *= 2
                         continue
@@ -978,6 +980,7 @@ class UnifiedModelClient:
                 secret=self.config.image.api_key,
                 proxy=self.config.image.proxy,
                 timeout_sec=timeout_sec,
+                allow_retry=False,
             )
 
         items = data.get("data") or []
@@ -1042,6 +1045,7 @@ class UnifiedModelClient:
             secret=self.config.image.api_key,
             proxy=self.config.image.proxy,
             timeout_sec=timeout_sec,
+            allow_retry=False,
         )
 
         choices = (resp.get("output") or {}).get("choices") or []
@@ -1112,6 +1116,7 @@ class UnifiedModelClient:
                 secret=self.config.image.api_key,
                 proxy=self.config.image.proxy,
                 timeout_sec=timeout_sec,
+                allow_retry=False,
             )
         except ProviderAPIError as exc:
             msg_l = str(exc).lower()
