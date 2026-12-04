@@ -115,7 +115,7 @@ Finally, verify startup by having me send "生图帮助" in an admin private cha
 
 ### 1. 运行前提
 
-- **必选基础**：已正常部署并运行 **AstrBot**（Python 3.10+）。
+- **必选基础**：已正常部署并运行 **AstrBot `>=4.0.0, <5`**（已在 `v4.30.3` 通过全部离线单测与宿主回放验证；Python 版本随所用 AstrBot 要求，如 `v4.30+` 需 `3.12+`）。
 - **模型凭证（三选一）**：
   - **路线 A（ChatGPT 订阅 + 便宜大脑 API）**：宿主机安装官方 [OpenAI Codex CLI](https://github.com/openai/codex) 并 `codex login`，再配一个 DeepSeek / Gemini / 百炼 Key（或本地 SIWC 桥接）给大脑做规划和质检。
   - **路线 B（纯 API Key）**：准备 Gemini / DeepSeek / 阿里云百炼 / OpenAI 中任意一组或多组 Key。

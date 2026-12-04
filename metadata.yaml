@@ -7,3 +7,4 @@ repo: https://github.com/ominilin-cmyk/astrbot-image-studio
 support_platforms:
   - qq_official
   - weixin_oc
+astrbot_version: ">=4.0.0,<5"
