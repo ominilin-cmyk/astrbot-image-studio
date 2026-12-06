@@ -1,10 +1,10 @@
 # AstrBot Image Studio
 
-AstrBot Image Studio (`v2.0.1`) turns [AstrBot](https://github.com/AstrBotDevs/AstrBot) into a **design-grade AI visual & editable `.pptx` creation studio** — built to eliminate raw text-to-image gacha: garbled poster text, clashing colors, cluttered collage layouts, and anime characters losing their face or outfit across scenes. Powered by a bundled **10-repo permissively licensed distilled design knowledge base (`visual_kb`, 686 genuine upstream palettes)** with **three anti-mismatch valves** (domain isolation, primary/extended tiering, and user brief supremacy), it activates only the exact slice needed per prompt, generates the asset, runs a **single verification pass**, and permits **at most one targeted fix** before delivery — never looping endlessly or overwriting your mood/lighting.
+AstrBot Image Studio (`v2.1.0`) turns [AstrBot](https://github.com/AstrBotDevs/AstrBot) into a **design-grade AI visual & editable `.pptx` creation studio** — built to eliminate raw text-to-image gacha: garbled poster text, clashing colors, cluttered collage layouts, over-rendered anime micro-noise, and characters losing their face or outfit across scenes. Powered by a bundled **10-repo permissively licensed distilled design knowledge base (`visual_kb`, 686 genuine upstream palettes, 7 MIT style profiles, and 21 dynamic infographic layouts)** with **three-tier color priority & anti-mismatch valves**, it activates only the exact slice needed per prompt, generates the asset, runs a **shadow-graded single verification pass** (hard errors trigger at most one targeted fix with optional `v0`/`v1` comparison), and never loops endlessly or overwrites your mood/lighting.
 
-Beyond high-resolution `.png` posters, infographics, and character-locked anime illustrations, **`v2.0.0` natively outputs editable PowerPoint (`.pptx`) files** straight in QQ and WeChat: add `可编辑` / `能编辑` to generate a single-slide editable poster `.pptx` (clean text-free visual background + native PowerPoint text boxes), or trigger `@bot 生成PPT <topic>` for multi-slide `16:9` editable slide decks (shared text-free master backgrounds + 6 native layouts + speaker notes). It also remains one of the few AstrBot plugins supporting **native ChatGPT subscription image generation** via the official local [Codex CLI](https://github.com/openai/codex) (`codex_subscription`, zero extra image API billing) alongside decoupled **DeepSeek V4.1 Flash (1017)** (`deepseek-flash`), **Google Gemini**, **Alibaba DashScope Qwen**, and **OpenAI / compatible relays** — with no local GPU, no Docker, dual group/private allowlists, and strict custom-gateway key isolation.
+Beyond high-resolution `.png` posters, infographics, and subtractive/style-preserving anime illustrations, **`v2.1.0` natively outputs magazine-grade editable PowerPoint (`.pptx`) files** straight in QQ and WeChat: add `可编辑` / `能编辑` to generate a single-slide editable poster `.pptx` (clean text-free visual background + native PowerPoint text boxes with cross-platform overflow shrinking), or trigger `@bot 生成PPT <topic>` for multi-slide `16:9` editable slide decks (asymmetric hero cover + up to 2 text-free 4:3 visual illustrations + 7 native layouts including `split_image_text` + speaker notes). It also remains one of the few AstrBot plugins supporting **native ChatGPT subscription image generation** via the official local [Codex CLI](https://github.com/openai/codex) (`codex_subscription`, zero extra image API billing) alongside decoupled **DeepSeek V4.1 Flash (1017)** (`deepseek-flash`), **Google Gemini**, **Alibaba DashScope Qwen**, and **OpenAI / compatible relays** — with no local GPU, no Docker, dual group/private allowlists, and strict custom-gateway key isolation.
 
-**当前版本 2.0.1** · **中文译名：AstrBot 精画工坊** · [开源协议 MIT](LICENSE) · [第三方归属与致谢](THIRD_PARTY_NOTICES.md) · [核心能力与知识库](#visual-quality) · [ChatGPT 订阅生图与混搭](#providers) · [严格口令与用法](#usage) · [手动安装](#manual-install)
+**当前版本 2.1.0** · **中文译名：AstrBot 精画工坊** · [开源协议 MIT](LICENSE) · [第三方归属与致谢](THIRD_PARTY_NOTICES.md) · [核心能力与知识库](#visual-quality) · [ChatGPT 订阅生图与混搭](#providers) · [严格口令与用法](#usage) · [手动安装](#manual-install)
 
 <a id="install-with-ai"></a>
 
@@ -17,7 +17,7 @@ Give either prompt to an AI assistant that can run commands on your computer.
 **English**
 
 ```text
-Help me install AstrBot Image Studio (v2.0.0) on this computer: https://github.com/ominilin-cmyk/astrbot-image-studio
+Help me install AstrBot Image Studio (v2.1.0) on this computer: https://github.com/ominilin-cmyk/astrbot-image-studio
 Read the README first, locate my existing AstrBot plugin directory and Python environment,
 and install this plugin into the AstrBot plugins folder without modifying any other plugins or persona configs.
 Install all packages in requirements.txt (including python-pptx) into AstrBot's Python environment.
@@ -33,7 +33,7 @@ Finally, verify startup by having me send "生图帮助" in an admin private cha
 **中文**
 
 ```text
-请帮我在这台电脑上安装 AstrBot Image Studio（精画工坊 v2.0.0）：https://github.com/ominilin-cmyk/astrbot-image-studio
+请帮我在这台电脑上安装 AstrBot Image Studio（精画工坊 v2.1.0）：https://github.com/ominilin-cmyk/astrbot-image-studio
 请先读 README，定位我本机已有的 AstrBot 插件目录和运行所用的 Python 环境，
 把该插件安装到 AstrBot 插件目录，并把 requirements.txt 中的依赖（含 python-pptx）装到对应 Python 环境中。
 安装过程不要改动我现有的其他插件、人格或聊天配置；默认保持 owner_only 开启，不要擅自填写密钥、群白名单或私聊白名单。
@@ -47,20 +47,20 @@ Finally, verify startup by having me send "生图帮助" in an admin private cha
 
 <a id="visual-quality"></a>
 
-## `v2.0.0` 核心升级：10 仓蒸馏视觉知识库 + 可编辑 `.pptx` 双模式 + 单次回检闭环
+## `v2.1.0` 核心升级：7 套 MIT 风格档案 + 21 种信息图版式 + 杂志级可编辑 `.pptx` + 动漫减法防碎细节
 
-普通生图插件把一句话原样丢给模型，构图、配色、文字全靠抽卡；而老版固定少数模板又容易在二次元、商业海报、PPT 之间互相打架。**精画工坊 `v2.0.0`** 重构为「**局部按需激活 + 单次回检 + 原生 `.pptx` 交付**」工作流：
+普通生图插件把一句话原样丢给模型，构图、配色、文字全靠抽卡；而老版固定少数模板又容易在二次元、商业海报、PPT 之间互相打架。**精画工坊 `v2.1.0`** 升级为「**7 套 MIT 风格档案 + 三档硬色彩优先级 + 影子分级单次回检 + 杂志级原生 `.pptx` 交付**」工作流：
 
-1. **内置 10 仓宽松协议蒸馏视觉库（`visual_kb/`，686 套原仓真色板）**：
-   - 严格从 10 个高星宽松协议（`MIT` / `Apache-2.0` / `CC0-1.0`）上游设计/配色仓蒸馏建库，零自造色卡、零编造规则；
-   - **三道防错配阀门**：① **赛道物理隔离**（海报 / PPT / 动漫互不串库，`ui-ux-pro-max` 行业色物理屏蔽动漫）；② **主备池分级按需唤醒**（每次只注入当前最相关的最小片段，毫秒级路由不臃肿）；③ **用户原话最高权**（提示词里已写明「暮色」「黑金」「品牌配色」等显式光影或颜色时，色板库自动退让，绝不强行改色）。
-2. **四大交付链路（`.png` 与可编辑 `.pptx` 全打通）**：
-   - **常规高清生图 / 海报 / 信息图 / 动漫（`.png`）**：海报自动控制留白与排版层级；动漫无参考图时保留用户原话大透视与光影氛围，不强行拉平视角。
+1. **内置 10 仓宽松协议蒸馏视觉库（`visual_kb/`，686 套原仓真色板 + 7 套 MIT 风格档案）**：
+   - 严格从 10 个高星宽松协议（`MIT` / `Apache-2.0` / `CC0-1.0`）上游设计/配色仓蒸馏建库，零自造色卡、零编造规则；支持 `风格:xx` 显式指定档案，信息图按语义从 **21 种原仓版式**动态路由（不再写死四宫格）；
+   - **三档硬色彩优先级与防错配阀门**：① **用户原话最高权**（提示词里已写明「暮色」「黑金」「品牌配色」等显式光影或颜色时自动退让）；② **显式点名色板家族**（如 `和田三造`、`ghibli`、`wesanderson`、`MetBrewer`、`catppuccin`）；③ **风格档案色板**（海报 / PPT / 动漫物理分仓，Planner 提示词零 `#HEX` 防误印）。
+2. **四大交付链路（`.png` 与杂志级可编辑 `.pptx` 全打通）**：
+   - **常规高清生图 / 海报 / 信息图 / 动漫（`.png`）**：海报自动控制留白与排版层级；动漫无参考图时采用**画风无关的氛围优先 + 减法克制**规则（保留用户指定画风、扎实黑位对比度与原生大透视，抑制高频微纹理与碎细节）。
    - **带参考图生图 / 定点改图（`.png`，最多 4 张）**：先抽取发色、瞳色、服饰、标志配饰作为不可变锚点，再精改并回检，换背景换动作不崩脸。
-   - **可编辑海报（`.pptx`）**：在 `生图` 或 `改图` 提示词中加入 **`可编辑`** 或 **`能编辑`**，系统改为生成**干净无字主视觉底图**，并在上层叠加原生 PowerPoint 文本框（拿到文件即可在 PPT/WPS 里直接双击改标题、日期和落款）。
-   - **多页可编辑 PPT（`.pptx`）**：严格口令 `@机器人 生成PPT <主题与页数>` 默认生成 `16:9` 母版共享可编辑演示文稿（仅生成 1～2 张干净无字底图 + 6 种原生版式 + 演讲者备注；若显式写明 `整图版` 则输出整页视觉图封装 `.pptx`）。
-3. **严格单次回检闭环（防死循环烧额度）**：
-   - `提示词进库局部激活 -> 强化提示词生图 -> 回检 1 次 -> 合格直接放行 / 不合格最多定点重绘 1 次后直接放行`，绝不无限重试烧光额度。
+   - **可编辑海报（`.pptx`）**：在 `生图` 或 `改图` 提示词中加入 **`可编辑`** 或 **`能编辑`**，系统改为生成**干净无字主视觉底图**，并在上层叠加原生 PowerPoint 文本框（含跨端字符宽度估算与温和字号缩档，防叠字溢出）。
+   - **多页可编辑 PPT（`.pptx`）**：严格口令 `@机器人 生成PPT <主题与页数>` 默认生成 `16:9` 杂志级可编辑演示文稿（非对称大片封面 + 最多 2 张 4:3 无字内页场景配图 + `split_image_text` 等 7 种原生版式 + 深浅主次卡 + 全内页结论条与演讲者备注；若显式写明 `整图版` 则输出全局风格锁整页视觉图 `.pptx`）。
+3. **影子分级单次回检闭环（防死循环烧额度）**：
+   - `提示词进库局部激活 -> 强化提示词生图 v0 -> 影子分级回检 1 次 -> 仅真实硬错触发最多 1 次受控定点修正 v1 -> 可选多模态硬错二选一后直接放行`（审美偏离仅记录不触发重绘，绝不无限重试烧光额度）。
 
 <a id="providers"></a>
 
@@ -152,7 +152,8 @@ Finally, verify startup by having me send "生图帮助" in an admin private cha
 | `vlm_thinking_level` / `default_resolution` / `image_quality` | `medium` / `1K` / `auto` | 思考档位、默认分辨率与 OpenAI 质量档位 |
 | `codex_path` / `codex_home` | `""` / `""` | 可选：Codex CLI 路径与登录目录（仅 `codex_subscription` 生效） |
 | `enable_color_rules` | `true` | 是否启用内置 10 仓 `visual_kb` 色彩与构图增强 |
-| `enable_critic` / `max_refinements` | `true` / `1` | 出图后单次视觉质量回检（最多重绘 `1` 次；内容安全前置检查在规划阶段执行） |
+| `enable_critic` / `max_refinements` | `true` / `1` | 出图后影子分级单次视觉质量回检（仅硬错最多重绘 `1` 次；内容安全前置检查在规划阶段执行） |
+| `enable_v0_v1_compare` | `false` | 硬错触发 `v1` 重绘后，是否启用多模态 VLM 对比 `v0` 与 `v1` 硬错数量择优（平局留 `v0`，整图版 PPT 自动关闭） |
 | `max_concurrency` | `1` | 最大并发任务数（默认 `1` 专注画当前任务，繁忙时直接拒单不排队） |
 | `ack_lines` / `busy_lines` / `cooldown_lines` / `quota_lines` / `help_text` | `[]` / `""` | 可选：自定义随机接单/拒单/冷却/限额话术与帮助文案 |
 | `user_cooldown_sec` / `per_user_daily_limit` / `per_group_daily_limit` / `global_daily_limit` | `45` / `5` / `20` / `50` | 冷却时间与三层日预算上限 |

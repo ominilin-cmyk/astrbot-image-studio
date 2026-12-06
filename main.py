@@ -418,7 +418,9 @@ class ImageHarnessPlugin(Star):
                 reference_images=refs,
                 enable_critic=bool(self.cfg.get("enable_critic", True)),
                 enable_color_rules=bool(self.cfg.get("enable_color_rules", True)),
+                enable_v0_v1_compare=bool(self.cfg.get("enable_v0_v1_compare", False)),
                 max_refinements=int(self.cfg.get("max_refinements", 1)),
+                style_hint=parsed.style_hint,
             )
             result = await engine.run(req)
 
@@ -461,11 +463,12 @@ class ImageHarnessPlugin(Star):
             )
             lease_id = None
             logger.info(
-                "[精画工坊] 完成 job=%s platform=%s status=%s selected=%s color=%s(%s) elapsed=%.2fs",
+                "[精画工坊] 完成 job=%s platform=%s status=%s selected=%s profile=%s color=%s(%s) elapsed=%.2fs",
                 result.job_id,
                 platform,
                 result.status,
                 result.selected_version,
+                result.style_profile_id or "-",
                 result.color_rule_mode,
                 result.color_palette_id or "-",
                 result.total_elapsed_sec,

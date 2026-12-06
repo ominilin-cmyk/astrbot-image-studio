@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 """
-视觉提示词与 PPTX 知识库（visual_prompt_kb）轻量按需激活路由器。
-实现三道防错配阀门 + 双模式 PPT 路由 + 单次回检闭环契约。
+视觉提示词与 PPTX 知识库（visual_prompt_kb）轻量按需激活路由器（v2.1.0）。
+
+特性：
+1. 三道防错配阀门 + 三档硬色彩优先级（用户显色/品牌色 > 点名色板家族 > 风格档案内置色板）；
+2. 7 套薄封装内部自洽风格档案（100% MIT 溯源）：强/弱词去重打分、英文整词匹配、平票回退默认档、支持 `风格:xx` 显式指定；
+3. 信息图 21 种版式按语义动态路由（移除写死的 bento-grid）；
+4. PPT 双模式精准提取对应原仓风格与策略摘要（兼容顶层 summary 为空）；
+5. 动漫无参考图与带参考图改图不套商业档案，严格保留原貌/光影保护。
 """
 
 from __future__ import annotations
@@ -19,6 +25,11 @@ DOMAIN_TRIGGERS: dict[str, tuple[str, ...]] = {
     "anime": ("二次元", "动漫", "动画", "漫画", "日系", "立绘", "番剧", "赛璐璐", "厚涂", "anime", "manga", "comic", "chibi"),
     "poster": ("海报", "招商", "促销", "活动", "宣传", "封面", "小红书", "信息图", "长图", "banner", "poster", "infographic", "brand"),
 }
+
+INFOGRAPHIC_MARKERS: tuple[str, ...] = (
+    "信息图", "图解", "原理解析", "工作流", "流程图", "架构图", "对比图",
+    "漏斗图", "增长漏斗", "路线图", "知识图谱", "速查表", "infographic", "diagram",
+)
 
 BRAND_COLOR_MARKERS: tuple[str, ...] = (
     "品牌配色", "品牌色", "vi色", "企业色",
@@ -42,6 +53,19 @@ EXTENDED_WAKE_TRIGGERS: dict[str, tuple[str, ...]] = {
     ),
 }
 
+# 显式点名 primary 池特色色板家族（避免 Tier 3 跳过 _select_palettes 时误伤）
+NAMED_PRIMARY_PALETTE_TRIGGERS: dict[str, tuple[str, ...]] = {
+    "ewenme/ghibli": ("吉卜力", "ghibli", "宫崎骏"),
+    "karthik/wesanderson": ("韦斯安德森", "韦斯·安德森", "wes anderson", "wesanderson", "布达佩斯大饭店"),
+    "BlakeRMills/MetBrewer": ("metbrewer", "大都会名画", "浮世绘配色", "印象派配色", "名画配色"),
+    "catppuccin/palette": ("catppuccin",),
+}
+
+EXPLICIT_STYLE_RE = re.compile(
+    r"(?:^|[\s,，;；])风格\s*[:：]\s*([A-Za-z0-9_\-\u4e00-\u9fff]{1,28})",
+    re.IGNORECASE,
+)
+
 # 仅用于查询侧的中英同义词检索扩展，绝不修改底层色卡与规则原数据
 QUERY_SYNONYM_EXPANSION: dict[str, tuple[str, ...]] = {
     "信息图": ("infographic", "diagram", "architecture", "system design", "workflow", "cool"),
@@ -64,6 +88,11 @@ QUERY_SYNONYM_EXPANSION: dict[str, tuple[str, ...]] = {
     "设定表": ("character-design-sheet", "pose"),
     "三视图": ("character-design-sheet", "pose"),
     "人设图": ("character-design-sheet", "pose"),
+    "和田三造": ("sanzo", "combination", "vintage"),
+    "复古印刷": ("sanzo", "retro", "vintage", "print"),
+    "吉卜力": ("ghibli", "totoro", "ponyo", "spirited"),
+    "韦斯安德森": ("wesanderson", "budapest", "moonrise"),
+    "韦斯·安德森": ("wesanderson", "budapest", "moonrise"),
 }
 
 ACTION_TONE_TRIGGERS: tuple[str, ...] = ("战斗", "交锋", "动作", "挥舞", "斩击", "对决", "激战", "action")
@@ -83,7 +112,6 @@ def _expand_query_tokens(prompt_lower: str) -> list[str]:
         if zh_key in prompt_lower:
             tokens.append(zh_key)
             tokens.extend(en_exts)
-    # 去重保序
     seen: set[str] = set()
     uniq: list[str] = []
     for t in tokens:
@@ -94,9 +122,116 @@ def _expand_query_tokens(prompt_lower: str) -> list[str]:
 
 
 def _match_token(tok: str, text_blob: str) -> bool:
-    if re.fullmatch(r"[a-z0-9\-]+", tok):
-        return bool(re.search(rf"(?<![a-z0-9]){re.escape(tok)}(?![a-z0-9])", text_blob))
-    return tok in text_blob
+    t = tok.strip().lower()
+    if not t:
+        return False
+    if re.fullmatch(r"[a-z0-9\-_]+", t):
+        return bool(re.search(rf"(?<![a-z0-9]){re.escape(t)}(?![a-z0-9])", text_blob))
+    return t in text_blob
+
+
+def extract_explicit_style_hint(prompt: str) -> tuple[str | None, str]:
+    """从提示词中提取并剥离 `风格:xx` / `风格：xx` 显式指令。"""
+    text = prompt or ""
+    m = EXPLICIT_STYLE_RE.search(text)
+    if not m:
+        return None, text.strip()
+    hint = m.group(1).strip()
+    cleaned = (text[: m.start()] + " " + text[m.end() :]).strip()
+    cleaned = re.sub(r"\s+", " ", cleaned)
+    return hint, cleaned
+
+
+def _resolve_profile_by_hint(
+    profiles: list[dict[str, Any]],
+    hint: str | None,
+    domain: str,
+) -> dict[str, Any] | None:
+    if not hint:
+        return None
+    hl = hint.strip().lower()
+    if not hl:
+        return None
+    # 先在同赛道精确匹配 profile_id / display_name / aliases
+    same_domain = [p for p in profiles if p["domain"] == domain]
+    for pool in (same_domain, profiles):
+        for p in pool:
+            if hl == p["profile_id"].lower() or hl == p["display_name"].lower():
+                return p
+            if any(hl == a.lower() for a in p.get("aliases") or []):
+                return p
+    # 再在同赛道做包含匹配（如“蓝图风”命中“蓝图”）
+    for p in same_domain:
+        if any(a.lower() in hl or hl in a.lower() for a in (p.get("aliases") or []) if len(a) >= 2):
+            return p
+    return None
+
+
+def _is_infographic_prompt(prompt_lower: str) -> bool:
+    return any(_match_token(m, prompt_lower) for m in INFOGRAPHIC_MARKERS)
+
+
+def _select_style_profile(
+    domain: str,
+    prompt_lower: str,
+    *,
+    has_reference_image: bool,
+    explicit_hint: str | None,
+    is_infographic: bool,
+) -> tuple[dict[str, Any] | None, dict[str, int], str]:
+    """强/弱词去重打分选风格档案；平票或低于阈值回退默认档；动漫与带参考图改图不强套商业档案。"""
+    if domain == "anime" or has_reference_image:
+        return None, {}, "skipped_anime_or_reference_protection"
+
+    cfg_path = KB_ROOT / "core/style_profiles.json"
+    if not cfg_path.is_file():
+        return None, {}, "style_profiles_file_missing"
+
+    cfg = _load_json_cached("core/style_profiles.json")
+    all_profiles: list[dict[str, Any]] = cfg.get("profiles") or []
+    contract = cfg.get("scoring_contract") or {}
+    strong_w = int(contract.get("strong_weight", 3))
+    weak_w = int(contract.get("weak_weight", 1))
+    min_score = int(contract.get("min_score_threshold", 2))
+
+    # 显式指定 `风格:xx` 优先级最高
+    explicit_matched = _resolve_profile_by_hint(all_profiles, explicit_hint, domain)
+    if explicit_matched is not None:
+        return explicit_matched, {explicit_matched["profile_id"]: 99}, f"explicit_style_hint:{explicit_hint}"
+
+    if domain == "poster":
+        submode = "infographic" if is_infographic else "poster"
+        pool = [p for p in all_profiles if p["domain"] == "poster" and p.get("submode") == submode]
+    elif domain == "ppt":
+        pool = [p for p in all_profiles if p["domain"] == "ppt"]
+    else:
+        pool = []
+
+    if not pool:
+        return None, {}, "no_profile_for_domain"
+
+    default_prof = next((p for p in pool if p.get("is_default")), pool[0])
+    scores: dict[str, int] = {}
+    for p in pool:
+        s = 0
+        for kw in p.get("strong_keywords") or []:
+            if _match_token(kw, prompt_lower):
+                s += strong_w
+        for kw in p.get("weak_keywords") or []:
+            if _match_token(kw, prompt_lower):
+                s += weak_w
+        scores[p["profile_id"]] = s
+
+    max_score = max(scores.values(), default=0)
+    if max_score < min_score:
+        return default_prof, scores, f"fallback_below_threshold(max={max_score}<{min_score})"
+
+    top_ids = [pid for pid, sc in scores.items() if sc == max_score]
+    if len(top_ids) > 1:
+        return default_prof, scores, f"fallback_tie({','.join(top_ids)}={max_score})"
+
+    chosen = next(p for p in pool if p["profile_id"] == top_ids[0])
+    return chosen, scores, f"keyword_scored({chosen['profile_id']}={max_score})"
 
 
 def _classify_domain(prompt_lower: str) -> str:
@@ -140,7 +275,86 @@ def _score_templates(templates: list[dict[str, Any]], tokens: list[str]) -> list
     return [t for _, t in scored]
 
 
-def _select_templates_for_domain(domain: str, prompt_lower: str, pptx_submode: str) -> dict[str, Any]:
+def _extract_style_excerpt(entry: dict[str, Any], *, max_chars: int = 240) -> str:
+    """兼容顶层 summary 为空的原仓风格条目，从 sections / best_for 抽取精简正向摘要。"""
+    raw_sum = str(entry.get("summary") or "").strip()
+    if raw_sum:
+        return raw_sum[:max_chars]
+    secs = entry.get("sections") or {}
+    parts: list[str] = []
+    for key in ("Design Aesthetic", "Background", "Visual Elements", entry.get("id", "")):
+        val = secs.get(key)
+        if isinstance(val, str) and val.strip():
+            line = re.sub(r"#[0-9A-Fa-f]{6}", "", val)
+            line = re.sub(r"\s+", " ", line).strip()
+            parts.append(line[:110])
+        if len("；".join(parts)) >= max_chars:
+            break
+    if not parts and entry.get("best_for"):
+        bf = entry["best_for"]
+        parts.append(", ".join(bf[:4]) if isinstance(bf, list) else str(bf)[:120])
+    return "；".join(parts)[:max_chars]
+
+
+def _select_infographic_layout(comp_mod: dict[str, Any], prompt_lower: str) -> dict[str, Any] | None:
+    """按语义从 baoyu_infographic_layouts_20（21 条）动态选出 Top-1 版式，不再写死 bento-grid。"""
+    layouts = comp_mod.get("baoyu_infographic_layouts_20") or []
+    if not layouts:
+        return None
+    by_id = {x["id"]: x for x in layouts}
+    rules = (_load_json_cached("core/style_profiles.json")).get("infographic_layout_rules") or []
+
+    best_id = "bento-grid"
+    best_score = 0
+    best_ties: list[str] = []
+    for rule in rules:
+        lid = rule["id"]
+        if lid not in by_id:
+            continue
+        sc = 0
+        for kw in rule.get("strong") or []:
+            if _match_token(kw, prompt_lower):
+                sc += 3
+        for kw in rule.get("weak") or []:
+            if _match_token(kw, prompt_lower):
+                sc += 1
+        if sc > best_score:
+            best_score = sc
+            best_id = lid
+            best_ties = [lid]
+        elif sc > 0 and sc == best_score:
+            best_ties.append(lid)
+
+    reason = f"semantic_match({best_id}={best_score})" if best_score > 0 else "fallback_default(bento-grid)"
+    if len(best_ties) > 1 and "bento-grid" in best_ties:
+        best_id = "bento-grid"
+        reason = f"tie_fallback_default({','.join(best_ties)}={best_score})"
+
+    chosen = by_id.get(best_id) or layouts[0]
+    secs = chosen.get("sections") or {}
+    compact_secs: dict[str, str] = {}
+    for k in list(secs.keys())[:3]:
+        v = str(secs[k] or "")
+        v = re.sub(r"#[0-9A-Fa-f]{6}", "", v)
+        v = re.sub(r"\s+", " ", v).strip()
+        if v:
+            compact_secs[k] = v[:140]
+    return {
+        "id": chosen["id"],
+        "summary": _extract_style_excerpt(chosen, max_chars=180),
+        "selection_reason": reason,
+        "sections": compact_secs,
+    }
+
+
+def _select_templates_for_domain(
+    domain: str,
+    prompt_lower: str,
+    pptx_submode: str,
+    *,
+    is_infographic: bool,
+    style_profile: dict[str, Any] | None,
+) -> dict[str, Any]:
     tokens = _expand_query_tokens(prompt_lower)
 
     if domain == "poster":
@@ -148,68 +362,120 @@ def _select_templates_for_domain(domain: str, prompt_lower: str, pptx_submode: s
         comp_mod = _load_json_cached("domains/poster/compositions_and_qa.json")
         ranked = _score_templates(styles_mod["gpt_image_2_templates"], tokens)
         if not ranked:
+            fallback_id = "infographic-engine" if is_infographic else "poster-layout-system"
             ranked = [
                 next(
-                    (t for t in styles_mod["gpt_image_2_templates"] if t["id"] == "poster-layout-system"),
+                    (t for t in styles_mod["gpt_image_2_templates"] if t["id"] == fallback_id),
                     styles_mod["gpt_image_2_templates"][0],
                 )
             ]
+        elif is_infographic and not any(t["id"] == "infographic-engine" for t in ranked[:2]):
+            info_tpl = next((t for t in styles_mod["gpt_image_2_templates"] if t["id"] == "infographic-engine"), None)
+            if info_tpl:
+                ranked = [info_tpl] + ranked
+
         top_tpls = [
             {
                 "id": t["id"],
                 "title": t["title"],
-                "guidance": t["guidance"][:4],
-                "pitfalls": t["pitfalls"][:4],
+                "guidance": t["guidance"][:3],
+                "pitfalls": t["pitfalls"][:3],
             }
             for t in ranked[:2]
         ]
         extra: dict[str, Any] = {}
-        if any(t["id"] == "infographic-engine" for t in ranked[:2]):
-            bento = next((x for x in comp_mod["baoyu_infographic_layouts_20"] if x["id"] == "bento-grid"), None)
-            if bento:
-                extra["recommended_infographic_layout"] = {
-                    "id": bento["id"],
-                    "summary": bento["summary"],
-                    "sections": bento["sections"],
-                }
+        if is_infographic or any(t["id"] == "infographic-engine" for t in ranked[:2]):
+            picked_layout = _select_infographic_layout(comp_mod, prompt_lower)
+            if picked_layout:
+                extra["recommended_infographic_layout"] = picked_layout
+
         return {
-            "activated_modules": ["domains/poster/styles_and_templates.json", "domains/poster/compositions_and_qa.json"],
+            "activated_modules": [
+                "core/style_profiles.json",
+                "domains/poster/styles_and_templates.json",
+                "domains/poster/compositions_and_qa.json",
+            ],
             "matched_templates": top_tpls,
             **extra,
-            "layout_guidance": comp_mod["impeccable_layout_and_type_guidance"][:3],
+            "layout_guidance": comp_mod["impeccable_layout_and_type_guidance"][:2],
             "qa_checklist": comp_mod["qa_checklist"],
             "single_retry_fix_directions": comp_mod["single_retry_fix_directions"],
         }
 
     if domain == "ppt":
+        target_style_id = "corporate"
+        if style_profile and style_profile.get("source_refs"):
+            target_style_id = str(style_profile["source_refs"][0].get("id") or "corporate")
+
+        vis_mod = _load_json_cached("domains/ppt/visual_slide_styles.json")
+        vis_entry = next(
+            (s for s in vis_mod["baoyu_slide_styles_17"] if s["id"] == target_style_id),
+            vis_mod["baoyu_slide_styles_17"][0],
+        )
+        style_brief = {
+            "id": vis_entry["id"],
+            "title": vis_entry["title"],
+            "excerpt": _extract_style_excerpt(vis_entry, max_chars=220),
+            "do": (vis_entry.get("do") or [])[:3],
+            "dont": (vis_entry.get("dont") or [])[:3],
+        }
+
         if pptx_submode == "editable_pptx":
             mod = _load_json_cached("domains/ppt/editable_pptx_specs.json")
+            # 按主题关键词从 15 条策略与 25 种版式打分精选，不再硬切片 [:4]
+            strat_scored: list[tuple[int, dict[str, Any]]] = []
+            for st in mod.get("uiux_slide_strategies_15") or []:
+                blob = json.dumps(st, ensure_ascii=False).lower()
+                sc = sum(1 for tok in tokens if _match_token(tok, blob))
+                strat_scored.append((sc, st))
+            strat_scored.sort(key=lambda x: x[0], reverse=True)
+            top_strategy = strat_scored[0][1] if strat_scored else None
+
+            layout_scored: list[tuple[int, dict[str, Any]]] = []
+            for ly in mod.get("uiux_slide_layouts_25") or []:
+                blob = f"{ly.get('layout_name', '')} {ly.get('best_for', '')} {ly.get('content_zones', '')}".lower()
+                sc = sum(1 for tok in tokens if _match_token(tok, blob))
+                layout_scored.append((sc, ly))
+            layout_scored.sort(key=lambda x: x[0], reverse=True)
+            rec_layouts = [
+                {
+                    "layout_name": x.get("layout_name", ""),
+                    "content_zones": x.get("content_zones", ""),
+                    "grid_columns": x.get("grid_columns", ""),
+                }
+                for _, x in layout_scored[:3]
+            ]
+
             return {
-                "activated_modules": ["domains/ppt/editable_pptx_specs.json"],
-                "pptx_submode": "editable_pptx",
-                "pptx_assembly_contract": mod["pptx_assembly_contract"],
-                "recommended_layouts_sample": [
-                    {"layout_name": x["layout_name"], "content_zones": x["content_zones"], "grid_columns": x["grid_columns"]}
-                    for x in mod["uiux_slide_layouts_25"][:4]
+                "activated_modules": [
+                    "core/style_profiles.json",
+                    "domains/ppt/editable_pptx_specs.json",
+                    "domains/ppt/visual_slide_styles.json",
                 ],
+                "pptx_submode": "editable_pptx",
+                "matched_slide_style": style_brief,
+                "matched_strategy": top_strategy,
+                "pptx_assembly_contract": mod["pptx_assembly_contract"],
+                "recommended_layouts_sample": rec_layouts,
                 "conditional_rules": [
                     {"id": r["id"], "title": r["title"], "summary": r["summary"]}
                     for r in mod["hard_rules"]
                 ],
                 "qa_checklist": mod["qa_checklist"],
             }
-        mod = _load_json_cached("domains/ppt/visual_slide_styles.json")
+
         return {
-            "activated_modules": ["domains/ppt/visual_slide_styles.json"],
-            "pptx_submode": "visual_slide_pptx",
-            "recommended_styles": [
-                {"id": s["id"], "title": s["title"], "summary": s["summary"], "do": s["do"][:3], "dont": s["dont"][:3]}
-                for s in mod["baoyu_slide_styles_17"][:2]
+            "activated_modules": [
+                "core/style_profiles.json",
+                "domains/ppt/visual_slide_styles.json",
             ],
-            "qa_checklist": mod["qa_checklist"],
+            "pptx_submode": "visual_slide_pptx",
+            "matched_slide_style": style_brief,
+            "recommended_styles": [style_brief],
+            "qa_checklist": vis_mod["qa_checklist"],
         }
 
-    # anime
+    # anime（保持原貌与动态透视强保护，不套商业档案）
     styles_mod = _load_json_cached("domains/anime/styles_and_tones.json")
     comp_mod = _load_json_cached("domains/anime/compositions_identity_qa.json")
     ranked = _score_templates(styles_mod["gpt_image_2_templates"], tokens)
@@ -218,7 +484,6 @@ def _select_templates_for_domain(domain: str, prompt_lower: str, pptx_submode: s
             t for t in styles_mod["gpt_image_2_templates"]
             if t["id"] in ("scene-storytelling", "illustration-art-style")
         ]
-    # 除非用户显式要求设定表/三视图，否则不混入 character-design-sheet
     if not any(k in prompt_lower for k in ("设定表", "三视图", "人设图", "character sheet", "pose")):
         ranked = [t for t in ranked if t["id"] != "character-design-sheet"] or ranked
 
@@ -253,84 +518,148 @@ def _fetch_palette_detail(entry: dict[str, Any]) -> dict[str, Any]:
     storage_file = entry["storage_file"]
     data = _load_json_cached(storage_file)
     pid = entry["palette_id"]
-    if "palettes" in data:
-        for p in data["palettes"]:
-            if p.get("palette_id") == pid:
-                return p
-    if "combinations" in data:
-        for p in data["combinations"]:
-            if p.get("palette_id") == pid:
-                return p
-    if "colors" in data:
-        for p in data["colors"]:
-            if p.get("palette_id") == pid:
-                return p
+    for key in ("palettes", "combinations", "colors"):
+        if key in data:
+            for p in data[key]:
+                if p.get("palette_id") == pid:
+                    return p
     return {}
 
 
-def _select_palettes(domain: str, prompt: str, prompt_lower: str) -> tuple[str, list[dict[str, Any]]]:
-    # 阀门 3a：用户明确要求品牌配色时，直接交由品牌规则，不强塞第三方色板
+def _materialize_palette(entry: dict[str, Any]) -> dict[str, Any]:
+    detail = _fetch_palette_detail(entry)
+    item: dict[str, Any] = {
+        "palette_id": entry["palette_id"],
+        "name": entry["name"],
+        "source_repo": entry["source_repo"],
+        "license": entry["license"],
+        "tier": entry["tier"],
+        "lightness_mode": entry["lightness_mode"],
+        "preview_hexes": entry["preview_hexes"],
+    }
+    if detail.get("palette_table"):
+        item["palette_table"] = detail["palette_table"]
+    elif detail.get("roles"):
+        item["roles"] = detail["roles"]
+    return item
+
+
+def _select_palettes(
+    domain: str,
+    prompt: str,
+    prompt_lower: str,
+    *,
+    has_style_profile: bool = False,
+) -> tuple[str, list[dict[str, Any]], int]:
+    """三档硬色彩优先级：
+    Tier 1: 用户显式品牌配色 / 显式颜色与光影词（保留原枚举名兼容单测）；
+    Tier 2: 用户显式点名色板家族（EXTENDED_WAKE_TRIGGERS + NAMED_PRIMARY_PALETTE_TRIGGERS）；
+    Tier 3: 风格档案内置色板（跳过色板库检索，防止跨仓拼凑）；
+    无档案兜底（如动漫无显色词）: 沿用原 primary 池检索。
+    """
+    # Tier 1a：品牌配色优先
     if any(m in prompt_lower for m in BRAND_COLOR_MARKERS):
-        return "user_explicit_brand_palette_wins", []
+        return "user_explicit_brand_palette_wins", [], 1
 
-    idx = _load_json_cached("palettes/palette_index.json")["entries"]
-
-    # 阀门 2：确定被显式唤醒的扩展仓
     woken_extended_repos: set[str] = set()
     for repo, triggers in EXTENDED_WAKE_TRIGGERS.items():
         if any(_match_token(tr, prompt_lower) for tr in triggers):
             woken_extended_repos.add(repo)
 
-    # 阀门 3b：检测用户是否已显式指定光影/配色
+    woken_named_primary_repos: set[str] = set()
+    for repo, triggers in NAMED_PRIMARY_PALETTE_TRIGGERS.items():
+        if any(_match_token(tr, prompt_lower) for tr in triggers):
+            woken_named_primary_repos.add(repo)
+
+    # Tier 1b：显式颜色/光影词（若同时点名传统色/和田三造/特色色板家族，让位给 Tier 2 精准查表）
     explicit_markers = [m for m in EXPLICIT_COLOR_OR_LIGHTING_MARKERS if m in prompt]
-    explicit_named_palette = any(
-        repo in woken_extended_repos for repo in ("mattdesl/dictionary-of-colour-combinations",)
+    explicit_named_palette = bool(woken_named_primary_repos) or any(
+        repo in woken_extended_repos
+        for repo in ("mattdesl/dictionary-of-colour-combinations",)
     )
-
     if explicit_markers and not explicit_named_palette:
-        return "user_explicit_color_or_lighting_wins", []
+        return "user_explicit_color_or_lighting_wins", [], 1
 
-    # 阀门 1 & 2：赛道准入过滤 + 主备池筛选 + 中英检索扩展
+    # Tier 3 快捷路径：命中风格档案且未显式点名任何色板家族时，直接跳过 _select_palettes！
+    named_repos = woken_extended_repos | woken_named_primary_repos
+    if has_style_profile and not named_repos:
+        return "style_profile_palette", [], 3
+
+    idx = _load_json_cached("palettes/palette_index.json")["entries"]
     tokens = _expand_query_tokens(prompt_lower)
-    candidates: list[tuple[int, dict[str, Any]]] = []
+
+    # Tier 2：显式点名色板家族时，优先在被点名仓库内检索
+    if named_repos:
+        candidates: list[tuple[int, dict[str, Any]]] = []
+        fallback_entries: list[dict[str, Any]] = []
+        for e in idx:
+            if e["source_repo"] not in named_repos:
+                continue
+            if domain not in e["allowed_domains"]:
+                continue
+            if len(fallback_entries) < 2:
+                fallback_entries.append(e)
+            name_l = e["name"].lower()
+            kw_blob = " ".join([name_l, " ".join(e["keywords"]).lower()])
+            score = 0
+            for tok in tokens:
+                if _match_token(tok, kw_blob):
+                    score += 3 if _match_token(tok, name_l) else 1
+            if score > 0:
+                candidates.append((score + 2, e))
+
+        candidates.sort(key=lambda x: x[0], reverse=True)
+        picked = [e for _, e in candidates[:2]]
+        # 若用户明确点名色板家族（非宽泛的 ui-ux 词）却无细分关键词命中，给该家族 Top-2 代表色板
+        is_direct_palette_family = bool(woken_named_primary_repos) or any(
+            r != "nextlevelbuilder/ui-ux-pro-max-skill" for r in woken_extended_repos
+        )
+        if not picked and is_direct_palette_family and fallback_entries:
+            picked = fallback_entries[:2]
+
+        if picked:
+            return "woken_extended_or_primary_matched", [_materialize_palette(e) for e in picked], 2
+        if has_style_profile:
+            return "style_profile_palette", [], 3
+
+    # 无风格档案时的常规 primary 池兜底
+    candidates = []
     for e in idx:
         if domain not in e["allowed_domains"]:
             continue
-        if e["tier"] != "primary" and e["source_repo"] not in woken_extended_repos:
+        if e["tier"] != "primary":
             continue
-
         name_l = e["name"].lower()
         kw_blob = " ".join([name_l, " ".join(e["keywords"]).lower()])
         score = 0
         for tok in tokens:
             if _match_token(tok, kw_blob):
                 score += 3 if _match_token(tok, name_l) else 1
-        if e["source_repo"] in woken_extended_repos and score > 0:
-            score += 2
         if score >= 2:
             candidates.append((score, e))
 
     candidates.sort(key=lambda x: x[0], reverse=True)
-    selected: list[dict[str, Any]] = []
-    for _, e in candidates[:2]:
-        detail = _fetch_palette_detail(e)
-        item: dict[str, Any] = {
-            "palette_id": e["palette_id"],
-            "name": e["name"],
-            "source_repo": e["source_repo"],
-            "license": e["license"],
-            "tier": e["tier"],
-            "lightness_mode": e["lightness_mode"],
-            "preview_hexes": e["preview_hexes"],
-        }
-        if detail.get("palette_table"):
-            item["palette_table"] = detail["palette_table"]
-        elif detail.get("roles"):
-            item["roles"] = detail["roles"]
-        selected.append(item)
-
+    selected = [_materialize_palette(e) for _, e in candidates[:2]]
     policy = "woken_extended_or_primary_matched" if selected else "none_matched_keep_user_brief_clean"
-    return policy, selected
+    return policy, selected, 0
+
+
+def _compact_profile_for_activation(prof: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not prof:
+        return None
+    return {
+        "profile_id": prof["profile_id"],
+        "display_name": prof["display_name"],
+        "domain": prof["domain"],
+        "submode": prof.get("submode", ""),
+        "source_refs": prof.get("source_refs") or [],
+        "palette_roles": prof.get("palette_roles") or {},
+        "color_prompt_zh": prof.get("color_prompt_zh", ""),
+        "visual_direction_zh": prof.get("visual_direction_zh", ""),
+        "typography_feel_zh": prof.get("typography_feel_zh", ""),
+        "pptx_layout_params": prof.get("pptx_layout_params") or {},
+        "critic_slop_checks": prof.get("critic_slop_checks") or [],
+    }
 
 
 def match_and_activate(
@@ -338,9 +667,12 @@ def match_and_activate(
     has_reference_image: bool = False,
     pptx_mode: str = "auto",
     domain_override: str | None = None,
+    style_hint: str | None = None,
 ) -> dict[str, Any]:
-    """根据用户提示词按需激活对应赛道、色板与单次回检闭环契约。"""
-    prompt_clean = prompt.strip()
+    """根据用户提示词按需激活对应赛道、风格档案、色板与单次回检闭环契约。"""
+    inline_hint, prompt_no_style = extract_explicit_style_hint(prompt)
+    effective_hint = (style_hint or "").strip() or inline_hint
+    prompt_clean = (prompt_no_style or prompt).strip()
     prompt_lower = prompt_clean.lower()
 
     if domain_override in ("poster", "anime", "ppt"):
@@ -348,11 +680,32 @@ def match_and_activate(
     else:
         domain = _classify_domain(prompt_lower)
     pptx_submode = _detect_pptx_submode(prompt_lower, pptx_mode) if domain == "ppt" else ""
+    is_infographic = domain == "poster" and _is_infographic_prompt(prompt_lower)
 
     sem = _load_json_cached("core/semantic_understanding.json")
     qa_core = _load_json_cached("core/qa_gate_and_single_retry.json")
-    domain_payload = _select_templates_for_domain(domain, prompt_lower, pptx_submode)
-    color_policy, selected_palettes = _select_palettes(domain, prompt_clean, prompt_lower)
+
+    raw_profile, profile_scores, selection_reason = _select_style_profile(
+        domain,
+        prompt_lower,
+        has_reference_image=has_reference_image,
+        explicit_hint=effective_hint,
+        is_infographic=is_infographic,
+    )
+    domain_payload = _select_templates_for_domain(
+        domain,
+        prompt_lower,
+        pptx_submode,
+        is_infographic=is_infographic,
+        style_profile=raw_profile,
+    )
+    color_policy, selected_palettes, color_tier = _select_palettes(
+        domain,
+        prompt_clean,
+        prompt_lower,
+        has_style_profile=raw_profile is not None,
+    )
+    explicit_color_markers = [m for m in EXPLICIT_COLOR_OR_LIGHTING_MARKERS if m in prompt_clean]
 
     if domain == "anime":
         reinforcement_mode = (
@@ -370,7 +723,13 @@ def match_and_activate(
         "has_reference_image": has_reference_image,
         "prompt_reinforcement_mode": reinforcement_mode,
         "color_policy": color_policy,
+        "color_priority_tier": color_tier,
+        "explicit_color_markers": explicit_color_markers,
         "selected_palettes": selected_palettes,
+        "explicit_style_requested": effective_hint or "",
+        "style_profile": _compact_profile_for_activation(raw_profile),
+        "style_profile_scores": profile_scores,
+        "style_selection_reason": selection_reason,
         "hard_rules_active": [
             {"id": r["id"], "title": r["title"]}
             for r in sem["hard_rules"]

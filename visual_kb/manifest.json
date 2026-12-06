@@ -1,5 +1,5 @@
 {
-  "schema_version": "2.0.0",
+  "schema_version": "2.1.0",
   "built_at": "2026-12-02T13:19:27+08:00",
   "edition": "mit-compliant-10-repos",
   "upstream_repos": {
@@ -102,6 +102,7 @@
     "core/semantic_understanding.json": 5276,
     "core/color_theory_and_roles.json": 2853,
     "core/qa_gate_and_single_retry.json": 2589,
+    "core/style_profiles.json": 22245,
     "domains/poster/styles_and_templates.json": 332122,
     "domains/poster/compositions_and_qa.json": 40276,
     "domains/ppt/visual_slide_styles.json": 117108,
@@ -114,5 +115,5 @@
     "palettes/extended_sanzo_wada_combinations.json": 333772,
     "palettes/palette_index.json": 470949
   },
-  "total_kb": 1958.2
+  "total_kb": 1979.9
 }

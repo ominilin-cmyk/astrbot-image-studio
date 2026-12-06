@@ -1,8 +1,8 @@
 name: astrbot_plugin_image_studio
 display_name: 精画工坊 (Image Studio)
-desc: 设计级 AstrBot 生图与可编辑 PPTX 工坊（v2.0）：内置 10 仓宽松协议蒸馏视觉知识库（686 套原仓色板 + 三道防错配阀门），支持高清海报/动漫生图、参考图锁脸改图、「可编辑」单页海报 .pptx 与「@机器人 生成PPT」多页母版共享 .pptx、1 次回检最多修 1 次闭环，并支持 ChatGPT 订阅直出生图（Codex CLI）与 DeepSeek / Gemini / 通义千问百炼混搭。
+desc: 设计级 AstrBot 生图与可编辑 PPTX 工坊（v2.1）：内置 10 仓宽松协议蒸馏视觉知识库（686 套原仓色板 + 7 套 MIT 风格档案 + 21 种信息图动态版式 + 三档硬色彩优先级），支持高清海报/信息图/动漫减法防碎细节生图、参考图锁脸改图、「可编辑」单页海报 .pptx 与「@机器人 生成PPT」杂志级多页可编辑 .pptx、影子分级单次回检与可选 v0/v1 择优，并支持 ChatGPT 订阅直出生图（Codex CLI）与 DeepSeek / Gemini / 通义千问百炼混搭。
 author: ominilin-cmyk
-version: 2.0.1
+version: 2.1.0
 repo: https://github.com/ominilin-cmyk/astrbot-image-studio
 support_platforms:
   - qq_official

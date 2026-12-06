@@ -1,0 +1,440 @@
+{
+  "schema_version": "2.1.0",
+  "purpose": "7 套薄封装内部自洽风格档案（100% MIT 协议原仓溯源）与 21 种信息图版式语义路由表",
+  "scoring_contract": {
+    "strong_weight": 3,
+    "weak_weight": 1,
+    "min_score_threshold": 2,
+    "tie_breaker": "fallback_to_default_profile",
+    "color_priority_tiers": [
+      "1: 用户显式品牌配色(BRAND_COLOR_MARKERS)或显式颜色/光影词(EXPLICIT_COLOR_OR_LIGHTING_MARKERS)优先",
+      "2: 用户显式点名色板家族(EXTENDED_WAKE_TRIGGERS 或显式点名 primary 特色色板仓)优先",
+      "3: 风格档案内置色板(style_profile_palette)，跳过 _select_palettes 避免跨仓拼凑"
+    ]
+  },
+  "profiles": [
+    {
+      "profile_id": "poster_editorial_clean",
+      "display_name": "极简高级商业海报",
+      "aliases": ["极简", "极简海报", "编辑风", "商业海报", "editorial", "minimal"],
+      "domain": "poster",
+      "submode": "poster",
+      "is_default": true,
+      "strong_keywords": [
+        "招商", "发布会", "论坛", "展览", "特展", "极简", "简约",
+        "美术馆", "建筑展", "音乐会", "品牌公告", "商业推介", "独奏会"
+      ],
+      "weak_keywords": [
+        "品牌", "商业", "公告", "高级", "高端", "杂志", "编辑风", "新品", "开幕", "优雅"
+      ],
+      "source_refs": [
+        {
+          "module": "domains/poster/styles_and_templates.json",
+          "collection": "gpt_image_2_templates",
+          "id": "poster-layout-system",
+          "repo": "freestylefly/awesome-gpt-image-2",
+          "file": "references/style-library.md",
+          "license": "MIT"
+        },
+        {
+          "module": "domains/poster/styles_and_templates.json",
+          "collection": "baoyu_xhs_presets_12",
+          "id": "minimal",
+          "repo": "JimLiu/baoyu-skills",
+          "file": "baoyu-xhs-images/references/styles/minimal.md",
+          "license": "MIT"
+        },
+        {
+          "module": "domains/poster/styles_and_templates.json",
+          "collection": "banner_22_art_directions",
+          "id": "Minimalist",
+          "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+          "file": "ui-ux-pro-max/data/styles.csv",
+          "license": "MIT"
+        }
+      ],
+      "palette_roles": {
+        "bg_hex": "#FAFAFA",
+        "card_hex": "#FFFFFF",
+        "title_hex": "#1A1A1A",
+        "body_hex": "#4A5568",
+        "accent_hex": "#C9A227",
+        "secondary_accent_hex": "#2D5A3D",
+        "border_hex": "#E5E7EB"
+      },
+      "color_prompt_zh": "约70%纯白与极浅暖灰干净留白，约20%深炭黑构建主标题与结构锚点，约10%温润暖金色（自然或文化题材可配极少沉稳墨绿）作克制点睛。",
+      "visual_direction_zh": "现代杂志编辑感平面海报构图，大面积干净留白作为主动视觉呼吸区；单一高质感核心主视觉落位于黄金比例或中下部，清晰的主标题、副标题与底部落款三级排版层级，自然柔和的漫射光影与细腻纸张微肌理。",
+      "typography_feel_zh": "粗细对比鲜明的现代黑体主标题配宽松字距，副标题与底部落款采用纤细克制的无衬线细体，层级一眼分明。",
+      "pptx_layout_params": {
+        "margin_in": 0.65,
+        "card_alpha_pct": 88,
+        "border_width_pt": 0.75,
+        "card_bg_hex": "#FFFFFF"
+      },
+      "critic_slop_checks": [
+        "多图拼贴展示板替代单一成品海报",
+        "把活动举办地址大门错画成整张背景实景照片",
+        "滥用三种以上高饱和强调色或廉价紫黑霓虹渐变",
+        "过多装饰性小图标与粗重边框挤占留白区"
+      ]
+    },
+    {
+      "profile_id": "poster_vibrant_print",
+      "display_name": "明快活力丝网印海报",
+      "aliases": ["丝网印", "活力", "撞色", "印刷风", "复古印刷海报", "screen-print", "vibrant"],
+      "domain": "poster",
+      "submode": "poster",
+      "is_default": false,
+      "strong_keywords": [
+        "丝网印", "撞色", "市集", "音乐节", "派对", "友谊赛",
+        "嘉年华", "亲子采摘", "采摘季", "露营节", "萌宠派对", "社团招新"
+      ],
+      "weak_keywords": [
+        "活力", "活泼", "明快", "周末", "节日", "节庆", "春季",
+        "焕新", "运动", "比赛", "创意", "复古", "年轻", "招新", "招募"
+      ],
+      "source_refs": [
+        {
+          "module": "domains/poster/styles_and_templates.json",
+          "collection": "baoyu_xhs_presets_12",
+          "id": "screen-print",
+          "repo": "JimLiu/baoyu-skills",
+          "file": "baoyu-xhs-images/references/styles/screen-print.md",
+          "license": "MIT"
+        },
+        {
+          "module": "domains/poster/styles_and_templates.json",
+          "collection": "gpt_image_2_templates",
+          "id": "poster-layout-system",
+          "repo": "freestylefly/awesome-gpt-image-2",
+          "file": "references/style-library.md",
+          "license": "MIT"
+        }
+      ],
+      "palette_roles": {
+        "bg_hex": "#F5E6D0",
+        "card_hex": "#FFFBF2",
+        "title_hex": "#121212",
+        "body_hex": "#333333",
+        "accent_hex": "#E8751A",
+        "secondary_accent_hex": "#0A6E6E",
+        "border_hex": "#0A6E6E"
+      },
+      "color_prompt_zh": "约55%温润米黄纸感底色，约30%活力暖橙与复古深青绿明快撞色，约15%沉稳墨黑用于核心轮廓与清晰文字。",
+      "visual_direction_zh": "现代艺术丝网印刷海报风格，以鲜明利落的色块边界与大胆剪影塑造核心主体，结合圆形、拱门或三角形几何画框、细腻半调网点与轻微套色印刷纸张肌理；画面开放舒展、节奏轻快。",
+      "typography_feel_zh": "厚重圆润的展示型粗体主标题，与几何色块自然咬合构成画面一部分，辅助信息精炼利落。",
+      "pptx_layout_params": {
+        "margin_in": 0.60,
+        "card_alpha_pct": 92,
+        "border_width_pt": 1.0,
+        "card_bg_hex": "#FFFBF2"
+      },
+      "critic_slop_checks": [
+        "退化成油腻光滑的三维塑料渲染质感或廉价发光渐变",
+        "出现细碎杂乱的写实背景破坏色块识别度",
+        "超过四个高饱和主色互相打架导致主体与标题模糊"
+      ]
+    },
+    {
+      "profile_id": "infographic_schematic",
+      "display_name": "精密图解信息图",
+      "aliases": ["精密图解", "技术图解", "图解", "schematic", "tech-infographic"],
+      "domain": "poster",
+      "submode": "infographic",
+      "is_default": true,
+      "strong_keywords": [
+        "架构", "工作流", "系统设计", "工程", "算法", "api",
+        "协议", "技术原理", "pipeline", "agent", "数据流", "研发"
+      ],
+      "weak_keywords": [
+        "流程", "原理", "软件", "代码", "模型", "服务器",
+        "部署", "漏斗", "转化", "指标", "kpi", "看板"
+      ],
+      "source_refs": [
+        {
+          "module": "domains/poster/styles_and_templates.json",
+          "collection": "gpt_image_2_templates",
+          "id": "infographic-engine",
+          "repo": "freestylefly/awesome-gpt-image-2",
+          "file": "references/style-library.md",
+          "license": "MIT"
+        },
+        {
+          "module": "domains/poster/styles_and_templates.json",
+          "collection": "baoyu_infographic_styles_20",
+          "id": "technical-schematic",
+          "repo": "JimLiu/baoyu-skills",
+          "file": "baoyu-infographic/references/styles/technical-schematic.md",
+          "license": "MIT"
+        }
+      ],
+      "palette_roles": {
+        "bg_hex": "#FAF8F5",
+        "card_hex": "#FFFFFF",
+        "title_hex": "#1E3A5F",
+        "body_hex": "#334155",
+        "accent_hex": "#2563EB",
+        "secondary_accent_hex": "#F59E0B",
+        "border_hex": "#CBD5E1"
+      },
+      "color_prompt_zh": "约72%工程米白极浅网格底色，约16%深海蓝与板岩灰用于结构线和文字，约12%理性工程蓝配极少琥珀黄标注关键流向节点。",
+      "visual_direction_zh": "精密清晰的杂志感技术图解风格，规整矢量几何模块与统一细线宽，极浅辅助网格背景，清晰的方向箭头、步骤编号与简洁线性图标；模块间留足呼吸空白，严格按动态匹配的版式骨架组织核心区块。",
+      "typography_feel_zh": "统一的中等字重无衬线短标签，步骤编号醒目清晰，每项仅保留单句精炼说明。",
+      "pptx_layout_params": {
+        "margin_in": 0.60,
+        "card_alpha_pct": 94,
+        "border_width_pt": 0.75,
+        "card_bg_hex": "#FFFFFF"
+      },
+      "critic_slop_checks": [
+        "无视动态版式骨架强行画成千篇一律的四宫格方块",
+        "塞入长段密集正文导致小字糊成一团",
+        "流程箭头方向错乱或编号跳跃",
+        "单屏塞入过多杂乱模块造成视觉过载"
+      ]
+    },
+    {
+      "profile_id": "infographic_morandi_journal",
+      "display_name": "暖调手账信息图",
+      "aliases": ["手账", "暖调手账", "手账信息图", "生活图解", "morandi-journal", "journal"],
+      "domain": "poster",
+      "submode": "infographic",
+      "is_default": false,
+      "strong_keywords": [
+        "手账", "咖啡", "烘焙", "美食", "食谱", "穿搭",
+        "护肤", "选品", "种草", "读书", "养生", "旅行攻略"
+      ],
+      "weak_keywords": [
+        "生活", "饮食", "茶饮", "日常", "家居", "健康",
+        "科普", "攻略", "好物", "小红书", "清单", "区别", "手冲", "意式"
+      ],
+      "source_refs": [
+        {
+          "module": "domains/poster/styles_and_templates.json",
+          "collection": "gpt_image_2_templates",
+          "id": "infographic-engine",
+          "repo": "freestylefly/awesome-gpt-image-2",
+          "file": "references/style-library.md",
+          "license": "MIT"
+        },
+        {
+          "module": "domains/poster/styles_and_templates.json",
+          "collection": "baoyu_infographic_styles_20",
+          "id": "morandi-journal",
+          "repo": "JimLiu/baoyu-skills",
+          "file": "baoyu-infographic/references/styles/morandi-journal.md",
+          "license": "MIT"
+        }
+      ],
+      "palette_roles": {
+        "bg_hex": "#F5F0E6",
+        "card_hex": "#FFFDF9",
+        "title_hex": "#4A4540",
+        "body_hex": "#5C564F",
+        "accent_hex": "#D4956A",
+        "secondary_accent_hex": "#7BA3A8",
+        "border_hex": "#E2D9C8"
+      },
+      "color_prompt_zh": "约68%奶油暖米白纸感底色，约14%深褐灰文字与柔和手绘线条，约18%低饱和雾青蓝、暖陶棕与鼠尾草绿舒适分区。",
+      "visual_direction_zh": "温暖舒适的手账插画感信息图风格，带有自然微纸纹与轻盈有机线条变化的手绘小插图、柔美色块分区与精致便签标贴，整体松弛耐看，按动态匹配的版式骨架清晰组织对比或步骤要点。",
+      "typography_feel_zh": "温和舒展的圆润无衬线或轻手写气质短标签，主副标题层级亲切清晰，留白透气。",
+      "pptx_layout_params": {
+        "margin_in": 0.65,
+        "card_alpha_pct": 94,
+        "border_width_pt": 0.9,
+        "card_bg_hex": "#FFFDF9"
+      },
+      "critic_slop_checks": [
+        "混入冰冷机械的默认软件图标或生硬商务蓝表格",
+        "退化成纯白刺眼背景配严格呆板四宫格",
+        "长段文字拥挤堆砌失去手账呼吸感"
+      ]
+    },
+    {
+      "profile_id": "ppt_corporate_refined",
+      "display_name": "现代商务提案",
+      "aliases": ["商务", "商务提案", "正式", "招商ppt", "corporate"],
+      "domain": "ppt",
+      "submode": "all",
+      "is_default": true,
+      "strong_keywords": [
+        "招商", "汇报", "复盘", "季度报告", "年度总结", "年度运营",
+        "投融资", "路演", "董事会", "客户提案", "方案书", "商业计划", "新品发布"
+      ],
+      "weak_keywords": [
+        "商务", "商业", "策略", "提案", "运营", "年度",
+        "季度", "卖点", "合作", "企业", "发布", "指标"
+      ],
+      "source_refs": [
+        {
+          "module": "domains/ppt/visual_slide_styles.json",
+          "collection": "baoyu_slide_styles_17",
+          "id": "corporate",
+          "repo": "JimLiu/baoyu-skills",
+          "file": "baoyu-slide-deck/references/styles/corporate.md",
+          "license": "MIT"
+        }
+      ],
+      "palette_roles": {
+        "bg_hex": "#F3F5F8",
+        "card_hex": "#FFFFFF",
+        "cover_panel_hex": "#162C46",
+        "title_hex": "#162C46",
+        "body_hex": "#3E4C5E",
+        "accent_hex": "#D49B27",
+        "secondary_accent_hex": "#0D9488",
+        "accent_soft_hex": "#E7F4F2",
+        "watermark_hex": "#E1E6EE",
+        "border_hex": "#DCE3EC"
+      },
+      "color_prompt_zh": "约55%明快通透的自然浅灰白与阳光暖调空间氛围，约25%沉稳深海军蓝结构与纵深阴影，约20%温润琥珀金、活力翡翠青绿与温暖木色绿植点缀，层次饱满、干净舒适且活泼高级。",
+      "visual_direction_zh": "现代高端商业摄影与空间美学大片风格，明媚自然阳光斜照、温暖木质与石材肌理、鲜活绿植与通透玻璃幕墙层次丰富，色彩饱和度舒适克制但绝不苍白；封面构图主体精彩场景偏向画面右侧，左侧相对简洁柔和以便叠加深色标题区。",
+      "typography_feel_zh": "干净利落的现代无衬线标题配沉稳正文，数字指标醒目突出，主次对比鲜明、留白有节奏。",
+      "pptx_layout_params": {
+        "margin_in": 0.68,
+        "card_alpha_pct": 100,
+        "border_width_pt": 0.75,
+        "use_secondary_accent": true,
+        "use_dark_hero_card": true,
+        "preferred_layouts": ["metrics_big_numbers", "split_image_text", "two_column_split", "bento_grid", "agenda_overview"]
+      },
+      "critic_slop_checks": [
+        "混入幼稚卡通贴纸或花哨多余装饰边框",
+        "厚重土气的金属拉丝或强浮雕特效",
+        "画面退化成几乎空白的单调纯白墙面缺乏真实场景与光影层次",
+        "整图版各页底色在深黑与纯白之间无逻辑跳变"
+      ]
+    },
+    {
+      "profile_id": "ppt_warm_vector",
+      "display_name": "轻快暖调创意插画",
+      "aliases": ["暖调", "插画", "活泼", "创意", "轻快", "vector", "vector-illustration"],
+      "domain": "ppt",
+      "submode": "all",
+      "is_default": false,
+      "strong_keywords": [
+        "品牌故事", "企划案", "烘焙", "餐饮", "文旅", "亲子",
+        "市集", "生活方式", "暖调", "插画风", "培训课程", "读书分享"
+      ],
+      "weak_keywords": [
+        "创意", "活泼", "温暖", "舒适", "春季", "美食",
+        "分享", "科普", "故事", "活动", "社区", "轻餐", "独立品牌"
+      ],
+      "source_refs": [
+        {
+          "module": "domains/ppt/visual_slide_styles.json",
+          "collection": "baoyu_slide_styles_17",
+          "id": "vector-illustration",
+          "repo": "JimLiu/baoyu-skills",
+          "file": "baoyu-slide-deck/references/styles/vector-illustration.md",
+          "license": "MIT"
+        }
+      ],
+      "palette_roles": {
+        "bg_hex": "#F5EFE4",
+        "card_hex": "#FFFDF9",
+        "cover_panel_hex": "#2B2522",
+        "title_hex": "#241E1B",
+        "body_hex": "#4A433E",
+        "accent_hex": "#E07A5F",
+        "secondary_accent_hex": "#5F9B82",
+        "accent_soft_hex": "#F2E3DA",
+        "watermark_hex": "#E6DCC9",
+        "border_hex": "#E2D7C5"
+      },
+      "color_prompt_zh": "约55%奶油暖米白微纸感底色，约20%深炭咖轮廓与层次阴影，约25%珊瑚陶土、鼠尾草绿与柔麦黄明快柔和撞色，温暖活泼有设计感。",
+      "visual_direction_zh": "温暖轻快的现代扁平矢量插画演示大片风格，奶油米白微纸纹质感，丰富生动的几何化生活场景插画与均匀清晰的深炭黑轮廓线，珊瑚陶土与鼠尾草绿色彩饱满活泼；封面主视觉生动展开于画面右侧，左侧留出柔和过渡区域。",
+      "typography_feel_zh": "清晰饱满的现代黑体标题配舒展正文，配合柔和色块角标营造轻松愉快的阅读节奏。",
+      "pptx_layout_params": {
+        "margin_in": 0.68,
+        "card_alpha_pct": 100,
+        "border_width_pt": 0.9,
+        "use_secondary_accent": true,
+        "use_dark_hero_card": true,
+        "preferred_layouts": ["split_image_text", "bento_grid", "two_column_split", "agenda_overview", "timeline_or_closing"]
+      },
+      "critic_slop_checks": [
+        "在扁平矢量画面里混入写实摄影或厚重三维立体阴影渐变",
+        "轮廓线粗细前后不一致导致整套画风割裂",
+        "插画元素铺满整页与前景文字互相抢戏"
+      ]
+    },
+    {
+      "profile_id": "ppt_blueprint_tech",
+      "display_name": "理性蓝图科技架构",
+      "aliases": ["蓝图", "科技", "架构", "工程", "blueprint", "tech"],
+      "domain": "ppt",
+      "submode": "all",
+      "is_default": false,
+      "strong_keywords": [
+        "技术架构", "系统架构", "检索架构", "系统设计", "工程方案",
+        "蓝图", "算法原理", "微服务", "接口设计", "研发路线", "知识库检索"
+      ],
+      "weak_keywords": [
+        "架构", "技术", "原理", "工程", "代码", "api",
+        "算法", "模型", "数据库", "部署", "性能", "研发"
+      ],
+      "source_refs": [
+        {
+          "module": "domains/ppt/visual_slide_styles.json",
+          "collection": "baoyu_slide_styles_17",
+          "id": "blueprint",
+          "repo": "JimLiu/baoyu-skills",
+          "file": "baoyu-slide-deck/references/styles/blueprint.md",
+          "license": "MIT"
+        }
+      ],
+      "palette_roles": {
+        "bg_hex": "#F2F5F9",
+        "card_hex": "#FFFFFF",
+        "cover_panel_hex": "#13243B",
+        "title_hex": "#142842",
+        "body_hex": "#334155",
+        "accent_hex": "#2563EB",
+        "secondary_accent_hex": "#F59E0B",
+        "accent_soft_hex": "#E6EFFD",
+        "watermark_hex": "#DCE3EE",
+        "border_hex": "#CBD5E1"
+      },
+      "color_prompt_zh": "约60%工程纸浅灰白与精密微网格，约22%板岩深灰与深海蓝立体等距结构，约18%工程蓝配浅蓝透明层次与琥珀黄关键路径节点。",
+      "visual_direction_zh": "精密理性的现代工业蓝图与等距轴测视觉大片风格，浅灰工程纸底配清晰立体模块结构、细腻机械线条与透明蓝琥珀光影节点；封面立体视觉主体偏向画面右侧，左侧简洁利落方便叠加深蓝标题区。",
+      "typography_feel_zh": "冷静规整的现代无衬线标题配清晰的章节编号与等距节奏正文，信息层级严谨。",
+      "pptx_layout_params": {
+        "margin_in": 0.68,
+        "card_alpha_pct": 100,
+        "border_width_pt": 0.75,
+        "use_secondary_accent": true,
+        "use_dark_hero_card": true,
+        "preferred_layouts": ["split_image_text", "two_column_split", "bento_grid", "metrics_big_numbers", "timeline_or_closing"]
+      },
+      "critic_slop_checks": [
+        "滑回深黑发光霓虹粒子或大脑电路板等廉价科技套路",
+        "混入手绘波浪线或随意弯曲装饰连线",
+        "辅助网格画得过深过密干扰正文阅读"
+      ]
+    }
+  ],
+  "infographic_layout_rules": [
+    {"id": "binary-comparison", "strong": ["区别", "对比", "vs", "优缺点", "二选一", "正反"], "weak": ["左右", "差异", "pk"]},
+    {"id": "comparison-matrix", "strong": ["矩阵", "横评", "参数对比", "选型表", "多维对比"], "weak": ["表格", "选型"]},
+    {"id": "periodic-table", "strong": ["元素周期", "周期表", "全图谱"], "weak": ["谱系"]},
+    {"id": "venn-diagram", "strong": ["交集", "韦恩", "重叠关系"], "weak": ["共同点", "融合"]},
+    {"id": "circular-flow", "strong": ["闭环", "循环", "飞轮", "pdca", "迭代闭环"], "weak": ["反思", "反馈", "周而复始"]},
+    {"id": "linear-progression", "strong": ["步骤", "五步", "四步", "三步", "操作指南", "线性流程"], "weak": ["流程", "顺序", "阶段"]},
+    {"id": "winding-roadmap", "strong": ["路线图", "里程碑", "发展史", "演进路线", "时间线"], "weak": ["规划", "路径", "历程"]},
+    {"id": "funnel", "strong": ["漏斗", "转化漏斗", "增长漏斗", "筛选流程"], "weak": ["转化", "留存", "复购"]},
+    {"id": "hierarchical-layers", "strong": ["层级", "分层架构", "金字塔", "五层", "四层"], "weak": ["底层", "上层", "栈"]},
+    {"id": "iceberg", "strong": ["冰山", "表面与本质", "隐性成本"], "weak": ["本质", "误区"]},
+    {"id": "bridge", "strong": ["桥梁", "跨越", "痛点到方案", "现状到目标"], "weak": ["转型", "衔接"]},
+    {"id": "structural-breakdown", "strong": ["拆解", "解剖", "结构分解", "内部构造"], "weak": ["组成", "部件", "构件"]},
+    {"id": "isometric-map", "strong": ["等距", "全景地图", "园区导览", "空间分布"], "weak": ["全景", "地图", "导览"]},
+    {"id": "tree-branching", "strong": ["决策树", "树状", "分支结构", "分类体系"], "weak": ["分类", "目录", "分支"]},
+    {"id": "hub-spoke", "strong": ["中心辐射", "核心生态", "星型架构"], "weak": ["围绕", "辐射", "生态"]},
+    {"id": "jigsaw", "strong": ["拼图", "互补模块", "协同拼块"], "weak": ["互补", "拼合"]},
+    {"id": "dashboard", "strong": ["数据看板", "仪表盘", "kpi看板"], "weak": ["看板", "指标", "仪表"]},
+    {"id": "comic-strip", "strong": ["四格", "漫画图解", "分镜科普"], "weak": ["漫画", "条漫"]},
+    {"id": "story-mountain", "strong": ["起承转合", "故事曲线", "剧情起伏"], "weak": ["故事", "高潮"]},
+    {"id": "dense-modules", "strong": ["速查表", "备忘卡", "cheatsheet", "密集速查"], "weak": ["速查", "大全"]},
+    {"id": "bento-grid", "strong": ["bento", "便当盒", "宫格总览"], "weak": ["总览", "概览", "总结"]}
+  ]
+}

@@ -125,9 +125,14 @@
     "options": ["1K", "2K"]
   },
   "enable_critic": {
-    "description": "启用出图后单次视觉质量回检（不合格最多定点重绘 1 次后直接放行；内容安全前置检查在规划阶段执行）",
+    "description": "启用出图后单次视觉质量回检（硬错最多定点重绘 1 次；审美偏离仅影子记录不触发重绘；内容安全前置检查在规划阶段执行）",
     "type": "bool",
     "default": true
+  },
+  "enable_v0_v1_compare": {
+    "description": "当硬错触发 v1 重绘后，启用多模态 VLM 随机顺序对比 v0 与 v1 硬错数量择优（平局保留 v0，超时降级 v1；整图版 PPT 逐页自动关闭，默认关闭可按需开启）",
+    "type": "bool",
+    "default": false
   },
   "enable_color_rules": {
     "description": "启用内置 10 仓蒸馏 visual_kb 色彩与构图增强（含用户显式光影/颜色自动退让）",

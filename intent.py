@@ -17,6 +17,20 @@ PPT_REST_RE = re.compile(r"^生成ppt(?=$|[\s:：,，])(.*)$", re.IGNORECASE | r
 RES_RE = re.compile(r"^(1K|2K)$", re.IGNORECASE)
 AR_RE = re.compile(r"^(1:1|3:4|4:3|9:16|16:9)$")
 PAGE_COUNT_RE = re.compile(r"(\d{1,2})\s*页")
+STYLE_HINT_RE = re.compile(
+    r"(?:^|[\s,，;；])风格\s*[:：]\s*([A-Za-z0-9_\-\u4e00-\u9fff]{1,28})",
+    re.IGNORECASE,
+)
+
+
+def _extract_style_hint(text: str) -> tuple[str | None, str]:
+    m = STYLE_HINT_RE.search(text or "")
+    if not m:
+        return None, (text or "").strip()
+    hint = m.group(1).strip()
+    cleaned = (text[: m.start()] + " " + text[m.end() :]).strip()
+    cleaned = re.sub(r"\s+", " ", cleaned)
+    return hint, cleaned
 
 POSTER_MODIFIERS = {"海报", "信息图", "封面", "图解", "poster"}
 ANIME_MODIFIERS = {"动漫", "二次元", "插画", "q版", "Q版", "anime"}
@@ -33,6 +47,7 @@ class ParsedIntent:
     ppt_pages: int | None = None
     resolution: str | None = None
     aspect_ratio: str | None = None
+    style_hint: str | None = None
 
 
 def parse_intent(raw_text: str) -> ParsedIntent | None:
@@ -51,6 +66,7 @@ def parse_intent(raw_text: str) -> ParsedIntent | None:
     category_hint: str | None = None
     resolution: str | None = None
     aspect_ratio: str | None = None
+    style_hint: str | None = None
 
     tokens_consumed = 0
     while tokens_consumed < 3 and rest:
@@ -91,6 +107,7 @@ def parse_intent(raw_text: str) -> ParsedIntent | None:
         break
 
     rest = rest.strip()
+    style_hint, rest = _extract_style_hint(rest)
     if not rest:
         return None
 
@@ -105,6 +122,7 @@ def parse_intent(raw_text: str) -> ParsedIntent | None:
         editable_poster=editable_poster,
         resolution=resolution,
         aspect_ratio=aspect_ratio,
+        style_hint=style_hint,
     )
 
 
@@ -115,6 +133,7 @@ def parse_ppt_command_rest(rest_text: str) -> ParsedIntent | None:
     if not m:
         return None
     body = m.group(1).lstrip(" \t\r\n:：,，").strip()
+    style_hint, body = _extract_style_hint(body)
     if not body:
         return ParsedIntent(kind="ppt_help")
 
@@ -136,4 +155,5 @@ def parse_ppt_command_rest(rest_text: str) -> ParsedIntent | None:
         ppt_mode=ppt_mode,
         ppt_pages=pages,
         aspect_ratio="16:9",
+        style_hint=style_hint,
     )
