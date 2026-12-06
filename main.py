@@ -242,7 +242,7 @@ class ImageHarnessFilter(filter.CustomFilter):
 @register(
     PLUGIN_NAME,
     "ominilin-cmyk",
-    "设计级多厂商 AstrBot 生图、双引擎 GIF 动图与可编辑 PPTX 工坊（10 仓视觉知识库、可编辑海报/PPTX、二次元锁脸、单次回检、OpenAI Images 2.6 原生 GIF、ChatGPT 订阅生图与多厂商混搭）",
+    "面向不想部署本地模型用户的 AstrBot 云端生图、双引擎 GIF 与可编辑 PPTX 初稿插件（10 仓视觉知识库、可编辑海报/PPTX、参考图精改、单次回检、OpenAI Images 2.6 原生 GIF、ChatGPT 订阅与多厂商混搭）",
     "2.2.0",
     PLUGIN_REPO,
 )
