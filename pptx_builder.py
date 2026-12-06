@@ -16,7 +16,6 @@ v2.2.0 视觉升级（零外部依赖，100% 原生可编辑）：
 
 from __future__ import annotations
 
-import logging
 import math
 import re
 from pathlib import Path
@@ -31,7 +30,14 @@ from pptx.oxml import parse_xml
 from pptx.oxml.ns import nsdecls
 from pptx.util import Inches, Pt
 
-logger = logging.getLogger(__name__)
+try:
+    from astrbot.api import logger
+except ImportError:  # pragma: no cover - 仅脱离 AstrBot 独立离线调用时兜底
+    class _NullLogger:
+        def warning(self, msg: str, *args: Any, **kwargs: Any) -> None:
+            pass
+
+    logger = _NullLogger()  # type: ignore[assignment]
 
 FONT_NAME = "Microsoft YaHei"
 
