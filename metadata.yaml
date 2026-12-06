@@ -1,8 +1,8 @@
 name: astrbot_plugin_image_studio
 display_name: 精画工坊 (Image Studio)
-desc: 面向不想部署本地模型/显卡/ComfyUI 用户的 AstrBot 云端生图、双引擎 GIF 与可编辑 PPTX 初稿插件（v2.2.1）：内置 10 仓宽松协议视觉知识库（686 套原仓色板 + 7 套 MIT 风格档案 + 21 种信息图版式），支持常规生图/海报/信息图/参考图精改、OpenAI Images 2.6 原生 GIF API 与 Codex CLI 沙箱双引擎 GIF、「可编辑」单页海报与「@机器人 生成PPT」多页可编辑 .pptx 初稿、影子分级单次回检，并支持 ChatGPT 订阅（Codex CLI）与 DeepSeek / Gemini / 阿里云百炼 / OpenAI 自由混搭。
+desc: 面向不想部署本地模型/显卡/ComfyUI 用户的 AstrBot 云端生图、双引擎 GIF 与可编辑 PPTX 初稿插件（v2.2.2）：内置 10 仓宽松协议视觉知识库（686 套原仓色板 + 7 套 MIT 风格档案 + 21 种信息图版式），支持常规生图/海报/信息图/参考图精改、OpenAI Images 2.6 原生 GIF API 与 Codex CLI 沙箱双引擎 GIF、「可编辑」单页海报与「@机器人 生成PPT」多页可编辑 .pptx 初稿、影子分级单次回检，并支持 ChatGPT 订阅（Codex CLI）与 DeepSeek / Gemini / 阿里云百炼 / OpenAI 自由混搭。
 author: ominilin-cmyk
-version: 2.2.1
+version: 2.2.2
 repo: https://github.com/ominilin-cmyk/astrbot-image-studio
 support_platforms:
   - qq_official
