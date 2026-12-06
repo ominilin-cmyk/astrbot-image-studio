@@ -273,7 +273,7 @@ def _load_kb_router(kb_root: Path):
 class HarnessRequest:
     prompt: str
     mode: str = "generate"                 # "generate" | "edit" | "ppt"
-    category_hint: str | None = None       # None | "poster" | "anime" | "ppt"
+    category_hint: str | None = None       # None | "poster" | "anime" | "ppt" | "general"
     editable_poster: bool = False          # True -> 单页可编辑海报 .pptx
     ppt_mode: str = "editable_pptx"        # "editable_pptx" | "visual_slide_pptx"
     ppt_pages: int | None = None
@@ -340,6 +340,8 @@ class ImageHarnessEngine:
             return req.aspect_ratio
         if domain in ("ppt", "anime"):
             return "16:9"
+        if domain == "general":
+            return "1:1"
         return "3:4"
 
     def _palette_prompt_text(self, activation: dict[str, Any], enable_color_rules: bool) -> str:
@@ -492,6 +494,33 @@ class ImageHarnessEngine:
                 "输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", \"anchor_summary\": \"...\", \"final_image_prompt\": \"...\", \"expected_visible_texts\": []}"
             )
 
+        if domain == "general" and not has_refs:
+            explicit_style = str(activation.get("explicit_style_requested") or "").strip()
+            style_line = (
+                f"2. 【用户指定风格】：用户显式指定了风格「{explicit_style}」，请严格按该风格表现画面。\n"
+                if explicit_style
+                else (
+                    "2. 【画风与媒介忠实原意】：若用户原话指定了画风或媒介（如写实摄影、水彩、油画、3D动画、像素风、手办、黏土等），严格按原话执行；"
+                    "若用户未指定，请顺应题材选择最自然讨喜的生动画面表现（如自然光影插画、电影感CG或生动写实摄影），"
+                    "严禁擅自把活生生的角色或动物硬改成“陶偶/树脂手办/静物摆件”或大面积留白的商业广告。\n"
+                )
+            )
+            return (
+                "你是通用视觉提示词规划专家。用户本次是一次普通日常生图请求（不是海报、不是信息图、不是PPT）。"
+                "必须严格遵循以下原则输出 JSON（严禁写入任何井号色号）：\n"
+                "1. 【用户原话最高优先级】：忠实完整地落地用户提到的所有主体、外貌体型、姿态表情、相对位置与互动关系，"
+                "去掉“生成一个/画一张/帮我画”等元指令词，补全自然协调的场景背景、环境光影与镜头景别，使画面饱满生动。\n"
+                f"{style_line}"
+                "3. 【严禁擅自改成海报或编造文字】：除非用户原话明确要求在画面中出现指定文字（如招牌、标语、对话气泡、书名等），"
+                "否则**严禁**做成海报/封面/杂志排版版面，**严禁**编造主标题、副标题、落款、标签或大面积纯白留白排版区；"
+                "此时 `expected_visible_texts` 必须为空数组 `[]`，并在提示词末尾自然说明“完整纯视觉画面，无任何文字、标题、标签或水印”。\n"
+                "4. 【自然色彩与光影】：按题材本身最真实、丰富、舒适的色彩搭配来描绘，不要把原本鲜活的角色强行压成单调黑白灰或白底暖金。\n"
+                f"5. {palette_text}\n"
+                "6. 【结构防穿帮】：确保人物/动物/生物的肢体、手指、腿脚、五官数量与透视结构自然准确，多主体并排时轮廓清晰不融合。\n"
+                "7. 【安全检查】：若涉及暴力、色情或极端违法内容，设 safety_blocked=true。\n\n"
+                "输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", \"final_image_prompt\": \"...\", \"expected_visible_texts\": []}"
+            )
+
         tpls = dp.get("matched_templates") or []
         extra_layout = dp.get("recommended_infographic_layout")
         layout_guidance = dp.get("layout_guidance") or []
@@ -547,11 +576,18 @@ class ImageHarnessEngine:
             focus = "【参考图对比硬错核验】：对照第一张原参考图与第二张生成图，检查：1）用户要求修改的部分是否到位；2）参考图人物五官/发型/服饰或主体结构是否走样；3）有无手部/肢体/文字穿帮。"
         elif domain == "anime":
             focus = "【动漫硬错核验】：1）刀剑/武器数量与手部握持是否穿帮；2）是否保持近景大透视动态张力；3）是否保留用户指定的光影色调。"
+        elif domain == "general":
+            focus = (
+                "【通用纯图硬错核验】：1）核对用户原话要求的主体、体型特征、数量与位置关系是否完整准确；"
+                "2）若预期可见文字为空（`[]`），检查画面是否被误画成带主标题/副标题/落款/边框的海报排版或出现多余文字/水印（若是则算硬错）；"
+                "若用户明确要求了文字，核对文字清晰无错漏；"
+                "3）检查有无明显的肢体/腿脚/手指/五官畸变穿帮，以及是否误印井号色号或元词。"
+            )
         else:
             focus = "【海报/信息图硬错核验】：1）中英文文字是否清晰准确无乱码/错别字/漏字；2）是否误印了井号色号或“做一张/高级感”元词；3）是否把举办地址错画成大门实景照；4）文字对比度是否清晰可读。"
 
         taste_block = ""
-        if shadow_taste and domain != "anime" and not has_refs:
+        if shadow_taste and domain not in ("anime", "general") and profile and not has_refs:
             p_name = profile.get("display_name") or "当前风格"
             taste_block = (
                 f"\n- 【影子记录项（仅统计不触发重绘）】：对照选定风格「{p_name}」检查是否出现风格偏离或专属俗套"
@@ -597,7 +633,7 @@ class ImageHarnessEngine:
         mode_note = (
             "本任务要求纯视觉无字底图：任何中文、英文字母、数字、Logo文字或伪文字涂鸦都算硬错。"
             if text_free
-            else "硬错仅限：错别字/乱码/漏字、误印井号色号或元词、手部/肢体/武器穿帮、参考图人物/主体走样、文字糊到不可读。"
+            else "硬错仅限：错别字/乱码/漏字、预期可见文字为空却擅自出现海报标题或多余文字水印、误印井号色号或元词、手部/肢体/武器穿帮、参考图人物/主体走样、文字糊到不可读。"
         )
         sys_p = (
             "你是双图硬错对比裁判。请勿按主观喜好评判“哪张更好看”，只需客观、分别列出图 A 与图 B 存在的真实硬性缺陷清单。"
@@ -1075,7 +1111,9 @@ class ImageHarnessEngine:
 
         has_refs = bool(clean_refs)
         t_act = time.perf_counter()
-        domain_override = req.category_hint if req.category_hint in ("poster", "anime", "ppt") else None
+        domain_override = req.category_hint if req.category_hint in ("poster", "anime", "ppt", "general") else None
+        if req.editable_poster and domain_override is None:
+            domain_override = "poster"
         activation = self.kb_router.match_and_activate(
             clean_prompt,
             has_reference_image=has_refs,
@@ -1165,7 +1203,7 @@ class ImageHarnessEngine:
             job_dir=job_dir, tag="img", prompt=final_prompt, user_prompt=clean_prompt,
             aspect_ratio=aspect_ratio, resolution=req.resolution,
             activation=activation, clean_refs=clean_refs, expected_texts=expected_texts, text_free=False,
-            enable_critic=req.enable_critic, shadow_taste=True,
+            enable_critic=req.enable_critic, shadow_taste=(domain not in ("anime", "general")),
             enable_compare=req.enable_v0_v1_compare,
             max_refinements=req.max_refinements, timings=timings,
         )

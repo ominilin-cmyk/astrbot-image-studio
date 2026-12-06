@@ -836,6 +836,90 @@ class TestImageStudioSuite(unittest.TestCase):
                 self.assertEqual(ds_ok.vlm.api_key, "ds-only")
                 self.assertEqual(ds_ok.image.api_key, "qwen-only")
 
+    def test_codex_sub_image_failure_summary_and_redaction(self):
+        from astrbot_plugin_image_studio.codex_sub_image import _collect_generated_bytes
+
+        tid = "01a235ec-45fa-74d3-83a6-0da50f443917"
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+
+            raw_policy = "\n".join(
+                json.dumps(x, ensure_ascii=False)
+                for x in (
+                    {"type": "thread.started", "thread_id": tid},
+                    {"type": "item.completed", "item": {"id": "r1", "type": "reasoning", "text": "SECRET_REASONING_SHOULD_NOT_APPEAR"}},
+                    {"type": "item.completed", "item": {"id": "m1", "type": "agent_message", "text": "Sorry, I cannot generate images of copyrighted characters."}},
+                    {"type": "turn.completed"},
+                )
+            )
+            with self.assertRaises(ProviderAPIError) as ctx_p:
+                _collect_generated_bytes(home, raw_policy, 0)
+            msg_p = str(ctx_p.exception)
+            self.assertIn("Codex 订阅任务未产出图片目录，未自动重试。", msg_p)
+            self.assertIn("hint=likely_policy_or_copyright", msg_p)
+            self.assertIn("img_tool=0", msg_p)
+            self.assertNotIn("SECRET_REASONING_SHOULD_NOT_APPEAR", msg_p)
+
+            long_b64 = "A" * 140
+            raw_redact = "\n".join(
+                json.dumps(x, ensure_ascii=False)
+                for x in (
+                    {"type": "thread.started", "thread_id": tid},
+                    {
+                        "type": "item.completed",
+                        "item": {
+                            "id": "m2",
+                            "type": "agent_message",
+                            "text": (
+                                f"Bearer tok_1234567890abcd sk-demo1234567890abcdef "
+                                f"https://relay.example.invalid/v1?key=xyz "
+                                f"C:\\Users\\demo\\private\\secret.png /home/demo/token.txt "
+                                f"alice@example.com {long_b64}"
+                            ),
+                        },
+                    },
+                )
+            )
+            with self.assertRaises(ProviderAPIError) as ctx_r:
+                _collect_generated_bytes(home, raw_redact, 0)
+            msg_r = str(ctx_r.exception)
+            for forbidden in (
+                "tok_1234567890abcd",
+                "sk-demo1234567890abcdef",
+                "relay.example.invalid",
+                "secret.png",
+                "token.txt",
+                "alice@example.com",
+                long_b64,
+            ):
+                self.assertNotIn(forbidden, msg_r)
+            for marker in ("[REDACTED]", "[REDACTED_KEY]", "[URL]", "[PATH]", "[EMAIL]", "[REDACTED_BLOB]"):
+                self.assertIn(marker, msg_r)
+
+            raw_429 = "\n".join(
+                json.dumps(x, ensure_ascii=False)
+                for x in (
+                    {"type": "thread.started", "thread_id": tid},
+                    {"type": "turn.failed", "error": {"message": "HTTP 429 rate limit exceeded"}},
+                )
+            )
+            with self.assertRaises(ProviderAPIError) as ctx_429:
+                _collect_generated_bytes(home, raw_429, 0)
+            self.assertIn("hint=likely_rate_limit", str(ctx_429.exception))
+
+            raw_tool = "\n".join(
+                json.dumps(x, ensure_ascii=False)
+                for x in (
+                    {"type": "thread.started", "thread_id": tid},
+                    {"type": "item.completed", "item": {"id": "img1", "type": "image_generation_call", "status": "failed"}},
+                    {"type": "turn.completed"},
+                )
+            )
+            with self.assertRaises(ProviderAPIError) as ctx_t:
+                _collect_generated_bytes(home, raw_tool, 0)
+            self.assertIn("hint=tool_called_no_file", str(ctx_t.exception))
+            self.assertIn("img_tool=1", str(ctx_t.exception))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

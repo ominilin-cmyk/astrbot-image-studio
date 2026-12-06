@@ -444,6 +444,75 @@ class TestTasteV21(unittest.TestCase):
         kb_code = (KB_ROOT / "kb_router.py").read_text(encoding="utf-8")
         self.assertNotIn("zhongguo-traditional-colors", kb_code)
 
+    def test_general_route_planner_and_critic_no_poster_hijack(self) -> None:
+        # 1. 普通角色/动物图默认进 general，不套商业档案、不乱套色板
+        g1 = kb_router.match_and_activate("生成一个胖胖的蜘蛛 旁边是胖胖的小丑", has_reference_image=False)
+        self.assertEqual(g1["domain"], "general")
+        self.assertIsNone(g1["style_profile"])
+        self.assertEqual(g1["style_selection_reason"], "skipped_general_freeform")
+        self.assertEqual(g1["color_policy"], "none_matched_keep_user_brief_clean")
+        self.assertEqual(g1["color_priority_tier"], 0)
+        self.assertEqual(g1["selected_palettes"], [])
+        self.assertEqual(g1["domain_payload"]["matched_templates"], [])
+
+        # 2. Tier 1 显色与 Tier 2 点名 MIT 色板（ghibli）正常生效
+        g_t1 = kb_router.match_and_activate("暮色雨夜的空旷街道，一只黑猫蹲在路灯下")
+        self.assertEqual(g_t1["domain"], "general")
+        self.assertEqual(g_t1["color_policy"], "user_explicit_color_or_lighting_wins")
+        self.assertEqual(g_t1["color_priority_tier"], 1)
+
+        g_t2 = kb_router.match_and_activate("吉卜力配色 夏日乡间小路上的白色小狗")
+        self.assertEqual(g_t2["domain"], "general")
+        self.assertEqual(g_t2["color_policy"], "woken_extended_or_primary_matched")
+        self.assertEqual(g_t2["color_priority_tier"], 2)
+        self.assertTrue(any("ghibli" in p["source_repo"] for p in g_t2["selected_palettes"]))
+
+        # 3. 自由画风 风格:水彩 / 风格:插画 保持 general，不误切 ppt 或 poster
+        g_wc = kb_router.match_and_activate("风格:水彩 一只橘猫趴在窗台打盹")
+        self.assertEqual(g_wc["domain"], "general")
+        self.assertIsNone(g_wc["style_profile"])
+        self.assertEqual(g_wc["explicit_style_requested"], "水彩")
+
+        g_ill = kb_router.match_and_activate("风格:插画 森林里的木屋")
+        self.assertEqual(g_ill["domain"], "general")
+        self.assertIsNone(g_ill["style_profile"])
+
+        # 4. 显式点名商业档案或排版词切入 poster
+        p_silk = kb_router.match_and_activate("风格:丝网印 夏日咖啡馆")
+        self.assertEqual(p_silk["domain"], "poster")
+        self.assertEqual(p_silk["style_profile"]["profile_id"], "poster_vibrant_print")
+
+        p_journal = kb_router.match_and_activate("风格:手账 周末咖啡冲煮笔记")
+        self.assertEqual(p_journal["domain"], "poster")
+        self.assertEqual(p_journal["style_profile"]["profile_id"], "infographic_morandi_journal")
+
+        self.assertEqual(kb_router.match_and_activate("手冲咖啡与意式浓缩对比图")["domain"], "poster")
+        self.assertEqual(kb_router.match_and_activate("秋季音乐会邀请函")["domain"], "poster")
+
+        # 5. 默认画幅、Planner/Critic 提示词与 editable_poster 兜底
+        engine = ImageHarnessEngine(client=None, jobs_root=Path(tempfile.gettempdir()))  # type: ignore[arg-type]
+        self.assertEqual(engine._infer_aspect_ratio(HarnessRequest(prompt="一只胖橘猫"), "general"), "1:1")
+        self.assertEqual(engine._infer_aspect_ratio(HarnessRequest(prompt="秋季音乐节海报"), "poster"), "3:4")
+        self.assertEqual(engine._infer_aspect_ratio(HarnessRequest(prompt="动漫少女"), "anime"), "16:9")
+
+        sys_p = engine._build_image_planner_sys(g1, has_refs=False, enable_color_rules=True, editable_poster=False)
+        self.assertIn("通用视觉提示词规划专家", sys_p)
+        self.assertIn("严禁擅自改成海报或编造文字", sys_p)
+        self.assertNotIn("【海报结构与落款】", sys_p)
+
+        sys_wc = engine._build_image_planner_sys(g_wc, has_refs=False, enable_color_rules=True, editable_poster=False)
+        self.assertIn("水彩", sys_wc)
+
+        critic_p = engine._build_image_critic_sys(g1, has_refs=False, text_free=False, shadow_taste=True)
+        self.assertIn("【通用纯图硬错核验】", critic_p)
+        self.assertNotIn("【影子记录项", critic_p)
+
+        req_ed = HarnessRequest(prompt="一只胖橘猫", editable_poster=True)
+        dom_ov = req_ed.category_hint if req_ed.category_hint in ("poster", "anime", "ppt", "general") else None
+        if req_ed.editable_poster and dom_ov is None:
+            dom_ov = "poster"
+        self.assertEqual(kb_router.match_and_activate(req_ed.prompt, domain_override=dom_ov)["domain"], "poster")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

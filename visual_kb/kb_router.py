@@ -23,7 +23,13 @@ KB_ROOT = Path(__file__).resolve().parent
 DOMAIN_TRIGGERS: dict[str, tuple[str, ...]] = {
     "ppt": ("pptx", "ppt", "幻灯片", "演示文稿", "路演", "deck", "slides", "汇报", "方案书", "演讲"),
     "anime": ("二次元", "动漫", "动画", "漫画", "日系", "立绘", "番剧", "赛璐璐", "厚涂", "anime", "manga", "comic", "chibi"),
-    "poster": ("海报", "招商", "促销", "活动", "宣传", "封面", "小红书", "信息图", "长图", "banner", "poster", "infographic", "brand"),
+    "poster": (
+        "海报", "招商", "促销", "活动", "宣传", "封面", "小红书", "信息图", "长图",
+        "banner", "poster", "infographic", "brand",
+        "公告", "邀请函", "招新", "招募", "发布会", "交流会", "传单", "展板", "易拉宝",
+        "主视觉", "kv", "广告", "菜单", "价目表", "名片", "logo", "品牌", "包装设计",
+        "电商主图", "详情页", "横幅", "头图", "手账", "知识卡片", "科普图", "flyer", "brochure",
+    ),
 }
 
 INFOGRAPHIC_MARKERS: tuple[str, ...] = (
@@ -182,6 +188,8 @@ def _select_style_profile(
     """强/弱词去重打分选风格档案；平票或低于阈值回退默认档；动漫与带参考图改图不强套商业档案。"""
     if domain == "anime" or has_reference_image:
         return None, {}, "skipped_anime_or_reference_protection"
+    if domain == "general":
+        return None, {}, "skipped_general_freeform"
 
     cfg_path = KB_ROOT / "core/style_profiles.json"
     if not cfg_path.is_file():
@@ -198,6 +206,22 @@ def _select_style_profile(
     explicit_matched = _resolve_profile_by_hint(all_profiles, explicit_hint, domain)
     if explicit_matched is not None:
         return explicit_matched, {explicit_matched["profile_id"]: 99}, f"explicit_style_hint:{explicit_hint}"
+
+    if domain == "general":
+        return {
+            "activated_modules": [],
+            "matched_templates": [],
+            "qa_checklist": [
+                "主体角色/物体与用户原话一致，造型比例、表情神态与互动关系自然完整",
+                "画面纯视觉呈现：未擅自添加用户未要求的海报标题、副标题、落款、边框或伪文字水印",
+                "构图饱满协调、光影色彩自然贴合题材，无明显肢体/结构/手指/数量穿帮",
+            ],
+            "single_retry_fix_directions": [
+                "若出现用户未要求的海报排版或多余文字：移除所有标题/落款/大面积空白排版区，恢复完整纯视觉画面",
+                "若主体特征、数量或肢体结构有穿帮：明确各主体位置、比例与关键部位数量并保持独立清晰轮廓",
+                "若画面偏素或脱离原意：还原题材本身应有的自然色彩、环境氛围与材质光影",
+            ],
+        }
 
     if domain == "poster":
         submode = "infographic" if is_infographic else "poster"
@@ -243,7 +267,9 @@ def _classify_domain(prompt_lower: str) -> str:
         return "ppt"
     if scores["anime"] > 0:
         return "anime"
-    return "poster"
+    if scores["poster"] > 0 or _is_infographic_prompt(prompt_lower):
+        return "poster"
+    return "general"
 
 
 def _detect_pptx_submode(prompt_lower: str, pptx_mode: str) -> str:
@@ -356,6 +382,22 @@ def _select_templates_for_domain(
     style_profile: dict[str, Any] | None,
 ) -> dict[str, Any]:
     tokens = _expand_query_tokens(prompt_lower)
+
+    if domain == "general":
+        return {
+            "activated_modules": [],
+            "matched_templates": [],
+            "qa_checklist": [
+                "主体角色/物体与用户原话一致，造型比例、表情神态与互动关系自然完整",
+                "画面纯视觉呈现：未擅自添加用户未要求的海报标题、副标题、落款、边框或伪文字水印",
+                "构图饱满协调、光影色彩自然贴合题材，无明显肢体/结构/手指/数量穿帮",
+            ],
+            "single_retry_fix_directions": [
+                "若出现用户未要求的海报排版或多余文字：移除所有标题/落款/大面积空白排版区，恢复完整纯视觉画面",
+                "若主体特征、数量或肢体结构有穿帮：明确各主体位置、比例与关键部位数量并保持独立清晰轮廓",
+                "若画面偏素或脱离原意：还原题材本身应有的自然色彩、环境氛围与材质光影",
+            ],
+        }
 
     if domain == "poster":
         styles_mod = _load_json_cached("domains/poster/styles_and_templates.json")
@@ -595,7 +637,7 @@ def _select_palettes(
         for e in idx:
             if e["source_repo"] not in named_repos:
                 continue
-            if domain not in e["allowed_domains"]:
+            if domain != "general" and domain not in e["allowed_domains"]:
                 continue
             if len(fallback_entries) < 2:
                 fallback_entries.append(e)
@@ -623,6 +665,8 @@ def _select_palettes(
             return "style_profile_palette", [], 3
 
     # 无风格档案时的常规 primary 池兜底
+    if domain == "general":
+        return "none_matched_keep_user_brief_clean", [], 0
     candidates = []
     for e in idx:
         if domain not in e["allowed_domains"]:
@@ -675,12 +719,23 @@ def match_and_activate(
     prompt_clean = (prompt_no_style or prompt).strip()
     prompt_lower = prompt_clean.lower()
 
-    if domain_override in ("poster", "anime", "ppt"):
+    hint_is_infographic = False
+    if domain_override in ("poster", "anime", "ppt", "general"):
         domain = domain_override
     else:
         domain = _classify_domain(prompt_lower)
+        if domain == "general" and effective_hint:
+            cfg_path = KB_ROOT / "core/style_profiles.json"
+            if cfg_path.is_file():
+                cfg = _load_json_cached("core/style_profiles.json")
+                poster_profiles = [p for p in (cfg.get("profiles") or []) if p.get("domain") == "poster"]
+                matched_hint = _resolve_profile_by_hint(poster_profiles, effective_hint, "poster")
+                if matched_hint is not None:
+                    domain = "poster"
+                    if matched_hint.get("submode") == "infographic":
+                        hint_is_infographic = True
     pptx_submode = _detect_pptx_submode(prompt_lower, pptx_mode) if domain == "ppt" else ""
-    is_infographic = domain == "poster" and _is_infographic_prompt(prompt_lower)
+    is_infographic = domain == "poster" and (_is_infographic_prompt(prompt_lower) or hint_is_infographic)
 
     sem = _load_json_cached("core/semantic_understanding.json")
     qa_core = _load_json_cached("core/qa_gate_and_single_retry.json")
@@ -715,6 +770,8 @@ def match_and_activate(
         )
     elif has_reference_image:
         reinforcement_mode = "preserve_reference_subject_and_style"
+    elif domain == "general":
+        reinforcement_mode = "natural_brief_enhancement"
     else:
         reinforcement_mode = "structured_brief_enhancement"
 

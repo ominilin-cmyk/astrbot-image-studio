@@ -16,6 +16,7 @@ import asyncio
 import io
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -193,33 +194,208 @@ def _verify_regular_file(path: Path, root: Path) -> None:
         raise ProviderAPIError("订阅成图文件校验无效。")
 
 
-def _collect_generated_bytes(home: Path, raw_events: str, started_ns: int) -> tuple[bytes, str]:
-    events = []
-    for line in raw_events.splitlines():
+_REDACT_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=\s]+", re.IGNORECASE), "[REDACTED_BLOB]"),
+    (re.compile(r"\bBearer\s+[A-Za-z0-9._\-]{8,}", re.IGNORECASE), "Bearer [REDACTED]"),
+    (re.compile(r"\b(?:sk|AQ|AIza|ghp|gho|xoxb|rk|pk)[A-Za-z0-9._\-]{12,}\b"), "[REDACTED_KEY]"),
+    (re.compile(r"https?://[^\s\"'<>|]+", re.IGNORECASE), "[URL]"),
+    (re.compile(r"[A-Za-z]:[\\/][^\s\"'<>|]+"), "[PATH]"),
+    (re.compile(r"/(?:Users|home|mnt|root|var|etc|tmp)/[^\s\"'<>|]+"), "[PATH]"),
+    (re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"), "[EMAIL]"),
+    (re.compile(r"[A-Za-z0-9+/=]{120,}"), "[REDACTED_BLOB]"),
+)
+
+_POLICY_KEYWORDS: tuple[str, ...] = (
+    "copyright", "intellectual property", "trademark", "content policy",
+    "safety policy", "usage policy", "policy", "cannot generate", "can't generate",
+    "unable to generate", "not allowed", "版权", "知识产权", "内容政策",
+    "安全政策", "无法生成", "不能生成", "受保护", "违规", "拒绝",
+)
+_RATE_LIMIT_KEYWORDS: tuple[str, ...] = (
+    "429", "rate limit", "usage limit", "quota", "too many requests",
+    "limit exceeded", "额度", "限流", "上限",
+)
+_AUTH_KEYWORDS: tuple[str, ...] = (
+    "401", "403", "unauthorized", "authentication", "not logged in",
+    "login", "expired", "登录",
+)
+_NETWORK_KEYWORDS: tuple[str, ...] = (
+    "timeout", "timed out", "connection", "network", "502", "503", "504",
+    "service unavailable", "超时", "网络",
+)
+
+
+def _sanitize_log_snippet(text: str, max_chars: int = 220) -> str:
+    cleaned = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not cleaned:
+        return ""
+    for pat, repl in _REDACT_PATTERNS:
+        cleaned = pat.sub(repl, cleaned)
+    if len(cleaned) > max_chars:
+        return cleaned[:max_chars].rstrip() + "…"
+    return cleaned
+
+
+def _parse_jsonl_events(raw_events: str) -> list[dict[str, object]]:
+    events: list[dict[str, object]] = []
+    for line in (raw_events or "").splitlines():
         try:
             obj = json.loads(line)
             if isinstance(obj, dict):
                 events.append(obj)
         except ValueError:
             pass
+    return events
+
+
+def _extract_item_text(item: dict[str, object]) -> str:
+    parts: list[str] = []
+    txt = item.get("text")
+    if isinstance(txt, str) and txt.strip():
+        parts.append(txt.strip())
+    msg = item.get("message")
+    if isinstance(msg, str) and msg.strip():
+        parts.append(msg.strip())
+    content = item.get("content")
+    if isinstance(content, list):
+        for block in content:
+            if isinstance(block, dict):
+                for key in ("text", "output_text"):
+                    val = block.get(key)
+                    if isinstance(val, str) and val.strip():
+                        parts.append(val.strip())
+    return " ".join(parts).strip()
+
+
+def _classify_codex_failure(text: str, *, img_tool_count: int) -> str:
+    lower = (text or "").lower()
+    if any(k in lower for k in _POLICY_KEYWORDS):
+        return "likely_policy_or_copyright"
+    if any(k in lower for k in _RATE_LIMIT_KEYWORDS):
+        return "likely_rate_limit"
+    if any(k in lower for k in _AUTH_KEYWORDS):
+        return "likely_auth"
+    if any(k in lower for k in _NETWORK_KEYWORDS):
+        return "likely_network_or_upstream"
+    if img_tool_count > 0:
+        return "tool_called_no_file"
+    return "no_image_tool_call"
+
+
+def _summarize_codex_events(
+    events: list[dict[str, object]],
+    *,
+    stderr_text: str = "",
+    rc: int | None = None,
+    image_count: int | None = None,
+) -> str:
+    event_labels: list[str] = []
+    img_tool_ids: set[str] = set()
+    img_tool_anon_count = 0
+    img_statuses: list[str] = []
+    msgs: list[str] = []
+
+    for e in events:
+        etype = str(e.get("type") or "").strip()
+        item = e.get("item") if isinstance(e.get("item"), dict) else None
+        itype = str(item.get("type") or "").strip() if item else ""
+        label = f"{etype}:{itype}" if (etype and itype) else etype
+        if label and (not event_labels or event_labels[-1] != label) and len(event_labels) < 8:
+            event_labels.append(label)
+
+        if item and "image" in itype.lower():
+            iid = str(item.get("id") or "").strip()
+            if iid:
+                img_tool_ids.add(iid)
+            elif etype in ("item.completed", "item.started"):
+                img_tool_anon_count += 1
+            st = str(item.get("status") or "").strip()
+            if st and st not in img_statuses:
+                img_statuses.append(st)
+
+        if etype == "error":
+            em = e.get("message")
+            if not em and isinstance(e.get("error"), dict):
+                em = e["error"].get("message")
+            if isinstance(em, str) and em.strip():
+                msgs.append(em.strip())
+        elif etype == "turn.failed":
+            err_obj = e.get("error") if isinstance(e.get("error"), dict) else {}
+            em = err_obj.get("message") or e.get("message")
+            if isinstance(em, str) and em.strip():
+                msgs.append(em.strip())
+        elif etype == "item.completed" and item:
+            if itype.lower() in ("agent_message", "message", "error"):
+                extracted = _extract_item_text(item)
+                if extracted:
+                    msgs.append(extracted)
+
+    img_tool_count = len(img_tool_ids) + img_tool_anon_count
+    if not msgs and (stderr_text or "").strip():
+        tail_lines = [ln.strip() for ln in stderr_text.splitlines() if ln.strip()][-2:]
+        if tail_lines:
+            msgs.append(" | ".join(tail_lines))
+
+    raw_msg = " | ".join(msgs).strip()
+    if not event_labels and not raw_msg and rc is None and image_count is None:
+        return ""
+
+    hint = _classify_codex_failure(raw_msg, img_tool_count=img_tool_count)
+    clean_msg = _sanitize_log_snippet(raw_msg, max_chars=220)
+
+    parts = [f"hint={hint}"]
+    if rc is not None and rc != 0:
+        parts.append(f"rc={rc}")
+    parts.append(f"img_tool={img_tool_count}")
+    if img_statuses:
+        parts.append(f"img_status={','.join(img_statuses[:3])}")
+    if image_count is not None:
+        parts.append(f"images={image_count}")
+    if event_labels:
+        parts.append(f"events={','.join(event_labels)}")
+    if clean_msg:
+        parts.append(f'msg="{clean_msg}"')
+    return "[" + "; ".join(parts) + "]"
+
+
+def _collect_generated_bytes(
+    home: Path,
+    raw_events: str,
+    started_ns: int,
+    *,
+    stderr_text: str = "",
+) -> tuple[bytes, str]:
+    events = _parse_jsonl_events(raw_events)
 
     threads = [e.get("thread_id") for e in events if e.get("type") == "thread.started"]
     if len(threads) != 1:
-        raise ProviderAPIError("无法确认本次 Codex 订阅生图任务标识。")
+        summary = _summarize_codex_events(events, stderr_text=stderr_text)
+        raise ProviderAPIError(
+            f"无法确认本次 Codex 订阅生图任务标识。 {summary}" if summary else "无法确认本次 Codex 订阅生图任务标识。"
+        )
     try:
         thread = str(uuid.UUID(str(threads[0])))
     except (ValueError, TypeError, AttributeError) as exc:
         raise ProviderAPIError("Codex 订阅任务标识格式无效。") from exc
 
     if any(e.get("type") in ("error", "turn.failed") for e in events):
-        raise ProviderAPIError("Codex 订阅生图执行失败，未自动重试。")
+        summary = _summarize_codex_events(events, stderr_text=stderr_text)
+        raise ProviderAPIError(
+            f"Codex 订阅生图执行失败，未自动重试。 {summary}" if summary else "Codex 订阅生图执行失败，未自动重试。"
+        )
 
     folder = home / "generated_images" / thread
     if not folder.is_dir():
-        raise ProviderAPIError("Codex 订阅任务未产出图片目录，未自动重试。")
+        summary = _summarize_codex_events(events, stderr_text=stderr_text)
+        raise ProviderAPIError(
+            f"Codex 订阅任务未产出图片目录，未自动重试。 {summary}" if summary else "Codex 订阅任务未产出图片目录，未自动重试。"
+        )
     images = [p for p in folder.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")]
     if len(images) != 1:
-        raise ProviderAPIError("Codex 订阅任务未返回唯一图片，已停止自动处理。")
+        summary = _summarize_codex_events(events, stderr_text=stderr_text, image_count=len(images))
+        raise ProviderAPIError(
+            f"Codex 订阅任务未返回唯一图片，已停止自动处理。 {summary}" if summary else "Codex 订阅任务未返回唯一图片，已停止自动处理。"
+        )
 
     source = images[0]
     _verify_regular_file(source, home)
@@ -310,14 +486,20 @@ async def generate_image_via_codex_subscription(
 
                 args = _build_command(exe, work, target_model, refs)
                 started_ns = time.time_ns()
-                rc, stdout_bytes, _ = await _run_process(args, env, work, stdin=stdin_prompt.encode("utf-8"))
+                rc, stdout_bytes, stderr_bytes = await _run_process(args, env, work, stdin=stdin_prompt.encode("utf-8"))
+                stdout_text = stdout_bytes.decode("utf-8", errors="replace")
+                stderr_text = stderr_bytes.decode("utf-8", errors="replace")
                 if rc != 0:
-                    raise ProviderAPIError("Codex 订阅生图执行失败，未自动重试。")
+                    summary = _summarize_codex_events(_parse_jsonl_events(stdout_text), stderr_text=stderr_text, rc=rc)
+                    raise ProviderAPIError(
+                        f"Codex 订阅生图执行失败，未自动重试。 {summary}" if summary else "Codex 订阅生图执行失败，未自动重试。"
+                    )
 
                 img_bytes, mime = _collect_generated_bytes(
                     home,
-                    stdout_bytes.decode("utf-8", errors="replace"),
+                    stdout_text,
                     started_ns,
+                    stderr_text=stderr_text,
                 )
                 return ImageGenResult(
                     image_bytes=img_bytes,
