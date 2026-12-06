@@ -1,4 +1,4 @@
-"""AstrBot Image Studio（精画工坊 v2.0）离线基线对比评估脚本（使用纯虚构通用测试样本）。
+"""AstrBot Image Studio（精画工坊 v2.2）离线基线对比评估脚本（使用纯虚构通用测试样本）。
 
 用法（需先在环境变量设置 GEMINI_API_KEY 或通过 --env-file 指定）：
   python cli_eval.py --out ./eval_output --resolution 1K

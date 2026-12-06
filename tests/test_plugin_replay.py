@@ -1,4 +1,4 @@
-"""AstrBot Image Studio（精画工坊 v2.0.0）多平台插件回放单测（纯虚构通用样本）。"""
+"""AstrBot Image Studio（精画工坊 v2.2.0）多平台插件回放单测（纯虚构通用样本）。"""
 
 from __future__ import annotations
 
@@ -235,7 +235,7 @@ class TestStudioPluginReplay(unittest.TestCase):
                 ev_denied = FakeEvent(platform="qq_official", text="生图帮助", sender_id="stranger", is_admin=False)
                 self.assertTrue(flt.filter(ev_denied, {}))
                 await plugin_strict.handle_image_harness(ev_denied)
-                self.assertNotIn("AstrBot Image Studio v2.0", str(ev_denied.sent[0].chain[0].text))
+                self.assertNotIn("AstrBot Image Studio v2.2", str(ev_denied.sent[0].chain[0].text))
 
                 ev_cfg_err = FakeEvent(platform="qq_official", text="生图 咖啡海报", sender_id="owner_1", is_admin=True)
                 self.assertTrue(flt.filter(ev_cfg_err, {}))

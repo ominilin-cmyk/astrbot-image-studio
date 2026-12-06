@@ -1,4 +1,4 @@
-"""AstrBot Image Studio（精画工坊 v2.0.0）插件主入口。
+"""AstrBot Image Studio（精画工坊 v2.2.0）插件主入口。
 
 特点：
 - 完全独立，零侵入现有聊天、人格或其他生图插件；
