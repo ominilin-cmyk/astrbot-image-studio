@@ -1,10 +1,10 @@
 # AstrBot Image Studio
 
-AstrBot Image Studio (`v2.2.0`) is a **structured, practical cloud-based AI image, dual-engine looping GIF, and editable `.pptx` plugin** for [AstrBot](https://github.com/AstrBotDevs/AstrBot). It is designed for users who **do not want to deploy local models, GPUs, Docker, or ComfyUI/WebUI node graphs** — aiming to deliver roughly **~60%–70% of typical local-model workflow utility** (rough empirical estimate without a formal benchmark; actual quality depends heavily on the chosen cloud model and task) through cloud APIs or a locally logged-in Codex CLI subscription. By pairing a bundled **10-repo permissively licensed design knowledge base (`visual_kb`, 686 upstream palettes, 7 MIT style profiles, and 21 infographic layouts)** with **three-tier color priority & anti-mismatch valves**, it activates only the relevant slice per prompt, runs a **shadow-graded single verification pass** (hard errors trigger at most one targeted fix with optional `v0`/`v1` comparison), and is designed to defer to explicit mood/lighting prompts rather than blindly overriding them — helping reduce raw text-to-image trial-and-error without looping endlessly.
+AstrBot Image Studio (`v2.2.1`) is a **structured, practical cloud-based AI image, dual-engine looping GIF, and editable `.pptx` plugin** for [AstrBot](https://github.com/AstrBotDevs/AstrBot). It is designed for users who **do not want to deploy local models, GPUs, Docker, or ComfyUI/WebUI node graphs** — aiming to deliver roughly **~60%–70% of typical local-model workflow utility** (rough empirical estimate without a formal benchmark; actual quality depends heavily on the chosen cloud model and task) through cloud APIs or a locally logged-in Codex CLI subscription. By pairing a bundled **10-repo permissively licensed design knowledge base (`visual_kb`, 686 upstream palettes, 7 MIT style profiles, and 21 infographic layouts)** with **three-tier color priority & anti-mismatch valves**, it activates only the relevant slice per prompt, runs a **shadow-graded single verification pass** (hard errors trigger at most one targeted fix with optional `v0`/`v1` comparison), and is designed to defer to explicit mood/lighting prompts rather than blindly overriding them — helping reduce raw text-to-image trial-and-error without looping endlessly.
 
 Alongside `.png` posters, infographics, anime/freeform illustrations, and **clean, directly editable PowerPoint (`.pptx`) drafts** (single-slide editable posters via `可编辑`/`能编辑` and multi-slide `16:9` decks via `@bot 生成PPT <topic>`), **`v2.2.0` adds dual-engine looping GIF generation** in QQ and WeChat (triggered by the standalone word `gif` in `生图`/`改图`): **OpenAI Images 2.6 native GIF API** (`gpt-image-2.6-flare` / `gpt-image-2.6-sunburst` via `/v1/images/generations` — note that OpenAI `/v1/images/edits` currently does not support GIF output, and this API path is verified via offline contract tests pending live paid-key testing) and **Codex CLI restricted-sandbox layered GIF synthesis** (`codex_subscription`, supporting layered 2D motion that tries to mask-preserve original text/bubbles/backgrounds within GIF's 256-color limit, with blink-direction prompt constraints and QQ animation-preserving compression). It supports **ChatGPT subscription image & GIF generation** via the local official [Codex CLI](https://github.com/openai/codex) alongside decoupled **DeepSeek V4.1 Flash (1017)** (`deepseek-flash`), **Google Gemini**, **Alibaba DashScope Qwen**, and **OpenAI / compatible relays** — with no local GPU, no Docker, dual group/private allowlists, and strict custom-gateway key isolation.
 
-**当前版本 2.2.0** · **中文译名：AstrBot 精画工坊** · [开源协议 MIT](LICENSE) · [第三方归属与致谢](THIRD_PARTY_NOTICES.md) · [设计主旨与能力边界](#positioning) · [核心能力与知识库](#visual-quality) · [订阅与 API 混搭](#providers) · [严格口令与用法](#usage) · [手动安装](#manual-install)
+**当前版本 2.2.1** · **中文译名：AstrBot 精画工坊** · [开源协议 MIT](LICENSE) · [第三方归属与致谢](THIRD_PARTY_NOTICES.md) · [设计主旨与能力边界](#positioning) · [核心能力与知识库](#visual-quality) · [订阅与 API 混搭](#providers) · [严格口令与用法](#usage) · [手动安装](#manual-install)
 
 <a id="install-with-ai"></a>
 
@@ -17,7 +17,7 @@ Give either prompt to an AI assistant that can run commands on your computer.
 **English**
 
 ```text
-Help me install AstrBot Image Studio (v2.2.0) on this computer: https://github.com/ominilin-cmyk/astrbot-image-studio
+Help me install AstrBot Image Studio (v2.2.1) on this computer: https://github.com/ominilin-cmyk/astrbot-image-studio
 Read the README first, locate my existing AstrBot plugin directory and Python environment,
 and install this plugin into the AstrBot plugins folder without modifying any other plugins or persona configs.
 Install all packages in requirements.txt (including python-pptx) into AstrBot's Python environment.
@@ -33,7 +33,7 @@ Finally, verify startup by having me send "生图帮助" in an admin private cha
 **中文**
 
 ```text
-请帮我在这台电脑上安装 AstrBot Image Studio（精画工坊 v2.2.0）：https://github.com/ominilin-cmyk/astrbot-image-studio
+请帮我在这台电脑上安装 AstrBot Image Studio（精画工坊 v2.2.1）：https://github.com/ominilin-cmyk/astrbot-image-studio
 请先读 README，定位我本机已有的 AstrBot 插件目录和运行所用的 Python 环境，
 把该插件安装到 AstrBot 插件目录，并把 requirements.txt 中的依赖（含 python-pptx）装到对应 Python 环境中。
 安装过程不要改动我现有的其他插件、人格或聊天配置；默认保持 owner_only 开启，不要擅自填写密钥、群白名单或私聊白名单。

@@ -1,4 +1,4 @@
-"""AstrBot Image Studio（精画工坊 v2.2.0）插件主入口。
+"""AstrBot Image Studio（精画工坊 v2.2.1）插件主入口。
 
 特点：
 - 完全独立，零侵入现有聊天、人格或其他生图插件；
@@ -243,7 +243,7 @@ class ImageHarnessFilter(filter.CustomFilter):
     PLUGIN_NAME,
     "ominilin-cmyk",
     "面向不想部署本地模型用户的 AstrBot 云端生图、双引擎 GIF 与可编辑 PPTX 初稿插件（10 仓视觉知识库、可编辑海报/PPTX、参考图精改、单次回检、OpenAI Images 2.6 原生 GIF、ChatGPT 订阅与多厂商混搭）",
-    "2.2.0",
+    "2.2.1",
     PLUGIN_REPO,
 )
 class ImageHarnessPlugin(Star):
