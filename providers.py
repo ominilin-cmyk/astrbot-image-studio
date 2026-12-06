@@ -57,6 +57,8 @@ VALID_IMAGE_PROVIDERS = {
     "codex_subscription",
     "openai_responses_image",
 }
+VALID_GIF_PROVIDERS = {"auto", "codex_subscription", "openai_images_26"}
+DEFAULT_GIF_API_MODEL = "gpt-image-2.6-flare"
 VALID_THINKING_LEVELS = {"low", "medium", "high"}
 
 DEFAULT_BASES: dict[str, str] = {
@@ -117,9 +119,22 @@ class ImageProviderConfig:
 
 
 @dataclass(slots=True)
+class GifProviderConfig:
+    provider: str = "auto"
+    api_key: str = ""
+    api_base: str = "https://api.openai.com/v1"
+    model: str = ""
+    proxy: str | None = None
+    explicit_configured: bool = False
+    config_error: str = ""
+    config_error_log: str = ""
+
+
+@dataclass(slots=True)
 class UnifiedClientConfig:
     vlm: VLMProviderConfig
     image: ImageProviderConfig
+    gif: GifProviderConfig | None = None
 
     @property
     def vlm_model(self) -> str:
@@ -318,6 +333,8 @@ def _encode_image_data_uri(image_path: Path | str, *, max_side: int = 1536) -> t
 
 
 def _guess_mime_from_bytes(raw: bytes, fallback: str = "image/png") -> str:
+    if raw.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
     if raw.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"
     if raw.startswith(b"\xff\xd8\xff"):
@@ -325,6 +342,27 @@ def _guess_mime_from_bytes(raw: bytes, fallback: str = "image/png") -> str:
     if raw.startswith(b"RIFF") and raw[8:12] == b"WEBP":
         return "image/webp"
     return fallback
+
+
+def _validate_gif_bytes(raw: bytes) -> bytes:
+    """校验返回字节确为多帧动画 GIF（防中转站返回静态 PNG/JPEG 或损坏文件）。"""
+    if not raw or not raw.startswith((b"GIF87a", b"GIF89a")):
+        raise ProviderAPIError("GIF 接口返回的字节不是合法 GIF 文件（缺少 GIF87a/GIF89a 文件头）。")
+    try:
+        with Image.open(io.BytesIO(raw)) as img:
+            if (img.format or "").upper() != "GIF":
+                raise ProviderAPIError(f"GIF 接口返回格式异常：{img.format}")
+            n_frames = int(getattr(img, "n_frames", 1))
+            is_animated = bool(getattr(img, "is_animated", n_frames > 1))
+            if not is_animated or n_frames < 2 or n_frames > 64:
+                raise ProviderAPIError(
+                    f"GIF 接口返回的图像不是有效多帧动图（n_frames={n_frames}，要求 2~64 帧）。"
+                )
+    except ProviderAPIError:
+        raise
+    except Exception as exc:
+        raise ProviderAPIError(f"GIF 文件校验失败：{exc}") from exc
+    return raw
 
 
 def _is_same_origin(b1: str, b2: str) -> bool:
@@ -478,6 +516,59 @@ def build_unified_config_from_plugin_cfg(
     img_quality = str(cfg.get("image_quality") or "auto").strip().lower() or "auto"
     img_proxy = str(cfg.get("image_proxy") or "").strip() or (None if _is_loopback_url(img_base) else shared_proxy)
 
+    # 3. GIF 专用端（可选：auto / codex_subscription / openai_images_26；密钥缺失延迟到调用 GIF 时再报错）
+    gif_provider = str(cfg.get("gif_provider") or "auto").strip().lower() or "auto"
+    if gif_provider not in VALID_GIF_PROVIDERS:
+        raise ProviderConfigError(f"不支持的 GIF 协议 gif_provider={gif_provider}")
+    gif_explicit_base = str(cfg.get("gif_api_base") or "").strip()
+    gif_explicit_key = str(cfg.get("gif_api_key") or "").strip()
+    gif_explicit_env_file = str(cfg.get("gif_env_file_path") or "").strip()
+    gif_explicit_model = str(cfg.get("gif_model") or "").strip()
+    gif_explicit_configured = bool(
+        gif_explicit_base or gif_explicit_key or gif_explicit_env_file or gif_explicit_model.lower().startswith("gpt-image-2.6")
+    )
+
+    if gif_explicit_base:
+        gif_base = gif_explicit_base.rstrip("/")
+    elif image_provider == "openai_images" and img_base:
+        gif_base = img_base.rstrip("/")
+    else:
+        gif_base = DEFAULT_BASES["openai_images"].rstrip("/")
+
+    gif_is_official = is_official_endpoint("openai_images", gif_base)
+    gif_env_file = gif_explicit_env_file if (gif_is_official or gif_explicit_env_file) else ""
+
+    reuse_gif_key = ""
+    if image_provider != "codex_subscription" and img_key and _is_same_origin(img_base, gif_base):
+        reuse_gif_key = img_key
+    elif vlm_key and _is_same_origin(vlm_base, gif_base):
+        reuse_gif_key = vlm_key
+
+    gif_key = _resolve_api_key(
+        explicit_key=gif_explicit_key,
+        env_file=gif_env_file,
+        provider="openai_images",
+        api_base=gif_base,
+        fallback_key=reuse_gif_key,
+    )
+    gif_config_error = ""
+    gif_config_error_log = ""
+    if (gif_provider == "openai_images_26" or gif_explicit_configured) and not gif_key:
+        if not gif_is_official:
+            host = _safe_host_for_log(gif_base)
+            gif_config_error = (
+                "检测到 GIF 端（gif_api_base）使用自定义网关：出于安全考虑，禁止自动复用环境变量或默认厂商密钥。"
+                "请在插件设置中为该网关单独填写 gif_api_key（或 gif_env_file_path）。"
+            )
+            gif_config_error_log = (
+                f"GIF 端自定义网关（{host}）缺少独立密钥，已拒绝自动复用环境变量或默认厂商密钥。"
+            )
+        else:
+            gif_config_error = (
+                "尚未配置 OpenAI Images 2.6 原生 GIF 的 API Key：请在 AstrBot 插件设置填写 gif_api_key，或配置 OPENAI_API_KEY 环境变量。"
+            )
+    gif_proxy = str(cfg.get("gif_proxy") or "").strip() or (None if _is_loopback_url(gif_base) else shared_proxy)
+
     return UnifiedClientConfig(
         vlm=VLMProviderConfig(
             provider=vlm_provider,
@@ -496,6 +587,16 @@ def build_unified_config_from_plugin_cfg(
             proxy=img_proxy,
             codex_path=str(cfg.get("codex_path") or "").strip(),
             codex_home=str(cfg.get("codex_home") or "").strip(),
+        ),
+        gif=GifProviderConfig(
+            provider=gif_provider,
+            api_key=gif_key,
+            api_base=gif_base,
+            model=gif_explicit_model,
+            proxy=gif_proxy,
+            explicit_configured=gif_explicit_configured,
+            config_error=gif_config_error,
+            config_error_log=gif_config_error_log,
         ),
     )
 
@@ -900,6 +1001,210 @@ class UnifiedModelClient:
                 timeout_sec=max(timeout_sec, 150.0),
             )
         raise ProviderConfigError(f"未知生图协议：{prov}")
+
+    def resolve_gif_backend(self) -> str:
+        """决定本次 GIF 任务应走哪个后端：openai_images_26 / codex_subscription / ''。"""
+        gif_cfg = self.config.gif
+        if gif_cfg is not None:
+            if gif_cfg.provider == "openai_images_26":
+                return "openai_images_26"
+            if gif_cfg.provider == "codex_subscription":
+                return "codex_subscription"
+            if gif_cfg.explicit_configured or gif_cfg.config_error:
+                return "openai_images_26"
+        if (
+            self.config.image.provider == "openai_images"
+            and (self.config.image.model or "").strip().lower().startswith("gpt-image-2.6")
+        ):
+            return "openai_images_26"
+        if self.config.image.provider == "codex_subscription":
+            return "codex_subscription"
+        return ""
+
+    async def generate_gif(
+        self,
+        *,
+        prompt: str,
+        reference_images: list[Path | str] | None = None,
+        strategy: str = "layered_motion",
+        frame_count: int = 9,
+        frame_duration_ms: int = 160,
+        aspect_ratio: str = "1:1",
+        model: str | None = None,
+        timeout_sec: float = 480.0,
+    ) -> ImageGenResult:
+        backend = self.resolve_gif_backend()
+        if backend == "openai_images_26":
+            return await self._generate_gif_openai_26(
+                prompt=prompt,
+                reference_images=reference_images,
+                frame_count=frame_count,
+                frame_duration_ms=frame_duration_ms,
+                aspect_ratio=aspect_ratio,
+                model=model,
+                timeout_sec=min(max(timeout_sec, 120.0), 300.0),
+            )
+        if backend == "codex_subscription":
+            from .codex_sub_image import generate_gif_via_codex_subscription
+
+            return await generate_gif_via_codex_subscription(
+                prompt=prompt,
+                model=model or self.config.image.model,
+                reference_images=reference_images,
+                strategy=strategy,
+                frame_count=frame_count,
+                frame_duration_ms=frame_duration_ms,
+                codex_path=self.config.image.codex_path,
+                codex_home=self.config.image.codex_home,
+                proxy=self.config.image.proxy,
+                timeout_sec=max(timeout_sec, 480.0),
+            )
+        raise ProviderConfigError(
+            "当前未配置可用的 GIF 生成后端：请将 gif_provider 设为 openai_images_26（配置 gif_api_key 与 gpt-image-2.6-flare/sunburst），"
+            "或设为 codex_subscription（使用本机已登录的官方 Codex CLI 沙箱合成）。"
+        )
+
+    async def _generate_gif_openai_26(
+        self,
+        *,
+        prompt: str,
+        reference_images: list[Path | str] | None,
+        frame_count: int,
+        frame_duration_ms: int,
+        aspect_ratio: str,
+        model: str | None,
+        timeout_sec: float,
+    ) -> ImageGenResult:
+        gif_cfg = self.config.gif
+        if gif_cfg is not None and gif_cfg.config_error:
+            raise ProviderConfigError(
+                gif_cfg.config_error,
+                log_detail=gif_cfg.config_error_log or gif_cfg.config_error,
+            )
+
+        api_key = (gif_cfg.api_key if gif_cfg else "") or (
+            self.config.image.api_key if self.config.image.provider == "openai_images" else ""
+        )
+        api_base = (gif_cfg.api_base if gif_cfg and gif_cfg.api_base else "") or (
+            self.config.image.api_base if self.config.image.provider == "openai_images" else DEFAULT_BASES["openai_images"]
+        )
+        proxy = gif_cfg.proxy if gif_cfg is not None else self.config.image.proxy
+        if not api_key:
+            raise ProviderConfigError(
+                "尚未配置 OpenAI Images 2.6 原生 GIF 的 API Key：请在 AstrBot 插件设置填写 gif_api_key，或配置 OPENAI_API_KEY 环境变量。"
+            )
+
+        resolved_model = (
+            (model or "").strip()
+            or (gif_cfg.model.strip() if gif_cfg and gif_cfg.model else "")
+            or (
+                self.config.image.model.strip()
+                if self.config.image.provider == "openai_images"
+                and self.config.image.model.strip().lower().startswith("gpt-image-2.6")
+                else ""
+            )
+            or DEFAULT_GIF_API_MODEL
+        )
+        fc = max(2, min(int(frame_count or 9), 16))
+        fd = max(20, min(int(round(int(frame_duration_ms or 200) / 10.0) * 10), 2000))
+        base = _normalize_openai_v1_base(api_base)
+        t0 = time.perf_counter()
+
+        if reference_images:
+            url = f"{base}/images/edits"
+            form = aiohttp.FormData()
+            form.add_field("model", resolved_model)
+            form.add_field("prompt", prompt)
+            form.add_field("size", "auto")
+            form.add_field("output_format", "gif")
+            form.add_field("frame_count", str(fc))
+            form.add_field("frame_duration_ms", str(fd))
+            for idx, img_path in enumerate(reference_images):
+                _, raw_bytes, mime = await asyncio.to_thread(_encode_image_data_uri, img_path, max_side=2048)
+                ext = "png" if mime == "image/png" else "jpg"
+                field_name = "image[]" if len(reference_images) > 1 or "gpt-image" in resolved_model.lower() else "image"
+                form.add_field(field_name, raw_bytes, filename=f"ref_{idx + 1}.{ext}", content_type=mime)
+
+            headers = {"Authorization": f"Bearer {api_key}"}
+            timeout = aiohttp.ClientTimeout(total=timeout_sec)
+            is_local = _is_loopback_url(url)
+            async with aiohttp.ClientSession(timeout=timeout, trust_env=not is_local) as session:
+                async with session.post(
+                    url,
+                    headers=headers,
+                    data=form,
+                    proxy=proxy,
+                    allow_redirects=False,
+                ) as resp:
+                    raw = await resp.text()
+                    if 300 <= resp.status < 400:
+                        raise ProviderAPIError(
+                            f"OpenAI Images 2.6 GIF Edit HTTP {resp.status}: 拒绝跟随携带密钥的重定向响应",
+                            status=resp.status,
+                            retryable=False,
+                        )
+                    if resp.status >= 400:
+                        low = raw.lower()
+                        if resp.status in (400, 404, 422) and any(
+                            k in low for k in ("gif", "output_format", "frame_count", "unsupported", "not supported")
+                        ):
+                            raise ProviderAPIError(
+                                "当前 OpenAI /images/edits 端点暂不支持原生 GIF 输出（官方仅 /images/generations 支持文生 GIF）；"
+                                "如需带参考图「改图 gif」，请将 gif_provider 设为 codex_subscription 使用沙箱分层合成。",
+                                status=resp.status,
+                                retryable=False,
+                            )
+                        raise ProviderAPIError(
+                            f"OpenAI Images 2.6 GIF Edit HTTP {resp.status}: {_redact(raw[:400], api_key)}",
+                            status=resp.status,
+                            retryable=False,
+                        )
+                    data = json.loads(raw)
+        else:
+            url = f"{base}/images/generations"
+            headers = {
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            }
+            payload: dict[str, Any] = {
+                "model": resolved_model,
+                "prompt": prompt,
+                "n": 1,
+                "size": "auto",
+                "output_format": "gif",
+                "frame_count": fc,
+                "frame_duration_ms": fd,
+            }
+            data = await self._post_json(
+                url,
+                headers=headers,
+                payload=payload,
+                secret=api_key,
+                proxy=proxy,
+                timeout_sec=timeout_sec,
+                allow_retry=False,
+            )
+
+        items = data.get("data") or []
+        if not items or not isinstance(items[0], dict):
+            raise ProviderAPIError("OpenAI Images 2.6 GIF 接口未返回图像数据")
+
+        first = items[0]
+        if first.get("b64_json"):
+            gif_bytes = base64.b64decode(first["b64_json"])
+        elif first.get("url"):
+            gif_bytes, _ = await self._download_bytes(str(first["url"]), proxy=proxy)
+        else:
+            raise ProviderAPIError("OpenAI Images 2.6 GIF 响应缺少 b64_json 或 url")
+
+        _validate_gif_bytes(gif_bytes)
+        return ImageGenResult(
+            image_bytes=gif_bytes,
+            mime_type="image/gif",
+            elapsed_sec=round(time.perf_counter() - t0, 2),
+            model=resolved_model,
+            usage=data.get("usage") or {},
+        )
 
     def _resolve_openai_quality(self, resolution: str) -> str:
         q = (self.config.image.quality or "auto").strip().lower()

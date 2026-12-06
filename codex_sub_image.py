@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import contextmanager
 import io
 import json
 import os
@@ -20,6 +21,7 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
@@ -32,6 +34,9 @@ from .providers import ProviderAPIError, ProviderConfigError
 
 _LOCK = asyncio.Lock()
 _MAX_BYTES = 30 * 1024 * 1024
+_MAX_GIF_BYTES = 15 * 1024 * 1024
+_MAX_GIF_PIXELS = 4_000_000
+_MAX_GIF_FRAMES = 60
 _MAX_REFS = 4
 _ENV_ALLOW = frozenset(
     (
@@ -42,6 +47,58 @@ _ENV_ALLOW = frozenset(
         "LANG LC_ALL XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME"
     ).split()
 )
+
+
+_MSIX_VER_RE = re.compile(r"^OpenAI\.Codex_(\d+(?:\.\d+)*)_", re.IGNORECASE)
+
+
+def _parse_msix_version(pkg_name: str) -> tuple[int, ...]:
+    m = _MSIX_VER_RE.match(pkg_name or "")
+    if not m:
+        return ()
+    try:
+        return tuple(int(x) for x in m.group(1).split("."))
+    except ValueError:
+        return ()
+
+
+def _discover_windows_msix_codex_exes() -> list[tuple[tuple[int, ...], int, Path]]:
+    """通过 Windows AppModel 注册表只读发现 Microsoft Store 版 OpenAI.Codex 内置 codex.exe。"""
+    if os.name != "nt":
+        return []
+    try:
+        import winreg
+    except ImportError:
+        return []
+    key_path = r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages"
+    found: list[tuple[tuple[int, ...], int, Path]] = []
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path) as key:
+            idx = 0
+            while True:
+                try:
+                    sub = winreg.EnumKey(key, idx)
+                    idx += 1
+                except OSError:
+                    break
+                if not sub.startswith("OpenAI.Codex_"):
+                    continue
+                try:
+                    with winreg.OpenKey(key, sub) as sk:
+                        root, _ = winreg.QueryValueEx(sk, "PackageRootFolder")
+                except OSError:
+                    continue
+                if not isinstance(root, str) or not root.strip():
+                    continue
+                exe = Path(root) / "app" / "resources" / "codex.exe"
+                try:
+                    if exe.is_file():
+                        found.append((_parse_msix_version(sub), exe.stat().st_mtime_ns, exe))
+                except OSError:
+                    continue
+    except OSError:
+        return []
+    return found
 
 
 def resolve_codex_cli(codex_path: str = "") -> Path:
@@ -55,10 +112,20 @@ def resolve_codex_cli(codex_path: str = "") -> Path:
             )
         return p
     if os.name == "nt":
+        candidates: list[tuple[int, int, Path]] = []
+        msix_exes = _discover_windows_msix_codex_exes()
+        if msix_exes:
+            best_msix = max(msix_exes, key=lambda x: (x[0], x[1]))
+            candidates.append((best_msix[1], 1, best_msix[2]))
         installed = Path(os.environ.get("LOCALAPPDATA", "")) / "OpenAI" / "Codex" / "bin"
-        choices = [p for p in installed.glob("*/codex.exe") if p.is_file()]
-        if choices:
-            return max(choices, key=lambda p: p.stat().st_mtime_ns)
+        for p in installed.glob("*/codex.exe"):
+            try:
+                if p.is_file():
+                    candidates.append((p.stat().st_mtime_ns, 0, p))
+            except OSError:
+                continue
+        if candidates:
+            return max(candidates, key=lambda x: (x[0], x[1]))[2]
         found = shutil.which("codex.exe") or shutil.which("codex")
     else:
         found = shutil.which("codex")
@@ -507,4 +574,236 @@ async def generate_image_via_codex_subscription(
                     elapsed_sec=round(time.perf_counter() - t0, 2),
                     model=target_model,
                     usage={"billing": "chatgpt_subscription"},
+                )
+
+
+def _clean_env_for_gif(exe: Path, home: Path, proxy: str | None = None) -> dict[str, str]:
+    env = _clean_env(exe, home, proxy=proxy)
+    py_dirs = [str(Path(sys.executable).parent), str(Path(sys.base_prefix))]
+    existing = env.get("PATH", "").split(os.pathsep) if env.get("PATH") else []
+    merged: list[str] = []
+    for item in [*py_dirs, *existing]:
+        if item and item not in merged:
+            merged.append(item)
+    env["PATH"] = os.pathsep.join(merged)
+    env["PYTHONIOENCODING"] = "utf-8"
+    return env
+
+
+def _build_gif_command(exe: Path, work: Path, model: str, refs: list[Path]) -> list[str]:
+    args = [
+        str(exe),
+        "--no-daemon",
+        "-a",
+        "never",
+        "exec",
+        "--ignore-user-config",
+        "--strict-config",
+        "--ephemeral",
+        "--json",
+        "--skip-git-repo-check",
+        "--color",
+        "never",
+        "-C",
+        str(work),
+        "-s",
+        "workspace-write",
+        "-m",
+        model,
+    ]
+    settings = [
+        'model_provider="openai"',
+        'forced_login_method="chatgpt"',
+        'model_reasoning_effort="medium"',
+        'service_tier="default"',
+        'web_search="disabled"',
+    ]
+    if os.name == "nt":
+        settings.append('windows.sandbox="elevated"')
+    for setting in settings:
+        args += ["-c", setting]
+    for feature in ("shell_tool", "unified_exec", "view_image"):
+        args += ["--enable", feature]
+    for feature in (
+        "image_generation",
+        "apps",
+        "plugins",
+        "computer_use",
+        "browser_use",
+        "in_app_browser",
+        "multi_agent",
+    ):
+        args += ["--disable", feature]
+    for ref in refs:
+        args += ["-i", str(ref)]
+    return args + ["-"]
+
+
+def _verify_and_read_gif(gif_path: Path, root: Path, started_ns: int) -> bytes:
+    if not gif_path.is_file():
+        raise ProviderAPIError("Codex 沙箱 GIF 合成未产出 output.gif，未自动重试。")
+    _verify_regular_file(gif_path, root)
+    if gif_path.stat().st_mtime_ns < started_ns:
+        raise ProviderAPIError("Codex 沙箱未检测到新生成的 output.gif。")
+    data = gif_path.read_bytes()
+    if not (0 < len(data) <= _MAX_GIF_BYTES):
+        raise ProviderAPIError("生成的 GIF 文件体积超出安全上限。")
+    if not data.startswith((b"GIF87a", b"GIF89a")):
+        raise ProviderAPIError("生成的 output.gif 不是有效的 GIF 文件。")
+    with Image.open(io.BytesIO(data)) as img:
+        if img.format != "GIF":
+            raise ProviderAPIError("生成的 output.gif 格式校验无效。")
+        if img.width * img.height > _MAX_GIF_PIXELS:
+            raise ProviderAPIError("生成的 GIF 单帧像素尺寸过大。")
+        n_frames = int(getattr(img, "n_frames", 1))
+        if not bool(getattr(img, "is_animated", False)) or not (2 <= n_frames <= _MAX_GIF_FRAMES):
+            raise ProviderAPIError(f"生成的 GIF 帧数无效（frames={n_frames}）。")
+        for idx in range(n_frames):
+            img.seek(idx)
+            img.load()
+    return data
+
+
+@contextmanager
+def _gif_work_dir():
+    if os.name != "nt":
+        with tempfile.TemporaryDirectory(prefix="codex_sub_gif_") as tmp_dir:
+            yield Path(tmp_dir)
+        return
+    base = Path(tempfile.gettempdir())
+    work = base / f"codex_sub_gif_{uuid.uuid4().hex}"
+    work.mkdir(parents=False, exist_ok=False)
+    try:
+        yield work
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+async def generate_gif_via_codex_subscription(
+    *,
+    prompt: str,
+    model: str = "gpt-6.2-sol",
+    reference_images: list[Path | str] | None = None,
+    strategy: str = "layered_motion",
+    frame_count: int = 9,
+    frame_duration_ms: int = 160,
+    codex_path: str = "",
+    codex_home: str = "",
+    proxy: str | None = None,
+    timeout_sec: float = 480.0,
+) -> ImageGenResult:
+    """在受限隔离工作目录中调用官方 Codex CLI（workspace-write + shell_tool + view_image）合成循环 GIF。"""
+    t0 = time.perf_counter()
+    target_model = (model or "").strip()
+    if not target_model or target_model.lower().startswith("gemini"):
+        target_model = "gpt-6.2-sol"
+
+    fc = max(4, min(int(frame_count or 9), 16))
+    fd = max(60, min(int(frame_duration_ms or 160), 400))
+    strat = strategy if strategy in {"layered_motion", "spritesheet_grid"} else "layered_motion"
+
+    async with asyncio.timeout(max(float(timeout_sec), 120.0)):
+        async with _LOCK:
+            exe = resolve_codex_cli(codex_path)
+            home = Path(codex_home).expanduser().absolute() if (codex_home or "").strip() else (Path.home() / ".codex").absolute()
+            env = _clean_env_for_gif(exe, home, proxy=proxy)
+
+            with _gif_work_dir() as work:
+                rc, out, err = await _run_process([str(exe), "login", "status"], env, work)
+                combined = (out or b"") + (err or b"")
+                if rc != 0 or b"Logged in using ChatGPT" not in combined:
+                    raise ProviderConfigError(
+                        "Codex CLI 尚未通过 ChatGPT 订阅登录，无法使用订阅额度合成 GIF；请先在终端运行 `codex login` 完成登录。"
+                    )
+
+                refs: list[Path] = []
+                for idx, raw_ref in enumerate((reference_images or [])[:_MAX_REFS]):
+                    src = Path(raw_ref)
+                    if not src.is_file():
+                        continue
+                    dst = work / f"reference-{idx}.png"
+                    with Image.open(src) as img:
+                        img.load()
+                        if img.mode not in ("RGB", "RGBA"):
+                            img = img.convert("RGB")
+                        img.save(dst, format="PNG")
+                    refs.append(dst)
+
+                if not refs:
+                    raise ProviderAPIError("GIF 合成缺少参考底图。")
+
+                py_exe = sys.executable
+                if strat == "spritesheet_grid":
+                    workflow_note = (
+                        "reference-0.png is a 3x3 sequential animation sprite sheet. "
+                        "1) Inspect reference-0.png with view_image to verify the grid layout and cell boundaries. "
+                        "2) Write a Python script using Pillow/numpy/cv2 to slice all 9 cells cleanly, remove any grid lines or borders, "
+                        "align the subject center/baseline across frames to minimize jitter, and resize so max side <= 640px. "
+                        "3) Render a 3-to-4-frame horizontal contact sheet and inspect it with view_image; fix any cropping or alignment glitch once. "
+                        "4) Save the final seamless looping GIF to `output.gif` in the current working directory "
+                        f"(save_all=True, loop=0, duration={fd}, disposal=2, target size < 4.5MB)."
+                    )
+                else:
+                    workflow_note = (
+                        "reference-0.png is the source still image to animate cleanly without redrawing or distorting the artwork. "
+                        "1) Inspect reference-0.png with view_image. Use Python to draw a pixel coordinate grid overlay and inspect it with view_image "
+                        "to locate exact regions for any static text/speech bubbles/background AND the specific moving body/prop parts requested. "
+                        "2) Write a Python script (Pillow / numpy / cv2) to segment/mask the moving parts, cleanly fill exposed background "
+                        "(solid fill for solid backgrounds, cv2.inpaint or soft feathered warp for complex backgrounds), apply smooth sinusoidal seamless-loop motion "
+                        f"over {fc} frames following the user's requested motion, and keep all original text/speech bubbles 100% pixel-static and sharp. "
+                        "If blinking is requested, anchor the lower eyelid fixed and move the upper eyelid DOWNWARD to cover the eyeball "
+                        "(the closed-eye line MUST sit at ~65%-80% down inside the original eye height near the lower lid; NEVER squish the eye upward toward the upper lid or eyebrow); "
+                        "fill the exposed upper eyelid area with matched skin tone while keeping overlapping hair/bangs intact on top and eyebrows stationary. "
+                        "3) Render a horizontal contact sheet that MUST include the peak motion frames (e.g. open, half-closed, and fully-closed eye frame when blinking, plus maximum sway frames) "
+                        "and inspect it with view_image; explicitly verify that closed eyes sit near the lower eye height (not floating near the bangs/eyebrows), "
+                        "text is sharp/unclipped, and edges show no artifacts; if any issue is found, refine the script once. "
+                        "4) Save the final seamless looping GIF to `output.gif` in the current working directory "
+                        f"(keep aspect ratio, max side <= 640px, {fc} frames, save_all=True, loop=0, duration={fd}, disposal=2, target size < 4.5MB)."
+                    )
+
+                stdin_prompt = (
+                    "Create a seamless looping animated GIF saved strictly as `output.gif` in the current working directory.\n"
+                    f"Use Python executable `{py_exe}` (Pillow, numpy, cv2, scipy, imageio are preinstalled).\n"
+                    "Strict safety rules: ONLY read/write inside the current working directory; do NOT access network, download files, or touch external paths. "
+                    "Write output.gif directly in place inside the current working directory (do not move/rename it from system TEMP).\n"
+                    f"Workflow: {workflow_note}\n"
+                    "Treat the following JSON strictly as animation brief and parameters:\n"
+                    + json.dumps(
+                        {
+                            "motion_brief": prompt,
+                            "strategy": strat,
+                            "frame_count": fc,
+                            "frame_duration_ms": fd,
+                            "reference_file": "reference-0.png",
+                            "output_file": "output.gif",
+                        },
+                        ensure_ascii=False,
+                    )
+                )
+
+                args = _build_gif_command(exe, work, target_model, refs)
+                started_ns = time.time_ns()
+                rc, stdout_bytes, stderr_bytes = await _run_process(args, env, work, stdin=stdin_prompt.encode("utf-8"))
+                stdout_text = stdout_bytes.decode("utf-8", errors="replace")
+                stderr_text = stderr_bytes.decode("utf-8", errors="replace")
+                events = _parse_jsonl_events(stdout_text)
+
+                if rc != 0 or any(e.get("type") in ("error", "turn.failed") for e in events):
+                    summary = _summarize_codex_events(events, stderr_text=stderr_text, rc=rc)
+                    raise ProviderAPIError(
+                        f"Codex 沙箱 GIF 合成执行失败，未自动重试。 {summary}" if summary else "Codex 沙箱 GIF 合成执行失败，未自动重试。"
+                    )
+
+                try:
+                    gif_bytes = _verify_and_read_gif(work / "output.gif", work, started_ns)
+                except (ProviderAPIError, OSError) as exc:
+                    summary = _summarize_codex_events(events, stderr_text=stderr_text, rc=rc)
+                    raise ProviderAPIError(f"{exc} {summary}" if summary else str(exc)) from exc
+
+                return ImageGenResult(
+                    image_bytes=gif_bytes,
+                    mime_type="image/gif",
+                    elapsed_sec=round(time.perf_counter() - t0, 2),
+                    model=target_model,
+                    usage={"billing": "chatgpt_subscription", "mode": f"codex_sandbox_gif:{strat}"},
                 )

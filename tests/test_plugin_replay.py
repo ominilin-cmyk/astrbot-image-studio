@@ -219,7 +219,7 @@ class TestStudioPluginReplay(unittest.TestCase):
                 self.assertTrue(flt.filter(ev_help, {}))
                 await plugin.handle_image_harness(ev_help)
                 self.assertTrue(ev_help.stopped)
-                self.assertIn("AstrBot Image Studio v2.0", str(ev_help.sent[0].chain[0].text))
+                self.assertIn("AstrBot Image Studio v2.2", str(ev_help.sent[0].chain[0].text))
 
                 plugin_strict = ImageHarnessPlugin(
                     SimpleNamespace(),

@@ -1,10 +1,10 @@
 # AstrBot Image Studio
 
-AstrBot Image Studio (`v2.1.0`) turns [AstrBot](https://github.com/AstrBotDevs/AstrBot) into a **design-grade AI visual & editable `.pptx` creation studio** — built to eliminate raw text-to-image gacha: garbled poster text, clashing colors, cluttered collage layouts, over-rendered anime micro-noise, and characters losing their face or outfit across scenes. Powered by a bundled **10-repo permissively licensed distilled design knowledge base (`visual_kb`, 686 genuine upstream palettes, 7 MIT style profiles, and 21 dynamic infographic layouts)** with **three-tier color priority & anti-mismatch valves**, it activates only the exact slice needed per prompt, generates the asset, runs a **shadow-graded single verification pass** (hard errors trigger at most one targeted fix with optional `v0`/`v1` comparison), and never loops endlessly or overwrites your mood/lighting.
+AstrBot Image Studio (`v2.2.0`) turns [AstrBot](https://github.com/AstrBotDevs/AstrBot) into a **design-grade AI visual, dual-engine animated GIF & editable `.pptx` creation studio** — built to eliminate raw text-to-image gacha: garbled poster text, clashing colors, cluttered collage layouts, over-rendered anime micro-noise, and characters losing their face or outfit across scenes. Powered by a bundled **10-repo permissively licensed distilled design knowledge base (`visual_kb`, 686 genuine upstream palettes, 7 MIT style profiles, and 21 dynamic infographic layouts)** with **three-tier color priority & anti-mismatch valves**, it activates only the exact slice needed per prompt, generates the asset, runs a **shadow-graded single verification pass** (hard errors trigger at most one targeted fix with optional `v0`/`v1` comparison), and never loops endlessly or overwrites your mood/lighting.
 
-Beyond high-resolution `.png` posters, infographics, and subtractive/style-preserving anime illustrations, **`v2.1.0` natively outputs magazine-grade editable PowerPoint (`.pptx`) files** straight in QQ and WeChat: add `可编辑` / `能编辑` to generate a single-slide editable poster `.pptx` (clean text-free visual background + native PowerPoint text boxes with cross-platform overflow shrinking), or trigger `@bot 生成PPT <topic>` for multi-slide `16:9` editable slide decks (asymmetric hero cover + up to 2 text-free 4:3 visual illustrations + 7 native layouts including `split_image_text` + speaker notes). It also remains one of the few AstrBot plugins supporting **native ChatGPT subscription image generation** via the official local [Codex CLI](https://github.com/openai/codex) (`codex_subscription`, zero extra image API billing) alongside decoupled **DeepSeek V4.1 Flash (1017)** (`deepseek-flash`), **Google Gemini**, **Alibaba DashScope Qwen**, and **OpenAI / compatible relays** — with no local GPU, no Docker, dual group/private allowlists, and strict custom-gateway key isolation.
+Beyond high-resolution `.png` posters, infographics, subtractive/style-preserving anime illustrations, and magazine-grade editable PowerPoint (`.pptx`) decks, **`v2.2.0` adds dual-engine looping GIF generation** right in QQ and WeChat (just include the standalone word `gif` in `生图`/`改图`): **OpenAI Images 2.6 native GIF API** (`gpt-image-2.6-flare` / `gpt-image-2.6-sunburst` via `/v1/images/generations` with `output_format="gif"`, `frame_count`, `frame_duration_ms`) and **Codex CLI restricted-sandbox layered GIF synthesis** (`codex_subscription`, supporting reference-image pixel-locked layered motion with 2D blink physics & automatic QQ animation-preserving compression). It remains one of the few AstrBot plugins supporting **native ChatGPT subscription image & GIF generation** via the official local [Codex CLI](https://github.com/openai/codex) alongside decoupled **DeepSeek V4.1 Flash (1017)** (`deepseek-flash`), **Google Gemini**, **Alibaba DashScope Qwen**, and **OpenAI / compatible relays** — with no local GPU, no Docker, dual group/private allowlists, and strict custom-gateway key isolation.
 
-**当前版本 2.1.0** · **中文译名：AstrBot 精画工坊** · [开源协议 MIT](LICENSE) · [第三方归属与致谢](THIRD_PARTY_NOTICES.md) · [核心能力与知识库](#visual-quality) · [ChatGPT 订阅生图与混搭](#providers) · [严格口令与用法](#usage) · [手动安装](#manual-install)
+**当前版本 2.2.0** · **中文译名：AstrBot 精画工坊** · [开源协议 MIT](LICENSE) · [第三方归属与致谢](THIRD_PARTY_NOTICES.md) · [核心能力与知识库](#visual-quality) · [ChatGPT 订阅生图与混搭](#providers) · [严格口令与用法](#usage) · [手动安装](#manual-install)
 
 <a id="install-with-ai"></a>
 
@@ -17,7 +17,7 @@ Give either prompt to an AI assistant that can run commands on your computer.
 **English**
 
 ```text
-Help me install AstrBot Image Studio (v2.1.0) on this computer: https://github.com/ominilin-cmyk/astrbot-image-studio
+Help me install AstrBot Image Studio (v2.2.0) on this computer: https://github.com/ominilin-cmyk/astrbot-image-studio
 Read the README first, locate my existing AstrBot plugin directory and Python environment,
 and install this plugin into the AstrBot plugins folder without modifying any other plugins or persona configs.
 Install all packages in requirements.txt (including python-pptx) into AstrBot's Python environment.
@@ -33,7 +33,7 @@ Finally, verify startup by having me send "生图帮助" in an admin private cha
 **中文**
 
 ```text
-请帮我在这台电脑上安装 AstrBot Image Studio（精画工坊 v2.1.0）：https://github.com/ominilin-cmyk/astrbot-image-studio
+请帮我在这台电脑上安装 AstrBot Image Studio（精画工坊 v2.2.0）：https://github.com/ominilin-cmyk/astrbot-image-studio
 请先读 README，定位我本机已有的 AstrBot 插件目录和运行所用的 Python 环境，
 把该插件安装到 AstrBot 插件目录，并把 requirements.txt 中的依赖（含 python-pptx）装到对应 Python 环境中。
 安装过程不要改动我现有的其他插件、人格或聊天配置；默认保持 owner_only 开启，不要擅自填写密钥、群白名单或私聊白名单。
@@ -47,9 +47,13 @@ Finally, verify startup by having me send "生图帮助" in an admin private cha
 
 <a id="visual-quality"></a>
 
-## `v2.1.0` 核心升级：7 套 MIT 风格档案 + 21 种信息图版式 + 杂志级可编辑 `.pptx` + 动漫减法防碎细节
+## `v2.2.0` 核心升级：双引擎循环 GIF 动图（Images 2.6 原生 API + Codex 沙箱）+ 7 套 MIT 风格档案 + 杂志级 `.pptx`
 
-普通生图插件把一句话原样丢给模型，构图、配色、文字全靠抽卡；而老版固定少数模板又容易在二次元、商业海报、PPT 之间互相打架。**精画工坊 `v2.1.0`** 升级为「**7 套 MIT 风格档案 + 三档硬色彩优先级 + 影子分级单次回检 + 杂志级原生 `.pptx` 交付**」工作流：
+普通生图插件把一句话原样丢给模型，构图、配色、文字全靠抽卡；而老版固定少数模板又容易在二次元、商业海报、PPT 之间互相打架。**精画工坊 `v2.2.0`** 在 `v2.1.0` 的「7 套 MIT 风格档案 + 三档硬色彩优先级 + 影子分级单次回检 + 杂志级原生 `.pptx`」基础上，新增**双引擎循环 GIF 动图能力**：
+
+- **双引擎 GIF 动图（在 `生图` / `改图` 中带独立词 `gif` 触发）**：
+  - **OpenAI Images 2.6 原生 GIF API（`gif_provider: openai_images_26`）**：直连 `/v1/images/generations`（`gpt-image-2.6-flare` / `gpt-image-2.6-sunburst`），原生传入 `output_format: "gif"`、`frame_count`、`frame_duration_ms` 直接文生 GIF，跳过中间底图步骤并校验真动画字节（注：OpenAI 官方 `/images/edits` 端点当前暂不支持 GIF 输出，带参考图 `改图 gif` 建议使用下方沙箱引擎）。
+  - **Codex CLI 受限沙箱合成（`gif_provider: codex_subscription`）**：支持带参考图 `改图 gif` 像素级锁死原文字/气泡/背景的分层微动（内置 2D 眨眼物理铁律与峰值帧自检），以及无参考图九宫格/分层合成；QQ 超 9.5MB 自动保动画降色缩尺，绝不退化成单帧静态图；默认 `gif_admin_only: true` 保护算力与成本。
 
 1. **内置 10 仓宽松协议蒸馏视觉库（`visual_kb/`，686 套原仓真色板 + 7 套 MIT 风格档案）**：
    - 严格从 10 个高星宽松协议（`MIT` / `Apache-2.0` / `CC0-1.0`）上游设计/配色仓蒸馏建库，零自造色卡、零编造规则；支持 `风格:xx` 显式指定档案，信息图按语义从 **21 种原仓版式**动态路由（不再写死四宫格）；
@@ -108,6 +112,10 @@ Finally, verify startup by having me send "生图帮助" in an admin private cha
    - **仅接受 `@机器人 生成PPT <主题与页数>`**（必须 `@` 后带空格再接 `生成PPT`，大小写均可识别，其他写法一律放行当普通聊天）：
    - `@机器人 生成PPT 2026春季新品推介方案 6页`
    - 默认生成**母版共享可编辑多页 `.pptx`**；如希望每页直接封装整张视觉设计图，请在描述中加入 `整图版`。
+6. **循环 GIF 动图（双引擎，默认 `gif_admin_only: true`）**
+   - 在 `生图` 或 `改图` 描述中加入独立词 `gif`（忽略大小写，不会误伤 `gift`）：
+   - `生图 一只蓝发Q版小猫眨眼摇尾巴 gif`
+   - `改图 gif 让角色眨眼睛，头顶呆毛摇晃`（带参考图建议用 `gif_provider: codex_subscription`）
 
 <a id="manual-install"></a>
 

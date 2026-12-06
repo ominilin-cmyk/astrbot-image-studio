@@ -36,7 +36,14 @@ ACK_LINES = (
     "画板已就绪，正在起稿绘制与细节回检，稍等一下。",
 )
 
-HELP_TEXT = """精画工坊（AstrBot Image Studio v2.0）使用说明：
+GIF_ACK_LINES = (
+    "收到，正在制作循环 GIF 动图，完成后直接发给你。",
+    "动图制作中，会比静态生图稍慢一些，请稍候片刻。",
+    "已开始制作循环动图，生成后会第一时间发给你。",
+    "收到动图需求，正在逐帧合成处理，请稍等一下。",
+)
+
+HELP_TEXT = """精画工坊（AstrBot Image Studio v2.2）使用说明：
 
 【触发前提】
 - 私聊：直接发送「生图 ...」「改图 ...」或「生图帮助」即可。
@@ -55,17 +62,61 @@ HELP_TEXT = """精画工坊（AstrBot Image Studio v2.0）使用说明：
    - 微信：先发出图片（或找到聊天里已有的图），再长按/右键「引用」该图片并输入「改图 ...」/「生图 ...」（群聊引用时记得同时 @机器人）。
 
 4. 生成多页可编辑 PPT（仅限严格口令）：
-   @机器人 生成PPT 2026春季新品推介方案 6页"""
+   @机器人 生成PPT 2026春季新品推介方案 6页
+
+5. 生成循环 GIF 动图（支持 OpenAI Images 2.6 原生 API 与 Codex CLI 沙箱双引擎）：
+   在「生图」或「改图」内容里加上独立词 gif 即可，例如：
+   生图 一只蓝发Q版小猫眨眼摇尾巴 gif
+   改图 gif 让角色眨眼睛，头顶呆毛摇晃"""
 
 PPT_HELP_TEXT = "请在「@机器人 生成PPT 」后面写明主题或页数要求（例如：@机器人 生成PPT 2026春季新品推介方案 6页）。"
 
 
+def _compress_gif_for_qq(image_path: Path, max_bytes: int = QQ_MAX_IMAGE_BYTES) -> Path:
+    """QQ 端 GIF 超限时保动画降色缩尺，绝不转成单帧 JPEG。"""
+    capped = image_path.with_name(f"{image_path.stem}_qq_capped.gif")
+    frames_rgba: list[PILImage.Image] = []
+    durations: list[int] = []
+    with PILImage.open(image_path) as img:
+        n_frames = int(getattr(img, "n_frames", 1))
+        for idx in range(n_frames):
+            img.seek(idx)
+            frames_rgba.append(img.convert("RGBA"))
+            durations.append(int(img.info.get("duration") or 160))
+
+    for max_side, colors in ((512, 128), (400, 128), (360, 96), (320, 64), (256, 64)):
+        out_frames: list[PILImage.Image] = []
+        for fr in frames_rgba:
+            resized = fr.copy()
+            if max(resized.size) > max_side:
+                resized.thumbnail((max_side, max_side), PILImage.Resampling.LANCZOS)
+            pal = resized.convert("RGB").convert("P", palette=PILImage.Palette.ADAPTIVE, colors=colors)
+            out_frames.append(pal)
+        if not out_frames:
+            break
+        out_frames[0].save(
+            capped,
+            format="GIF",
+            save_all=True,
+            append_images=out_frames[1:],
+            duration=durations,
+            loop=0,
+            optimize=True,
+            disposal=2,
+        )
+        if capped.is_file() and capped.stat().st_size <= max_bytes:
+            return capped
+    return capped if capped.is_file() else image_path
+
+
 def prepare_image_for_platform(image_path: Path, platform: str) -> Path:
-    """微信与其他平台原样返回原图；QQ 官方端仅超限时按高质量保真转存。"""
+    """微信与其他平台原样返回原图；QQ 官方端仅超限时按高质量保真转存（GIF 保持动图不转单帧 JPEG）。"""
     if platform != "qq_official":
         return image_path
     if not image_path.is_file() or image_path.stat().st_size <= QQ_MAX_IMAGE_BYTES:
         return image_path
+    if image_path.suffix.lower() == ".gif":
+        return _compress_gif_for_qq(image_path, max_bytes=QQ_MAX_IMAGE_BYTES)
 
     capped = image_path.with_name(f"{image_path.stem}_qq_capped.jpg")
     with PILImage.open(image_path) as img:

@@ -21,6 +21,7 @@ STYLE_HINT_RE = re.compile(
     r"(?:^|[\s,，;；])风格\s*[:：]\s*([A-Za-z0-9_\-\u4e00-\u9fff]{1,28})",
     re.IGNORECASE,
 )
+GIF_WORD_RE = re.compile(r"(?<![A-Za-z0-9])gif(?![A-Za-z0-9])", re.IGNORECASE)
 
 
 def _extract_style_hint(text: str) -> tuple[str | None, str]:
@@ -48,6 +49,7 @@ class ParsedIntent:
     resolution: str | None = None
     aspect_ratio: str | None = None
     style_hint: str | None = None
+    output_gif: bool = False
 
 
 def parse_intent(raw_text: str) -> ParsedIntent | None:
@@ -67,12 +69,21 @@ def parse_intent(raw_text: str) -> ParsedIntent | None:
     resolution: str | None = None
     aspect_ratio: str | None = None
     style_hint: str | None = None
+    output_gif: bool = False
 
     tokens_consumed = 0
     while tokens_consumed < 3 and rest:
         parts = rest.split(maxsplit=1)
         head = parts[0].strip()
         tail = parts[1].lstrip() if len(parts) == 2 else ""
+
+        if head.lower() == "gif" and not output_gif:
+            output_gif = True
+            if tail:
+                rest = tail
+                tokens_consumed += 1
+                continue
+            break
 
         if head in POSTER_MODIFIERS and category_hint is None:
             category_hint = "poster"
@@ -111,9 +122,21 @@ def parse_intent(raw_text: str) -> ParsedIntent | None:
     if not rest:
         return None
 
+    if not output_gif and GIF_WORD_RE.search(rest):
+        output_gif = True
+
     editable_poster = any(kw in rest for kw in EDITABLE_KEYWORDS)
-    if editable_poster and category_hint is None:
-        category_hint = "poster"
+    if editable_poster:
+        output_gif = False
+        if category_hint is None:
+            category_hint = "poster"
+
+    if output_gif:
+        non_gif_text = re.sub(r"[\s:：,，。.!！?？]+", "", GIF_WORD_RE.sub("", rest))
+        if not non_gif_text:
+            if cmd == "生图":
+                return None
+            rest = "将参考图制作成自然可爱的无缝循环 GIF 动图"
 
     return ParsedIntent(
         kind="edit" if cmd == "改图" else "generate",
@@ -123,6 +146,7 @@ def parse_intent(raw_text: str) -> ParsedIntent | None:
         resolution=resolution,
         aspect_ratio=aspect_ratio,
         style_hint=style_hint,
+        output_gif=output_gif,
     )
 
 

@@ -921,5 +921,337 @@ class TestImageStudioSuite(unittest.TestCase):
             self.assertIn("img_tool=1", str(ctx_t.exception))
 
 
+    def test_resolve_codex_cli_prefers_newer_msix_package(self):
+        from astrbot_plugin_image_studio import codex_sub_image as csi
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            old_exe = base / "OpenAI" / "Codex" / "bin" / "oldhash" / "codex.exe"
+            old_exe.parent.mkdir(parents=True, exist_ok=True)
+            old_exe.write_bytes(b"old")
+            os.utime(old_exe, (1700000000, 1700000000))
+
+            msix_v1 = base / "msix_v1" / "codex.exe"
+            msix_v2 = base / "msix_v2" / "codex.exe"
+            msix_v1.parent.mkdir(parents=True, exist_ok=True)
+            msix_v2.parent.mkdir(parents=True, exist_ok=True)
+            msix_v1.write_bytes(b"v1")
+            msix_v2.write_bytes(b"v2")
+
+            explicit_exe = base / "custom" / "codex.exe"
+            explicit_exe.parent.mkdir(parents=True, exist_ok=True)
+            explicit_exe.write_bytes(b"custom")
+
+            with patch.object(csi.os, "name", "nt"), patch.dict(os.environ, {"LOCALAPPDATA": str(base)}, clear=False):
+                # 1. 多 MSIX 版本共存且新于 LocalAppData 旧版 -> 选最高版本 MSIX
+                with patch.object(
+                    csi,
+                    "_discover_windows_msix_codex_exes",
+                    return_value=[
+                        ((26, 1101, 100, 0), 1790000000_000000000, msix_v1),
+                        ((26, 1201, 5006, 0), 1796000000_000000000, msix_v2),
+                    ],
+                ):
+                    self.assertEqual(csi.resolve_codex_cli(), msix_v2)
+
+                # 2. 显式 codex_path 仍最高优先级
+                self.assertEqual(csi.resolve_codex_cli(str(explicit_exe)), explicit_exe)
+
+                # 3. MSIX 为空时正常回退 LocalAppData 旧目录
+                with patch.object(csi, "_discover_windows_msix_codex_exes", return_value=[]):
+                    self.assertEqual(csi.resolve_codex_cli(), old_exe)
+
+    def test_gif_strict_intent_validation_and_qq_compression(self):
+        from astrbot_plugin_image_studio import codex_sub_image as csi
+        from astrbot_plugin_image_studio.delivery import _compress_gif_for_qq
+
+        # 1. 严格只认独立词 gif（忽略大小写）
+        for ok_txt in ("生图 gif 一只橘猫", "生图 一只橘猫 GIF", "改图 把这张做成gif", "改图 gif"):
+            p = parse_intent(ok_txt)
+            self.assertIsNotNone(p, f"应解析: {ok_txt}")
+            assert p is not None
+            self.assertTrue(p.output_gif, f"应命中 output_gif: {ok_txt}")
+            self.assertTrue(bool(p.prompt.strip()))
+
+        for no_gif_txt in ("生图 圣诞gift礼盒", "生图 config界面", "生图 画一张动图", "生图 动画风格少女", "生图 表情包"):
+            p = parse_intent(no_gif_txt)
+            self.assertIsNotNone(p, f"应解析为普通图: {no_gif_txt}")
+            assert p is not None
+            self.assertFalse(p.output_gif, f"不应命中 output_gif: {no_gif_txt}")
+
+        # 裸 生图 gif 不拦截；同时带 可编辑 优先可编辑海报
+        self.assertIsNone(parse_intent("生图 gif"))
+        p_ed = parse_intent("生图 春季市集 gif 可编辑")
+        assert p_ed is not None
+        self.assertTrue(p_ed.editable_poster)
+        self.assertFalse(p_ed.output_gif)
+
+        # 2. _build_gif_command 安全边界参数
+        cmd = csi._build_gif_command(Path("codex.exe"), Path("."), "gpt-6.2-sol", [Path("reference-0.png")])
+        self.assertIn("workspace-write", cmd)
+        self.assertIn("shell_tool", cmd)
+        self.assertIn("view_image", cmd)
+        self.assertIn("image_generation", cmd)
+        self.assertIn("browser_use", cmd)
+        self.assertIn("computer_use", cmd)
+        self.assertIn('web_search="disabled"', cmd)
+
+        with csi._gif_work_dir() as wd:
+            self.assertTrue(wd.is_dir())
+            wd_saved = wd
+        self.assertFalse(wd_saved.exists())
+
+        # 3. _verify_and_read_gif 与 _compress_gif_for_qq 校验
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            good_gif = root / "output.gif"
+            frames = [PILImage.new("RGB", (120, 120), c) for c in ((255, 100, 100), (100, 255, 100), (100, 100, 255), (255, 255, 100))]
+            frames[0].save(good_gif, format="GIF", save_all=True, append_images=frames[1:], duration=160, loop=0)
+            data = csi._verify_and_read_gif(good_gif, root, 0)
+            self.assertTrue(data.startswith((b"GIF87a", b"GIF89a")))
+
+            # 单帧静态 GIF 应拒绝
+            static_gif = root / "static.gif"
+            frames[0].save(static_gif, format="GIF")
+            with self.assertRaises(ProviderAPIError):
+                csi._verify_and_read_gif(static_gif, root, 0)
+
+            # PNG 假冒 .gif 应拒绝
+            fake_gif = root / "fake.gif"
+            fake_gif.write_bytes(_make_png_bytes((200, 100, 100), (64, 64)))
+            with self.assertRaises(ProviderAPIError):
+                csi._verify_and_read_gif(fake_gif, root, 0)
+
+            # QQ 压缩保动画且后缀仍为 .gif
+            capped = _compress_gif_for_qq(good_gif, max_bytes=1024 * 1024)
+            self.assertEqual(capped.suffix.lower(), ".gif")
+            self.assertTrue(capped.read_bytes().startswith((b"GIF87a", b"GIF89a")))
+            with PILImage.open(capped) as cim:
+                self.assertTrue(getattr(cim, "is_animated", False))
+                self.assertGreaterEqual(getattr(cim, "n_frames", 1), 2)
+
+            # 4. HarnessEngine 走 output_gif=True 输出 final.gif；非 codex_subscription 抛 ProviderConfigError
+            async def _run_gif_mock():
+                mock_c = FakeGeminiClient(scenario="pass_first")
+
+                async def fake_gen_gif(**kw):
+                    return ImageGenResult(image_bytes=data, mime_type="image/gif", elapsed_sec=0.05, model="mock", usage={})
+
+                mock_c.generate_gif = fake_gen_gif  # type: ignore[attr-defined]
+                ref_png = root / "ref.png"
+                ref_png.write_bytes(_make_png_bytes((180, 200, 220), (120, 120)))
+                eng = ImageHarnessEngine(client=mock_c, jobs_root=root / "jobs")
+                res = await eng.run(HarnessRequest(prompt="把这张做成gif", mode="edit", output_gif=True, reference_images=[ref_png], job_id="j_gif"))
+                self.assertEqual(res.status, "PASS")
+                self.assertEqual(res.category, "gif")
+                self.assertEqual(res.render_track, "gif_layered_motion")
+                self.assertTrue(res.final_image_path and res.final_image_path.name == "final.gif")
+
+                non_codex = UnifiedModelClient(
+                    UnifiedClientConfig(
+                        vlm=VLMProviderConfig(provider="openai_compat", api_key="k", api_base="https://api.openai.com/v1", model="gpt-4o"),
+                        image=ImageProviderConfig(provider="openai_images", api_key="k", api_base="https://api.openai.com/v1", model="gpt-image-1"),
+                    )
+                )
+                with self.assertRaises(ProviderConfigError):
+                    await non_codex.generate_gif(prompt="test", reference_images=[ref_png])
+
+            asyncio.run(_run_gif_mock())
+
+        # 5. GIF 接单话术人格化与 2D 眨眼物理铁律/峰值帧自检核验
+        from astrbot_plugin_image_studio.delivery import GIF_ACK_LINES
+
+        self.assertGreaterEqual(len(GIF_ACK_LINES), 4)
+        for line in GIF_ACK_LINES:
+            self.assertNotIn("沙箱", line)
+            self.assertNotIn("分钟", line)
+            self.assertNotIn("自检", line)
+
+        pkg_root = Path(__file__).resolve().parents[1]
+        self.assertNotIn("沙箱逐帧合成", (pkg_root / "main.py").read_text(encoding="utf-8"))
+        harness_txt = (pkg_root / "harness.py").read_text(encoding="utf-8")
+        self.assertIn("65%～80%", harness_txt)
+        self.assertIn("严禁把眼睛向上眼线或眉毛方向压缩", harness_txt)
+        codex_txt = (pkg_root / "codex_sub_image.py").read_text(encoding="utf-8")
+        self.assertIn("NEVER squish the eye upward", codex_txt)
+        self.assertIn("peak motion frames", codex_txt)
+        self.assertIn("gif_ack_lines", (pkg_root / "_conf_schema.json").read_text(encoding="utf-8"))
+
+    def test_openai_images_26_native_gif_api_contract_and_key_isolation(self):
+        import base64
+        from PIL import Image as PILImage
+        from astrbot_plugin_image_studio.providers import (
+            GifProviderConfig,
+            ImageProviderConfig,
+            ProviderAPIError,
+            ProviderConfigError,
+            UnifiedClientConfig,
+            UnifiedModelClient,
+            VLMProviderConfig,
+            build_unified_config_from_plugin_cfg,
+            _validate_gif_bytes,
+        )
+
+        # 生成合法 3 帧测试 GIF 字节
+        buf = io.BytesIO()
+        frames = [PILImage.new("RGB", (32, 32), c) for c in ((255, 0, 0), (0, 255, 0), (0, 0, 255))]
+        frames[0].save(buf, format="GIF", save_all=True, append_images=frames[1:], duration=150, loop=0)
+        valid_gif_bytes = buf.getvalue()
+        valid_gif_b64 = base64.b64encode(valid_gif_bytes).decode("ascii")
+
+        # 1. generations payload 契约（禁止 stream/partial_images/output_compression）+ 跳过 base.png
+        cfg1 = build_unified_config_from_plugin_cfg(
+            {
+                "vlm_provider": "openai_compat",
+                "vlm_api_key": "sk-vlm",
+                "image_provider": "codex_subscription",
+                "gif_provider": "openai_images_26",
+                "gif_api_key": "sk-gif-26",
+                "gif_model": "gpt-image-2.6-sunburst",
+            },
+            default_env_path="",
+        )
+        client1 = UnifiedModelClient(cfg1)
+        self.assertEqual(client1.resolve_gif_backend(), "openai_images_26")
+
+        captured: list[dict] = []
+
+        async def fake_post_json(url, *, headers, payload, secret, proxy, timeout_sec, allow_retry=True):
+            captured.append({"url": url, "payload": payload, "allow_retry": allow_retry})
+            return {"data": [{"b64_json": valid_gif_b64}], "usage": {"total_tokens": 10}}
+
+        client1._post_json = fake_post_json  # type: ignore[method-assign]
+
+        async def _run_case1():
+            res = await client1.generate_gif(prompt="cute cat blinking", frame_count=9, frame_duration_ms=163)
+            self.assertEqual(res.mime_type, "image/gif")
+            self.assertEqual(res.model, "gpt-image-2.6-sunburst")
+            self.assertTrue(res.image_bytes.startswith((b"GIF87a", b"GIF89a")))
+            self.assertEqual(len(captured), 1)
+            self.assertTrue(captured[0]["url"].endswith("/images/generations"))
+            self.assertFalse(captured[0]["allow_retry"])
+            pl = captured[0]["payload"]
+            self.assertEqual(pl["output_format"], "gif")
+            self.assertEqual(pl["frame_count"], 9)
+            self.assertEqual(pl["frame_duration_ms"], 160)
+            self.assertEqual(pl["size"], "auto")
+            for forbidden in ("stream", "partial_images", "output_compression"):
+                self.assertNotIn(forbidden, pl)
+
+            # HarnessEngine 走 openai_images_26 时跳过 base.png 生成
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                mock_c = FakeGeminiClient(scenario="pass_first")
+                mock_c.resolve_gif_backend = lambda: "openai_images_26"  # type: ignore[attr-defined]
+                base_called = []
+
+                async def fail_if_base(**kw):
+                    base_called.append(kw)
+                    raise AssertionError("openai_images_26 不应先生成 base.png")
+
+                async def fake_gen_gif(**kw):
+                    return ImageGenResult(image_bytes=valid_gif_bytes, mime_type="image/gif", elapsed_sec=0.05, model="gpt-image-2.6-flare", usage={})
+
+                mock_c.generate_image = fail_if_base  # type: ignore[method-assign]
+                mock_c.generate_gif = fake_gen_gif  # type: ignore[attr-defined]
+                eng = ImageHarnessEngine(client=mock_c, jobs_root=root / "jobs")
+                hres = await eng.run(HarnessRequest(prompt="一只蓝发小猫眨眼 gif", mode="generate", output_gif=True, job_id="j_gif_26"))
+                self.assertEqual(hres.status, "PASS")
+                self.assertEqual(hres.render_track, "gif_openai_26_native")
+                self.assertEqual(base_called, [])
+                self.assertFalse((hres.job_dir / "base.png").exists())
+
+        asyncio.run(_run_case1())
+
+        # 2. auto 模式自动识别 image_provider=openai_images + gpt-image-2.6-*
+        cfg2 = build_unified_config_from_plugin_cfg(
+            {
+                "vlm_provider": "openai_compat",
+                "vlm_api_key": "sk-vlm",
+                "image_provider": "openai_images",
+                "image_api_key": "sk-img-26",
+                "image_model": "gpt-image-2.6-flare",
+                "gif_provider": "auto",
+            },
+            default_env_path="",
+        )
+        self.assertEqual(UnifiedModelClient(cfg2).resolve_gif_backend(), "openai_images_26")
+
+        # 3. 自定义网关密钥隔离（延迟报错，且对外剥离主机名）
+        cfg3 = build_unified_config_from_plugin_cfg(
+            {
+                "vlm_provider": "openai_compat",
+                "vlm_api_key": "sk-vlm",
+                "image_provider": "codex_subscription",
+                "gif_provider": "openai_images_26",
+                "gif_api_base": "https://secret-relay.example.invalid/v1",
+            },
+            default_env_path="",
+        )
+        client3 = UnifiedModelClient(cfg3)
+        with self.assertRaises(ProviderConfigError) as ctx3:
+            asyncio.run(client3.generate_gif(prompt="test"))
+        self.assertNotIn("secret-relay.example.invalid", str(ctx3.exception))
+        self.assertIn("secret-relay.example.invalid", getattr(ctx3.exception, "log_detail", ""))
+
+        # 4. 假 GIF 字节拦截（PNG 伪装 GIF）
+        fake_png = _make_png_bytes((200, 100, 100), (32, 32))
+        with self.assertRaises(ProviderAPIError):
+            _validate_gif_bytes(fake_png)
+
+        # 5. /images/edits 返回 400 不支持 GIF 时给出清晰提示
+        class _FakeResp:
+            status = 400
+            async def __aenter__(self): return self
+            async def __aexit__(self, *a): return False
+            async def text(self): return '{"error": {"message": "output_format gif is not supported on edits"}}'
+
+        class _FakeSession:
+            def __init__(self, *a, **kw): pass
+            async def __aenter__(self): return self
+            async def __aexit__(self, *a): return False
+            def post(self, *a, **kw): return _FakeResp()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ref_p = Path(tmp) / "ref.png"
+            ref_p.write_bytes(fake_png)
+            with patch("astrbot_plugin_image_studio.providers.aiohttp.ClientSession", _FakeSession):
+                with self.assertRaises(ProviderAPIError) as ctx5:
+                    asyncio.run(client1.generate_gif(prompt="blink", reference_images=[ref_p]))
+                self.assertIn("codex_subscription", str(ctx5.exception))
+
+        # 6. 默认 auto + image_provider=codex_subscription 且未填 gif_api_key 时保持 codex_subscription
+        cfg6 = build_unified_config_from_plugin_cfg(
+            {
+                "vlm_provider": "openai_responses",
+                "vlm_api_base": "http://127.0.0.1:18080/v1",
+                "vlm_api_key": "sk-local",
+                "image_provider": "codex_subscription",
+                "gif_provider": "auto",
+            },
+            default_env_path="",
+        )
+        self.assertEqual(UnifiedModelClient(cfg6).resolve_gif_backend(), "codex_subscription")
+
+        # 7. 无可用 GIF 后端时提前报错，绝不先扣费生成 base.png
+        async def _run_case7():
+            with tempfile.TemporaryDirectory() as tmp:
+                mock_c = FakeGeminiClient(scenario="pass_first")
+                mock_c.resolve_gif_backend = lambda: ""  # type: ignore[attr-defined]
+                called = []
+
+                async def fail_if_called(**kw):
+                    called.append(kw)
+                    raise AssertionError("无 GIF 后端时不应调用 generate_image")
+
+                mock_c.generate_image = fail_if_called  # type: ignore[method-assign]
+                eng = ImageHarnessEngine(client=mock_c, jobs_root=Path(tmp) / "jobs")
+                with self.assertRaises(ProviderConfigError):
+                    await eng.run(HarnessRequest(prompt="小猫眨眼 gif", mode="generate", output_gif=True, job_id="j_no_gif"))
+                self.assertEqual(called, [])
+
+        asyncio.run(_run_case7())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

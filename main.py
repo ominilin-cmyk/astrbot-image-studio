@@ -22,7 +22,7 @@ from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.message_components import At, AtAll, Image as AstrImage, Plain, Reply
 from astrbot.api.star import Context, Star, StarTools, register
 
-from .delivery import HELP_TEXT, PPT_HELP_TEXT, send_ack, send_final_file, send_final_image, send_text
+from .delivery import GIF_ACK_LINES, HELP_TEXT, PPT_HELP_TEXT, send_ack, send_final_file, send_final_image, send_text
 from .harness import HarnessRequest, ImageHarnessEngine
 from .intent import ParsedIntent, parse_intent, parse_ppt_command_rest
 from .policy import PolicyConfig, PolicyDenied, SharedPolicyStore
@@ -242,8 +242,8 @@ class ImageHarnessFilter(filter.CustomFilter):
 @register(
     PLUGIN_NAME,
     "ominilin-cmyk",
-    "设计级多厂商 AstrBot 生图与可编辑 PPTX 工坊（10 仓视觉知识库、可编辑海报/PPTX、二次元锁脸、单次回检、ChatGPT 订阅生图与多厂商混搭）",
-    "2.0.1",
+    "设计级多厂商 AstrBot 生图、双引擎 GIF 动图与可编辑 PPTX 工坊（10 仓视觉知识库、可编辑海报/PPTX、二次元锁脸、单次回检、OpenAI Images 2.6 原生 GIF、ChatGPT 订阅生图与多厂商混搭）",
+    "2.2.0",
     PLUGIN_REPO,
 )
 class ImageHarnessPlugin(Star):
@@ -297,6 +297,7 @@ class ImageHarnessPlugin(Star):
             "vlm_model", "vlm_thinking_level", "vlm_proxy",
             "image_provider", "image_api_base", "image_api_key", "image_env_file_path",
             "image_model", "image_quality", "image_proxy", "codex_path", "codex_home",
+            "gif_provider", "gif_api_base", "gif_api_key", "gif_env_file_path", "gif_model", "gif_proxy",
             "api_key", "api_base", "env_file_path", "proxy",
         )
         return (*(str(self.cfg.get(k) or "").strip() for k in keys), str(self._resolve_jobs_root()))
@@ -356,6 +357,10 @@ class ImageHarnessPlugin(Star):
             await send_text(event, PPT_HELP_TEXT)
             return
 
+        if parsed.output_gif and not parsed.editable_poster and bool(self.cfg.get("gif_admin_only", True)) and not effective_admin:
+            await send_text(event, "GIF 动图模式当前仅对管理员开放。")
+            return
+
         staging_dir = Path(tempfile.mkdtemp(prefix="image_studio_stage_"))
         lease_id: str | None = None
         try:
@@ -383,7 +388,7 @@ class ImageHarnessPlugin(Star):
             dynamic_ttl = (
                 1500
                 if parsed.kind == "ppt" and parsed.ppt_mode == "visual_slide_pptx"
-                else (900 if parsed.kind == "ppt" else 600)
+                else (900 if (parsed.kind == "ppt" or (parsed.output_gif and not parsed.editable_poster)) else 600)
             )
             try:
                 lease_id = self.policy_store.reserve(
@@ -403,6 +408,8 @@ class ImageHarnessPlugin(Star):
                 await send_text(event, "收到，开始逐页绘制整图版 PPTX（上限 6 页），约需 4 到 8 分钟，请稍候。")
             elif parsed.kind == "ppt":
                 await send_text(event, "收到，开始规划并制作可编辑 PPTX，生成底图与排版约需 2 到 3 分钟，请稍候。")
+            elif parsed.output_gif and not parsed.editable_poster:
+                await send_ack(event, self._str_list("gif_ack_lines") or GIF_ACK_LINES)
             else:
                 await send_ack(event, self._str_list("ack_lines"))
 
@@ -411,6 +418,7 @@ class ImageHarnessPlugin(Star):
                 mode="ppt" if parsed.kind == "ppt" else ("edit" if parsed.kind == "edit" else "generate"),
                 category_hint=parsed.category_hint,
                 editable_poster=parsed.editable_poster,
+                output_gif=parsed.output_gif and not parsed.editable_poster,
                 ppt_mode=parsed.ppt_mode,
                 ppt_pages=parsed.ppt_pages,
                 aspect_ratio=parsed.aspect_ratio,

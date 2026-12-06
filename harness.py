@@ -35,6 +35,7 @@ from .pptx_builder import (
     build_visual_fullbleed_deck_pptx,
     resolve_palette_roles,
 )
+from .providers import ProviderConfigError
 
 MAX_PROMPT_LEN = 1200
 MAX_REFERENCE_IMAGES = 4
@@ -282,9 +283,10 @@ class HarnessRequest:
     reference_images: list[Path] = field(default_factory=list)
     enable_critic: bool = True
     enable_color_rules: bool = True
-    enable_v0_v1_compare: bool = False     # 默认 False；可在插件配置中按需开启
+    enable_v0_v1_compare: bool = False     # 默认 False 兼容旧单测；本机插件配置默认 True
     max_refinements: int = 1
     style_hint: str | None = None
+    output_gif: bool = False
     job_id: str | None = None
 
 
@@ -327,11 +329,11 @@ class ImageHarnessEngine:
         self,
         *,
         client: Any,
-        jobs_root: Path | str | None = None,
+        jobs_root: Path | str = Path(__file__).resolve().parent / ".runtime" / "jobs",
         kb_root: Path | str = DEFAULT_KB_ROOT,
     ):
         self.client = client
-        self.jobs_root = Path(jobs_root) if jobs_root else (Path(__file__).resolve().parent / ".runtime" / "jobs")
+        self.jobs_root = Path(jobs_root)
         self.kb_root = Path(kb_root)
         self.kb_router = _load_kb_router(self.kb_root)
 
@@ -1065,6 +1067,206 @@ class ImageHarnessEngine:
             total_elapsed_sec=round(sum(timings.values()), 2), step_timings=timings,
         )
 
+    async def _run_gif_job(
+        self,
+        *,
+        req: HarnessRequest,
+        clean_prompt: str,
+        clean_refs: list[Path],
+        job_id: str,
+        job_dir: Path,
+        timings: dict[str, float],
+    ) -> HarnessResult:
+        has_refs = bool(clean_refs)
+        aspect_ratio = req.aspect_ratio or "1:1"
+        gif_backend = self.client.resolve_gif_backend() if hasattr(self.client, "resolve_gif_backend") else "codex_subscription"
+        if not gif_backend:
+            raise ProviderConfigError(
+                "当前未配置可用的 GIF 生成后端：请将 gif_provider 设为 openai_images_26（配置 gif_api_key 与 gpt-image-2.6-flare/sunburst），"
+                "或设为 codex_subscription（使用本机已登录的官方 Codex CLI 沙箱合成）。"
+            )
+
+        if gif_backend == "openai_images_26":
+            sys_prompt = (
+                "你是原生 GIF 动图规划专家。请根据用户需求"
+                + ("与已附带的参考原图" if has_refs else "")
+                + "输出严格 JSON（严禁写入井号色号）：\n"
+                "1. 忠实遵照用户指定的画面主体、风格与循环动作；若用户未指定帧数，默认 frame_count=9（范围 2~16）、frame_duration_ms=200（范围 20~2000，10 的倍数）。\n"
+                "2. 在 gif_prompt 中输出清晰、可直接交给原生 GIF 生图模型（GPT Image 2.6）的完整画面与无缝循环动作描述。\n"
+                "3. 若涉及暴力、色情或极端违法内容，设 safety_blocked=true。\n\n"
+                "输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", "
+                "\"frame_count\": 9, \"frame_duration_ms\": 200, \"gif_prompt\": \"\"}"
+            )
+            plan_res = await self.client.generate_json(
+                system_prompt=sys_prompt,
+                user_prompt=f"用户原始需求：{clean_prompt}\n目标画幅比例：{aspect_ratio}",
+                images=clean_refs or None,
+                temperature=0.2,
+            )
+            timings["gif_plan"] = plan_res.elapsed_sec
+            plan = plan_res.data if isinstance(plan_res.data, dict) else {}
+            (job_dir / "gif_plan.json").write_text(
+                json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+            if plan.get("safety_blocked"):
+                return HarnessResult(
+                    job_id=job_id, job_dir=job_dir, final_image_path=None,
+                    status="SAFETY_BLOCKED", category="gif", render_track="blocked",
+                    template_id="", aspect_ratio=aspect_ratio, resolution=req.resolution,
+                    spec=plan, style_profile_id="",
+                    total_elapsed_sec=round(sum(timings.values()), 2),
+                    step_timings=timings, user_notice=str(plan.get("safety_reason") or "请求内容未通过安全复核。"),
+                )
+            try:
+                frame_count = max(2, min(int(plan.get("frame_count") or 9), 16))
+            except (TypeError, ValueError):
+                frame_count = 9
+            try:
+                frame_duration_ms = max(20, min(int(round(int(plan.get("frame_duration_ms") or 200) / 10.0) * 10), 2000))
+            except (TypeError, ValueError):
+                frame_duration_ms = 200
+            gif_prompt = _strip_hex_codes(str(plan.get("gif_prompt") or clean_prompt).strip())
+            gif_res = await self.client.generate_gif(
+                prompt=gif_prompt,
+                reference_images=clean_refs or None,
+                strategy="native_api",
+                frame_count=frame_count,
+                frame_duration_ms=frame_duration_ms,
+                aspect_ratio=aspect_ratio,
+                timeout_sec=240.0,
+            )
+            timings["gif_native_api"] = gif_res.elapsed_sec
+            final_gif = job_dir / "final.gif"
+            final_gif.write_bytes(gif_res.image_bytes)
+            return HarnessResult(
+                job_id=job_id,
+                job_dir=job_dir,
+                final_image_path=final_gif,
+                status="PASS",
+                category="gif",
+                render_track="gif_openai_26_native",
+                template_id="openai_images_26_gif",
+                aspect_ratio=aspect_ratio,
+                resolution=req.resolution,
+                spec=plan,
+                style_profile_id="",
+                color_rule_mode="gif_native_api",
+                color_palette_id="",
+                total_elapsed_sec=round(sum(timings.values()), 2),
+                step_timings=timings,
+            )
+
+        sys_prompt = (
+            "你是循环 GIF 动图规划专家。请根据用户需求"
+            + ("与已附带的参考原图" if has_refs else "")
+            + "输出严格 JSON（严禁写入井号色号）：\n"
+            "1. 【忠实遵照用户动作】：若用户明确指定了具体动作（如眨眼、挥手、摇尾巴、晃饭碗等），"
+            "100% 严格按用户指定动作规划，严禁擅自替换或硬塞无关动作；"
+            "仅当用户未写明具体动作时，设计自然、克制、Q 弹的小幅无缝循环动作。\n"
+            "2. 【策略选择】："
+            + (
+                "本次有参考原图，strategy 固定设为 \"layered_motion\"（对原图做分层微动并像素级锁死所有原始文字/气泡与背景，不重绘原图）。\n"
+                if has_refs
+                else (
+                    "本次无参考图：若为小幅表情/立绘微动，设 strategy=\"layered_motion\"，在 base_image_prompt 写一张干净完整的单主体高清图（纯视觉无多余标题水印）；"
+                    "若为大幅度连续动作（如奔跑、跳舞、翻跟头），设 strategy=\"spritesheet_grid\"，在 base_image_prompt 写一张无边框、无分割线、等距 3x3 九宫格同角色连续动作序列帧（纯色背景、9 格无缝循环）。\n"
+                )
+            )
+            + "3. 【文字与背景锁死】：在 static_regions_hint 中明确指出画面中需要 100% 静止不动的文字、气泡或背景区域。\n"
+            "4. 【2D 动画物理铁律（仅在涉及对应动作时生效）】：若涉及眨眼/闭眼，必须固定下眼眶不动、由上眼皮从上往下遮盖闭合，严禁把眼睛向上眼线或眉毛方向压缩！完全闭眼线必须落在原眼眶高度约 65%～80%（偏中下方），上眼皮下移后上方露出的眼窝用周围肤色平滑补底，压在眼眶上的刘海原像素保留在最上层，眉毛保持原位（或仅微沉 1～2px）。若涉及呆毛/尾巴/耳朵/蝴蝶结等小部件摇摆且用户未指定角度，建议采用肉眼清晰可见的自然摆幅（约 ±5°～8°），避免 ±1°～2° 几乎看不出动静。\n"
+            "5. 【帧参数】：frame_count 范围 4~16（默认 9），frame_duration_ms 范围 60~400（默认 160）。\n"
+            "6. 【安全检查】：若涉及暴力、色情或极端违法内容，设 safety_blocked=true。\n\n"
+            "输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", \"strategy\": \"layered_motion\", "
+            "\"frame_count\": 9, \"frame_duration_ms\": 160, \"base_image_prompt\": \"\", "
+            "\"static_regions_hint\": \"\", \"motion_plan\": \"\"}"
+        )
+        plan_res = await self.client.generate_json(
+            system_prompt=sys_prompt,
+            user_prompt=f"用户原始需求：{clean_prompt}\n目标画幅比例：{aspect_ratio}",
+            images=clean_refs or None,
+            temperature=0.2,
+        )
+        timings["gif_plan"] = plan_res.elapsed_sec
+        plan = plan_res.data if isinstance(plan_res.data, dict) else {}
+        (job_dir / "gif_plan.json").write_text(
+            json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+
+        if plan.get("safety_blocked"):
+            return HarnessResult(
+                job_id=job_id, job_dir=job_dir, final_image_path=None,
+                status="SAFETY_BLOCKED", category="gif", render_track="blocked",
+                template_id="", aspect_ratio=aspect_ratio, resolution=req.resolution,
+                spec=plan, style_profile_id="",
+                total_elapsed_sec=round(sum(timings.values()), 2),
+                step_timings=timings, user_notice=str(plan.get("safety_reason") or "请求内容未通过安全复核。"),
+            )
+
+        raw_strat = str(plan.get("strategy") or "layered_motion").strip()
+        strategy = "layered_motion" if has_refs else (
+            raw_strat if raw_strat in ("layered_motion", "spritesheet_grid") else "layered_motion"
+        )
+        try:
+            frame_count = max(4, min(int(plan.get("frame_count") or 9), 16))
+        except (TypeError, ValueError):
+            frame_count = 9
+        try:
+            frame_duration_ms = max(60, min(int(plan.get("frame_duration_ms") or 160), 400))
+        except (TypeError, ValueError):
+            frame_duration_ms = 160
+
+        if clean_refs:
+            gif_refs = clean_refs
+        else:
+            base_prompt = _strip_hex_codes(str(plan.get("base_image_prompt") or clean_prompt).strip())
+            base_res = await self.client.generate_image(
+                prompt=base_prompt,
+                reference_images=None,
+                aspect_ratio=aspect_ratio,
+                resolution=req.resolution,
+            )
+            timings["gif_base_image"] = base_res.elapsed_sec
+            base_path = job_dir / "base.png"
+            base_path.write_bytes(base_res.image_bytes)
+            gif_refs = [base_path]
+
+        static_hint = str(plan.get("static_regions_hint") or "").strip()
+        motion_plan = str(plan.get("motion_plan") or clean_prompt).strip()
+        motion_prompt = f"用户原始需求：{clean_prompt}\n循环动作要求：{motion_plan}"
+        if static_hint:
+            motion_prompt += f"\n必须保持静止不变的区域：{static_hint}"
+
+        gif_res = await self.client.generate_gif(
+            prompt=motion_prompt,
+            reference_images=gif_refs,
+            strategy=strategy,
+            frame_count=frame_count,
+            frame_duration_ms=frame_duration_ms,
+            aspect_ratio=aspect_ratio,
+            timeout_sec=480.0,
+        )
+        timings["gif_synthesize"] = gif_res.elapsed_sec
+        final_gif = job_dir / "final.gif"
+        final_gif.write_bytes(gif_res.image_bytes)
+
+        return HarnessResult(
+            job_id=job_id,
+            job_dir=job_dir,
+            final_image_path=final_gif,
+            status="PASS",
+            category="gif",
+            render_track=f"gif_{strategy}",
+            template_id="codex_sandbox_gif",
+            aspect_ratio=aspect_ratio,
+            resolution=req.resolution,
+            spec=plan,
+            style_profile_id="",
+            color_rule_mode="gif_sandbox",
+            color_palette_id="",
+            total_elapsed_sec=round(sum(timings.values()), 2),
+            step_timings=timings,
+        )
+
     async def run(self, req: HarnessRequest) -> HarnessResult:
         _prune_old_jobs(self.jobs_root)
         job_id = req.job_id or f"job_{int(time.time())}_{uuid.uuid4().hex[:6]}"
@@ -1110,6 +1312,16 @@ class ImageHarnessEngine:
                 clean_refs.append(sanitize_reference_image(src, job_dir / f"ref_{idx + 1}.png"))
 
         has_refs = bool(clean_refs)
+        if req.output_gif and not req.editable_poster:
+            return await self._run_gif_job(
+                req=req,
+                clean_prompt=clean_prompt,
+                clean_refs=clean_refs,
+                job_id=job_id,
+                job_dir=job_dir,
+                timings=timings,
+            )
+
         t_act = time.perf_counter()
         domain_override = req.category_hint if req.category_hint in ("poster", "anime", "ppt", "general") else None
         if req.editable_poster and domain_override is None:

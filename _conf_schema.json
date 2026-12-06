@@ -9,6 +9,11 @@
     "type": "bool",
     "default": true
   },
+  "gif_admin_only": {
+    "description": "GIF 动图模式仅允许管理员使用（保护原生 API 成本与沙箱算力，未来开放静态生图给群友时仍默认保护 GIF）",
+    "type": "bool",
+    "default": true
+  },
   "admin_user_ids": {
     "description": "额外管理员账号 ID 列表（除 AstrBot 全局管理员外的补充 ID）",
     "type": "list",
@@ -83,9 +88,35 @@
     "default": ""
   },
   "image_model": {
-    "description": "云端生图/改图模型 ID（如 gemini-nano-banana-2.1 / gpt-image-2.5-sunburst / gpt-image-2.5-flare / qwen-image-3.0-pro / qwen-image-2.0-pro / 订阅模式 gpt-6.2-sol 或 gpt-6.2-astra）",
+    "description": "云端生图/改图模型 ID（如 gemini-nano-banana-2.1 / gpt-image-2.6-flare / gpt-image-2.6-sunburst / gpt-image-2.5-sunburst / qwen-image-3.0-pro / 订阅模式 gpt-6.2-sol 或 gpt-6.2-astra）",
     "type": "string",
     "default": "gemini-nano-banana-2.1"
+  },
+  "gif_provider": {
+    "description": "GIF 动图生成后端：auto（自动：配了 gif_api_key/gpt-image-2.6 时走原生 API，否则沿用 codex_subscription 沙箱合成）/ openai_images_26（OpenAI Images 2.6 原生 GIF API）/ codex_subscription（本机官方 Codex CLI 沙箱合成）",
+    "type": "string",
+    "default": "auto",
+    "options": ["auto", "openai_images_26", "codex_subscription"]
+  },
+  "gif_api_base": {
+    "description": "可选：GIF 原生 API 基础地址（仅 openai_images_26 生效；留空默认 https://api.openai.com/v1，自定义中转站需单独填 gif_api_key）",
+    "type": "string",
+    "default": ""
+  },
+  "gif_api_key": {
+    "description": "可选：GIF 原生 API Key（仅 openai_images_26 生效；与画师端严格同源时留空自动复用）",
+    "type": "string",
+    "default": ""
+  },
+  "gif_env_file_path": {
+    "description": "可选：GIF 原生 API 密钥文件路径（仅 openai_images_26 生效，留空不读取外部文件）",
+    "type": "string",
+    "default": ""
+  },
+  "gif_model": {
+    "description": "可选：GIF 原生 API 模型 ID（仅 openai_images_26 生效，留空默认 gpt-image-2.6-flare，可选 gpt-image-2.6-sunburst）",
+    "type": "string",
+    "default": ""
   },
   "codex_path": {
     "description": "可选：官方 Codex CLI 路径（仅 image_provider=codex_subscription 时生效，留空自动探测本机 codex.exe / codex）",
@@ -151,6 +182,11 @@
   },
   "ack_lines": {
     "description": "可选：开画接话随机话术列表（留空使用内置中性随机池；可填入多句贴合自身机器人人格）",
+    "type": "list",
+    "default": []
+  },
+  "gif_ack_lines": {
+    "description": "可选：GIF 动图接话随机话术列表（留空使用内置中性随机池；可填入多句贴合自身机器人人格）",
     "type": "list",
     "default": []
   },
