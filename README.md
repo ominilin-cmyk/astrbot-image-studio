@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="logo.png" alt="AstrBot Image Studio Logo" width="160" height="160" />
+  <img src="logo.png" alt="AstrBot Image Studio Logo" width="420" height="420" />
 </p>
 
 # AstrBot Image Studio
