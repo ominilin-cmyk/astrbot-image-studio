@@ -1,6 +1,6 @@
 name: astrbot_plugin_image_studio
 display_name: 精画工坊 (Image Studio)
-desc: 面向不想部署本地模型/显卡/ComfyUI 用户的轻量 AstrBot 云端视觉插件（v2.3.0）：覆盖常规生图、参考图精改、可编辑单页海报与多页 .pptx 初稿、双引擎循环 GIF，内置 10 仓宽松协议视觉知识库（686 套原仓色板 / 7 套 MIT 风格档案 / 21 种信息图版式），并新增按需空间光学物理核对卡、本机反射矩阵手性硬算、Critic 局部 1:1 放大复检与 PK 硬错透传；支持 ChatGPT 订阅（Codex CLI）与 Gemini / DeepSeek / 阿里云百炼 / OpenAI 自由混搭。
+desc: AstrBot 精画工坊 v2.3.0（适配 AstrBot v4）：面向不想部署本地模型/显卡/ComfyUI 用户的轻量云端视觉插件，覆盖常规生图、参考图精改、可编辑单页海报与多页 .pptx 初稿、双引擎循环 GIF，内置 10 仓宽松协议视觉知识库（686 套原仓色板 / 7 套 MIT 风格档案 / 21 种信息图版式），并新增按需空间光学物理核对卡、本机反射矩阵手性硬算、Critic 局部 1:1 放大复检与 PK 硬错透传；支持 ChatGPT 订阅（Codex CLI）与 Gemini / DeepSeek / 阿里云百炼 / OpenAI 自由混搭。
 author: ominilin-cmyk
 version: 2.3.0
 repo: https://github.com/ominilin-cmyk/astrbot-image-studio

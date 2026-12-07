@@ -4,7 +4,7 @@
 
 # AstrBot Image Studio
 
-AstrBot Image Studio (`v2.3.0`) is a **lightweight, zero-GPU cloud visual plugin** for [AstrBot](https://github.com/AstrBotDevs/AstrBot) — built for users who **do not want to run local models, GPUs, Docker containers, or ComfyUI/WebUI node graphs**.
+AstrBot Image Studio (`v2.3.0`) is a **lightweight, zero-GPU cloud visual plugin** for [AstrBot](https://github.com/AstrBotDevs/AstrBot) v4 (`>=4.0.0, <5`) — built for users who **do not want to run local models, GPUs, Docker containers, or ComfyUI/WebUI node graphs**.
 
 Instead of forwarding a raw one-line prompt straight to a model, it puts a thin Python harness around your cloud APIs or locally logged-in official [Codex CLI](https://github.com/openai/codex) subscription to handle four everyday outputs in QQ and WeChat: **static images & posters (`.png`)**, **reference-guided edits (up to 4 images)**, **editable PowerPoint drafts (`.pptx`)**, and **looping GIFs (`.gif`)**. Across typical day-to-day prompts, it aims to cover roughly **~60%–70% of routine local-workflow utility** (an empirical estimate without a formal benchmark; actual ceilings depend heavily on the chosen cloud model).
 
@@ -26,32 +26,41 @@ Give either prompt to an AI assistant that can run commands on your computer.
 **English**
 
 ```text
-Help me install AstrBot Image Studio (v2.3.0) on this computer: https://github.com/ominilin-cmyk/astrbot-image-studio
-Read the README first, locate my existing AstrBot plugin directory and Python environment,
-and install this plugin into the AstrBot plugins folder without modifying any other plugins or persona configs.
-Install all packages in requirements.txt (aiohttp, Pillow, python-pptx) into AstrBot's Python environment.
-Keep owner_only and gif_admin_only enabled by default and leave all API keys, group allowlists, and private-chat allowlists blank
-unless I provide them locally. Run the plugin's offline unit tests to verify everything loads cleanly.
-Then guide me through setting up my preferred combination in AstrBot WebUI:
-- ChatGPT subscription image & sandbox GIF via local official Codex CLI (codex_subscription, no image API key needed), paired with DeepSeek / Gemini / Qwen or a local bridge for planning;
-- Or direct API keys (Gemini, DeepSeek V4.1 Flash 1017 [official API ID: deepseek-flash], DashScope Qwen, OpenAI, or custom relays).
-Important security rule: if I configure any custom API relay/gateway or local bridge URL, remind me to enter a dedicated key for that endpoint in vlm_api_key / image_api_key / gif_api_key (the plugin intentionally refuses to fall back to host vendor environment variables on non-official endpoints).
-Finally, verify startup by having me send "生图帮助" in an admin private chat. Never print or upload my API keys.
+Help me install (or upgrade) AstrBot Image Studio (plugin v2.3.0) on this computer: https://github.com/ominilin-cmyk/astrbot-image-studio
+1. Read the README first, verify my existing AstrBot is v4 (>=4.0.0, <5), and locate AstrBot's data/plugins directory and Python environment.
+2. Clone or update the repo into the exact folder name data/plugins/astrbot_plugin_image_studio (matching metadata.yaml) without modifying other plugins, persona configs, or my existing WebUI plugin config if upgrading.
+3. Install requirements.txt (aiohttp, Pillow, python-pptx) into AstrBot's Python environment. No GPU, Docker, Blender, or extra packages are needed (v2.3.0 spatial optics uses stdlib + Pillow only and activates automatically on demand).
+4. Keep owner_only and gif_admin_only enabled by default, and leave all API keys, group allowlists, and private-chat allowlists blank unless I provide them locally.
+5. Run the offline unit tests from a temporary working directory so AstrBot's test import doesn't leave a stray data/ folder inside the plugin directory:
+   python -m unittest discover -s <plugin_dir>/tests -p "test_*.py"
+   Clean up the temporary directory afterward. Never send test messages to real QQ/WeChat groups or friends.
+6. Ask for my confirmation before reloading the plugin or restarting AstrBot so the new version takes effect.
+7. Guide me through picking a provider setup in AstrBot WebUI:
+   - ChatGPT subscription route: local official Codex CLI (codex_subscription, no image API key needed, supports images & sandbox GIFs) paired with DeepSeek / Gemini / Qwen or a local openai_responses bridge for planning;
+   - Direct API route: Gemini, DeepSeek V4.1 Flash 1017 (official API ID: deepseek-flash), DashScope Qwen, OpenAI, or compatible relays;
+   - Optional GIF backend (gif_provider): codex_subscription (supports reference-image "改图 gif") or openai_images_26 (text-to-GIF only; OpenAI /images/edits does not currently support GIF output).
+   Security rule: for any custom API relay/gateway or local bridge URL, remind me to enter a dedicated key in vlm_api_key / image_api_key / gif_api_key (non-official endpoints intentionally refuse to read host vendor environment variables).
+8. Finally, have me send "生图帮助" in an admin private chat to verify startup. Never print or upload my API keys.
 ```
 
 **中文**
 
 ```text
-请帮我在这台电脑上安装 AstrBot Image Studio（精画工坊 v2.3.0）：https://github.com/ominilin-cmyk/astrbot-image-studio
-请先读 README，定位我本机已有的 AstrBot 插件目录和运行所用的 Python 环境，
-把该插件安装到 AstrBot 插件目录，并把 requirements.txt 中的依赖（aiohttp、Pillow、python-pptx）装到对应 Python 环境中。
-安装过程不要改动我现有的其他插件、人格或聊天配置；默认保持 owner_only 与 gif_admin_only 开启，不要擅自填写密钥、群白名单或私聊白名单。
-安装后请运行插件自带的离线单元测试确认加载与逻辑全部通过。
-然后引导我在 AstrBot 管理面板选配自己想用的方案：
-- ChatGPT 订阅路线：用本机已登录的官方 Codex CLI（codex_subscription）免生图 API 费画图，搭配 DeepSeek / Gemini / 百炼 Qwen 或本地桥接做大脑规划；
-- 或纯 API 路线：DeepSeek V4.1 Flash 1017（官方 API 模型名 deepseek-flash）、Gemini、阿里云百炼通义千问（Qwen）、OpenAI 或兼容中转站自由混搭。
-安全提醒：如果我填写了任何第三方中转网关或本地桥接地址，请提醒我在 vlm_api_key / image_api_key / gif_api_key 里单独填写该网关自己的密钥（本插件对非官方域名默认禁止借用系统环境变量）。
-最后指导我在管理员私聊里发送「生图帮助」完成首次试运行。全程不要输出或上传我的 API 密钥。
+请帮我在这台电脑上安装（或升级）AstrBot Image Studio（精画工坊插件 v2.3.0）：https://github.com/ominilin-cmyk/astrbot-image-studio
+1. 请先读 README，确认我本机的 AstrBot 版本为 v4（>=4.0.0, <5），并定位 AstrBot 的 data/plugins 目录与运行所用的 Python 环境。
+2. 将仓库安装或更新到标准目录名 data/plugins/astrbot_plugin_image_studio（与 metadata.yaml 一致）；不要改动其他插件或人格配置，若是升级不要覆盖我已有的 WebUI 插件配置。
+3. 在 AstrBot 对应的 Python 环境中安装 requirements.txt（aiohttp、Pillow、python-pptx）。无需显卡、Docker、Blender 或其他额外包（v2.3.0 空间光学前后处理仅用标准库 + Pillow，默认按需自动触发）。
+4. 首次安装默认保持 owner_only 与 gif_admin_only 开启，不要擅自填写任何密钥、群白名单或私聊白名单。
+5. 切换到临时工作目录运行离线单元测试（避免导入 astrbot 时在插件目录内残留临时 data/ 文件夹），测完清理该临时目录：
+   python -m unittest discover -s <插件目录>/tests -p "test_*.py"
+   严禁向真实 QQ/微信群或好友发送测试消息。
+6. 经我确认后，重载插件或重启 AstrBot 使新版本生效。
+7. 引导我在 AstrBot 管理面板选配方案：
+   - ChatGPT 订阅路线：用本机已登录的官方 Codex CLI（codex_subscription，免生图 API 费，支持生图与沙箱 GIF），搭配 DeepSeek / Gemini / 百炼 Qwen 或本地 openai_responses 桥接做大脑规划；
+   - 纯 API 路线：DeepSeek V4.1 Flash 1017（官方 API 模型名 deepseek-flash）、Gemini、阿里云百炼通义千问（Qwen）、OpenAI 或兼容中转站自由混搭；
+   - 可选 GIF 后端（gif_provider）：codex_subscription（支持带参考图「改图 gif」）或 openai_images_26（仅文生 GIF，OpenAI 官方 /images/edits 暂不支持 GIF 输出）。
+   安全提醒：若填写了任何第三方中转网关或本地桥接地址，请提醒我在 vlm_api_key / image_api_key / gif_api_key 中单独填写该网关自己的密钥（非官方域名默认禁止借用系统环境变量）。
+8. 最后指导我在管理员私聊里发送「生图帮助」完成首次试运行。全程不要输出或上传我的 API 密钥。
 ```
 
 ---
@@ -117,7 +126,7 @@ Finally, verify startup by having me send "生图帮助" in an admin private cha
   - `hand_grip_pose`（握笔/持物手部结构，硬错检查）
   - `weight_and_contact`（靠枕/软体受力压陷，硬错检查）
   - `micro_diorama_depth`（立体书/微缩纸艺景深与接触阴影，仅记入影子观察项，不因主观审美触发重绘）
-- **前置手性矩阵硬算**：命中 `mirror_reflection` 且 Planner 返回有效 `optics_hand_check`（含人物手部）时，本机用右手系反射矩阵 $M = I - 2\mathbf{n}\mathbf{n}^\top$ 与三轴行列式 $D = \mathbf{F}\cdot(\mathbf{T}\times\mathbf{P})$ 算出镜中/水中位置、大拇指朝向、露手背还是掌心与三维手性（自动纠正矛盾的 `thumb_dir`），落盘 `optics_precheck.json` 并向画师追加 1 句零 `#HEX` 正向中文约束；纯风景/静物零追加。
+- **前置手性矩阵硬算**：命中 `mirror_reflection` 且 Planner 返回有效 `optics_hand_check`（含人物手部）时，本机用右手系反射矩阵 `M = I - 2 n nᵀ` 与三轴行列式 `D = F · (T × P)` 算出镜中/水中位置、大拇指朝向、露手背还是掌心与三维手性（自动纠正矛盾的 `thumb_dir`），落盘 `optics_precheck.json` 并向画师追加 1 句零 `#HEX` 正向中文约束；纯风景/静物零追加。
 - **后置 Critic 局部 1:1 放大复检**：**仅**在命中空间/光学/手部硬错卡、全图初审暂时判 `passed=true`、`max_refinements >= 1` 且初审返回合法 `inspect_rois`（最多 2 个归一化框，自动过滤 `>65%` 过大框与 `<0.15%` / `<24px` 噪点框，外扩 `8%` 上下文，过小区域 `LANCZOS` 平滑放大至 `384px`）时，才发起最多 1 次局部放大复检；初审已失败时不重复跑；复检超时或异常自动 **fail-open 放行 `v0`**，绝不丢弃已扣费成图。
 - **盲评 PK 同步核查光学硬错**：开启 `enable_v0_v1_compare` 后，`_compare_v0_v1` 裁判同步接收激活的空间/光学/手部硬错项，避免修好镜面或手部错误后被平局判回 `v0`。
 
@@ -201,7 +210,7 @@ Finally, verify startup by having me send "生图帮助" in an admin private cha
 
 ### 2. 安装方式
 - **WebUI 安装**：在 AstrBot 面板 **插件管理 → 安装插件** 填入 `https://github.com/ominilin-cmyk/astrbot-image-studio`，等待自动安装 [`requirements.txt`](requirements.txt)（`aiohttp`、`Pillow`、`python-pptx`）并重载。
-- **手动克隆**：克隆到 `data/plugins/astrbot_plugin_image_studio`（目录名与 [`metadata.yaml`](metadata.yaml) 一致），在 AstrBot 的 Python 环境中执行 `pip install -r requirements.txt` 并重载。
+- **手动克隆**：执行 `git clone https://github.com/ominilin-cmyk/astrbot-image-studio.git data/plugins/astrbot_plugin_image_studio`（目录名与 [`metadata.yaml`](metadata.yaml) 一致），在 AstrBot 的 Python 环境中执行 `pip install -r data/plugins/astrbot_plugin_image_studio/requirements.txt` 并重载。
 
 ### 3. 空白插件首次验收
 插件默认**完全空白**发布（不含任何密钥、管理员 ID、白名单或本机路径）：
@@ -255,7 +264,8 @@ Finally, verify startup by having me send "生图帮助" in an admin private cha
 - **暂仅通过离线 mock / 契约验证**：`openai_images_26` 原生 GIF API（因暂无付费 OpenAI API Key，尚未执行真图扣费调用）；`v2.3.0` 前置手性硬算与 Critic 局部 1:1 放大复检的真实在线多模态 ROI 框选精度与端到端耗时，欢迎实测反馈。
 
 ```bash
-python -m unittest discover -s tests -p "test_*.py" -v
+# 建议在临时工作目录运行，避免导入 astrbot 时在插件目录内生成临时 data/ 文件夹
+python -m unittest discover -s /path/to/astrbot_plugin_image_studio/tests -p "test_*.py" -v
 ```
 
 ---
