@@ -437,7 +437,7 @@ class TestTasteV21(unittest.TestCase):
         schema = json.loads((PLUGIN_ROOT / "_conf_schema.json").read_text(encoding="utf-8"))
         self.assertFalse(schema["enable_v0_v1_compare"]["default"])
         meta = (PLUGIN_ROOT / "metadata.yaml").read_text(encoding="utf-8")
-        self.assertIn("version: 2.2.2", meta)
+        self.assertIn("version: 2.2.3", meta)
         self.assertIn("weixin_oc", meta)
         self.assertIn(">=4.0.0,<5", meta)
         self.assertNotIn("wechat_native", meta)
