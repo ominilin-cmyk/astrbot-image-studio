@@ -103,6 +103,7 @@
     "core/color_theory_and_roles.json": 2853,
     "core/qa_gate_and_single_retry.json": 2589,
     "core/style_profiles.json": 22245,
+    "core/spatial_optics_checklist.json": 5861,
     "domains/poster/styles_and_templates.json": 332122,
     "domains/poster/compositions_and_qa.json": 40276,
     "domains/ppt/visual_slide_styles.json": 117108,
@@ -115,5 +116,5 @@
     "palettes/extended_sanzo_wada_combinations.json": 333772,
     "palettes/palette_index.json": 470949
   },
-  "total_kb": 1979.9
+  "total_kb": 1985.6
 }

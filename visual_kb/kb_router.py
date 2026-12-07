@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-视觉提示词与 PPTX 知识库（visual_prompt_kb）轻量按需激活路由器（v2.2.4）。
+视觉提示词与 PPTX 知识库（visual_kb）轻量按需激活路由器（v2.3.0）。
 
 特性：
 1. 三道防错配阀门 + 三档硬色彩优先级（用户显色/品牌色 > 点名色板家族 > 风格档案内置色板）；
@@ -706,6 +706,71 @@ def _compact_profile_for_activation(prof: dict[str, Any] | None) -> dict[str, An
     }
 
 
+def _match_optics_trigger(trigger: str, prompt_clean: str, prompt_lower: str) -> bool:
+    t = trigger.strip()
+    if not t:
+        return False
+    if t.isascii():
+        return bool(re.search(rf"(?<![a-z0-9]){re.escape(t.lower())}(?![a-z0-9])", prompt_lower))
+    return t in prompt_clean
+
+
+def _select_spatial_optics_card(prompt_clean: str, prompt_lower: str) -> dict[str, Any] | None:
+    """按需激活精简版空间几何、光学反射、手部握持与软体受力物理核对卡；未命中返回 None。"""
+    cfg_path = KB_ROOT / "core/spatial_optics_checklist.json"
+    if not cfg_path.is_file():
+        return None
+    cfg = _load_json_cached("core/spatial_optics_checklist.json")
+    cards = cfg.get("cards") or []
+    max_active = int(cfg.get("max_active_cards", 3) or 3)
+
+    matched: list[tuple[int, dict[str, Any], list[str]]] = []
+    for card in cards:
+        if not isinstance(card, dict):
+            continue
+        hits = [
+            kw
+            for kw in (card.get("triggers") or [])
+            if isinstance(kw, str) and _match_optics_trigger(kw, prompt_clean, prompt_lower)
+        ]
+        if hits:
+            matched.append((len(hits), card, hits))
+
+    if not matched:
+        return None
+
+    matched.sort(key=lambda item: (-item[0], str(item[1].get("id", ""))))
+    chosen = matched[:max_active]
+    planner_rules: list[dict[str, str]] = []
+    critic_hard: list[str] = []
+    critic_soft: list[str] = []
+    matched_ids: list[str] = []
+    matched_triggers: dict[str, list[str]] = {}
+
+    for _, card, hits in chosen:
+        cid = str(card.get("id") or "")
+        title = str(card.get("title") or cid)
+        matched_ids.append(cid)
+        matched_triggers[cid] = hits[:4]
+        guidance = str(card.get("planner_guidance_zh") or "").strip()
+        if guidance:
+            planner_rules.append({"id": cid, "title": title, "guidance": guidance})
+        checks = [str(x).strip() for x in (card.get("critic_checks_zh") or []) if str(x).strip()]
+        if str(card.get("severity") or "hard_check") == "soft_check":
+            critic_soft.extend(checks)
+        else:
+            critic_hard.extend(checks)
+
+    return {
+        "schema_version": str(cfg.get("schema_version") or "1.0.0"),
+        "matched_ids": matched_ids,
+        "matched_triggers": matched_triggers,
+        "planner_rules": planner_rules,
+        "critic_hard_checks": critic_hard,
+        "critic_soft_checks": critic_soft,
+    }
+
+
 def match_and_activate(
     prompt: str,
     has_reference_image: bool = False,
@@ -761,6 +826,7 @@ def match_and_activate(
         has_style_profile=raw_profile is not None,
     )
     explicit_color_markers = [m for m in EXPLICIT_COLOR_OR_LIGHTING_MARKERS if m in prompt_clean]
+    spatial_optics_card = _select_spatial_optics_card(prompt_clean, prompt_lower)
 
     if domain == "anime":
         reinforcement_mode = (
@@ -792,6 +858,7 @@ def match_and_activate(
             for r in sem["hard_rules"]
         ],
         "domain_payload": domain_payload,
+        "spatial_optics_card": spatial_optics_card,
         "universal_qa_checks": qa_core["universal_visual_checks"],
         "retry_policy": {
             "max_retries": qa_core["closed_loop_contract"]["max_retries"],

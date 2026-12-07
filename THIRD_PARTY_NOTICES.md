@@ -62,9 +62,12 @@ All Python runtime code in this repository is written independently. The bundled
 
 ---
 
-## 2. Workflow Inspiration (Zero Code Copied)
+## 2. Workflow Inspiration & Spatial Optics References (Zero Code Copied)
 
 - **dwzhu-pku/PaperBanana** (<https://github.com/dwzhu-pku/PaperBanana>, [arXiv:2601.23265](https://arxiv.org/abs/2601.23265)): Inspired the multi-stage closed-loop architecture (local KB activation -> Planner -> Visualizer -> Critic -> bounded 1-pass edit).
+- **xikhar/papercraft** (<https://github.com/xikhar/papercraft>) — **MIT License**, `Copyright (c) 2026 Shikhar`: Conceptual reference for contact-hardening shadows, environment-tinted ambient occlusion, three-layer depth, and interior-framing cues summarized in `visual_kb/core/spatial_optics_checklist.json`.
+- **RayTracing/raytracing.github.io** (<https://github.com/RayTracing/raytracing.github.io>) — **CC0-1.0 Universal** (Public Domain Dedication): Conceptual reference for planar reflection, ray-intersection occlusion, and thin-lens depth notes in `visual_kb/core/spatial_optics_checklist.json`.
+- **ssloy/tinyrenderer** (<https://github.com/ssloy/tinyrenderer>): Referenced solely for general public mathematical principles of perspective projection and depth ordering (zero code or assets copied).
 
 ---
 
@@ -106,6 +109,6 @@ SOFTWARE.
 
 Licensed under the Apache License, Version 2.0 (the "License"); you may not use these design excerpts except in compliance with the License. You may obtain a copy of the License at <https://www.apache.org/licenses/LICENSE-2.0>. Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 
-### CC0 1.0 Universal (`BlakeRMills/MetBrewer`)
+### CC0 1.0 Universal (`BlakeRMills/MetBrewer`, `RayTracing/raytracing.github.io`)
 
 The person who associated a work with this deed has dedicated the work to the public domain by waiving all of his or her rights to the work worldwide under copyright law, including all related and neighboring rights, to the extent allowed by law (<https://creativecommons.org/publicdomain/zero/1.0/>).

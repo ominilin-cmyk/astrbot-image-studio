@@ -1,10 +1,15 @@
-"""纯 Python 视觉提示词与可编辑 PPTX 核心引擎（v2.2.4，挂载 visual_kb）。
+"""纯 Python 视觉提示词与可编辑 PPTX 核心引擎（v2.3.0，挂载 visual_kb）。
 
 支持四大执行路径，严格遵守「检查 1 次 -> 合格放行 / 硬错最多仅修 1 次」：
 1. 常规无参考图 生图（海报 / 信息图 / 动漫 -> .png）
 2. 带参考图 生图 / 改图（提取不可变特征锚点 + 参考图生图 + 1 次对比质检 -> .png）
 3. 可编辑海报（生图/改图含「可编辑」「能编辑」-> 无字主视觉底图 + 原生文本框单页 .pptx）
 4. 严格 @bot 生成PPT（默认母版共享可编辑多页 .pptx；显式「整图版」时封装整页图 .pptx）
+
+v2.3.0 增强：
+- 按需激活空间与光学物理核对卡（未命中零注入）、本机反射矩阵手性硬算（optics_helper）；
+- Critic 局部 1:1 放大复检（仅初审通过且返回合法 ROI 时触发 1 次，异常 fail-open）；
+- `v0` vs `v1` 盲评 PK 透传空间/光学/手部专项硬错核验项。
 
 v2.2.0 增强：
 - 双引擎循环 GIF 动图（OpenAI Images 2.6 原生 GIF API + Codex CLI 沙箱合成）与通用自由赛道 `general`。
@@ -32,6 +37,7 @@ from typing import Any
 
 from PIL import Image
 
+from .optics_helper import compute_mirror_handedness, crop_inspect_rois
 from .pptx_builder import (
     build_editable_deck_pptx,
     build_editable_poster_pptx,
@@ -399,6 +405,86 @@ class ImageHarnessEngine:
             )
         return pos, avoid_note
 
+    def _spatial_optics_prompt_blocks(self, activation: dict[str, Any]) -> tuple[str, str, str]:
+        """返回 `(planner_note, critic_hard_note, critic_soft_note)`；未命中空间/光学关键词时全为空串。"""
+        card = activation.get("spatial_optics_card")
+        if not isinstance(card, dict) or not card.get("matched_ids"):
+            return "", "", ""
+        rules = card.get("planner_rules") or []
+        rule_parts = []
+        for item in rules[:3]:
+            if not isinstance(item, dict):
+                continue
+            title = str(item.get("title") or "").strip()
+            guidance = _strip_hex_codes(str(item.get("guidance") or "").strip())
+            if guidance:
+                rule_parts.append(f"（{title}）{guidance}" if title else guidance)
+        matched_ids = set(str(x) for x in (card.get("matched_ids") or []))
+        hand_schema_tip = ""
+        if "mirror_reflection" in matched_ids:
+            hand_schema_tip = (
+                "\n   - （可选字段 `optics_hand_check`）若画面含人物手部反射/倒影，请在输出 JSON 中附带："
+                "{\"surface\":\"vertical_mirror|horizontal_water\",\"subject_facing\":\"camera|mirror\","
+                "\"active_hand\":\"left|right\",\"screen_side\":\"left|right|center\","
+                "\"reach_dir\":\"right|left|up|down|camera|mirror\","
+                "\"palm_facing\":\"camera|mirror|left|right|up|down\",\"thumb_dir\":\"auto\","
+                "\"held_object\":\"器物名\"}，由本机做精确反射矩阵硬算；若为纯风景/静物无人像请填 `null`。"
+            )
+        planner_note = (
+            "【空间与光学物理核对卡（按需激活，正向落地，零井号色号）】：\n   - "
+            + "\n   - ".join(rule_parts)
+            + hand_schema_tip
+            if rule_parts
+            else ""
+        )
+        hard_items = _clean_str_list(card.get("critic_hard_checks"))
+        soft_items = _clean_str_list(card.get("critic_soft_checks"))
+        critic_hard_note = (
+            f"\n- 【空间/光学/手部专项硬错核验（按需激活）】：{json.dumps(hard_items, ensure_ascii=False)}"
+            if hard_items
+            else ""
+        )
+        critic_soft_note = (
+            f"\n- 【微缩/景深物理观察项（仅记入影子记录 taste_fail_items，不因主观审美触发硬错重绘）】：{json.dumps(soft_items, ensure_ascii=False)}"
+            if soft_items
+            else ""
+        )
+        return planner_note, critic_hard_note, critic_soft_note
+
+    def _apply_handedness_precheck(
+        self,
+        *,
+        activation: dict[str, Any],
+        plan_data: dict[str, Any],
+        base_prompt: str,
+        job_dir: Path,
+        timings: dict[str, float],
+    ) -> str:
+        """命中镜面/水面核对卡且含有效人物手部描述时，本机用反射矩阵硬算手性与朝向并追加约束。"""
+        card = activation.get("spatial_optics_card")
+        matched_ids = set(str(x) for x in ((card or {}).get("matched_ids") or [])) if isinstance(card, dict) else set()
+        if "mirror_reflection" not in matched_ids or not isinstance(plan_data, dict):
+            return base_prompt
+        t0 = time.perf_counter()
+        try:
+            computed = compute_mirror_handedness(plan_data.get("optics_hand_check"))
+        except Exception as exc:
+            (job_dir / "optics_precheck.json").write_text(
+                json.dumps({"degraded": True, "error": type(exc).__name__}, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
+            return base_prompt
+        if not computed:
+            return base_prompt
+        timings["optics_handedness_precheck"] = round(time.perf_counter() - t0, 5)
+        (job_dir / "optics_precheck.json").write_text(
+            json.dumps(computed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        constraint = _strip_hex_codes(str(computed.get("prompt_constraint_zh") or "").strip())
+        if not constraint or constraint in base_prompt:
+            return base_prompt
+        return f"{base_prompt}\n{constraint}"
+
     def _build_global_style_lock(self, activation: dict[str, Any], enable_color_rules: bool) -> str:
         """为整图版 PPT 构造每页共享的正向视觉风格锁（零否定词、零 #HEX）。"""
         profile = activation.get("style_profile") or {}
@@ -435,6 +521,7 @@ class ImageHarnessEngine:
         dp = activation.get("domain_payload") or {}
         palette_text = self._palette_prompt_text(activation, enable_color_rules)
         pos_style, avoid_note = self._style_profile_prompt_block(activation)
+        optics_planner_note, _, _ = self._spatial_optics_prompt_blocks(activation)
 
         if editable_poster:
             tpls = dp.get("matched_templates") or []
@@ -485,7 +572,8 @@ class ImageHarnessEngine:
                 "no text, no subtitles, no watermark`；仅在用户未指定扁平/卡通/简笔画风时追加 `no cheap flat cartoon look`）。\n"
                 "7. 【结构防穿帮硬约束】：明确人物手部五指关节与武器/道具数量结构干净准确，各自仅握持对应武器精准动作，独立轮廓不融合、不穿插。\n"
                 f"8. {palette_text}\n"
-                f"9. 【激活模板与基调】：{json.dumps(tpls, ensure_ascii=False)}；{json.dumps(tone, ensure_ascii=False)}\n\n"
+                + (f"9. {optics_planner_note}\n" if optics_planner_note else "")
+                + f"10. 【激活模板与基调】：{json.dumps(tpls, ensure_ascii=False)}；{json.dumps(tone, ensure_ascii=False)}\n\n"
                 "输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", \"final_image_prompt\": \"...\", \"expected_visible_texts\": []}"
             )
 
@@ -495,7 +583,8 @@ class ImageHarnessEngine:
                 "1. 【身份与原貌锁定】：先观察参考图，提取必须保持不变的核心锚点（人物脸型、发色发型、瞳色、核心服饰或原图主体结构）写入 `anchor_summary`。\n"
                 "2. 【精确改图指令】：在 `final_image_prompt` 中明确说明“基于参考图保持主体/人物身份与特征不变，仅按用户要求修改指定区域/背景/光影/动作”，不擅自替换未要求改动的部分。\n"
                 f"3. {palette_text}\n"
-                "4. 【安全检查】：若请求明显违法违规设 safety_blocked=true。\n\n"
+                + (f"4. {optics_planner_note}\n" if optics_planner_note else "")
+                + "5. 【安全检查】：若请求明显违法违规设 safety_blocked=true。\n\n"
                 "输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", \"anchor_summary\": \"...\", \"final_image_prompt\": \"...\", \"expected_visible_texts\": []}"
             )
 
@@ -522,7 +611,8 @@ class ImageHarnessEngine:
                 "4. 【自然色彩与光影】：按题材本身最真实、丰富、舒适的色彩搭配来描绘，不要把原本鲜活的角色强行压成单调黑白灰或白底暖金。\n"
                 f"5. {palette_text}\n"
                 "6. 【结构防穿帮】：确保人物/动物/生物的肢体、手指、腿脚、五官数量与透视结构自然准确，多主体并排时轮廓清晰不融合。\n"
-                "7. 【安全检查】：若涉及暴力、色情或极端违法内容，设 safety_blocked=true。\n\n"
+                + (f"7. {optics_planner_note}\n" if optics_planner_note else "")
+                + "8. 【安全检查】：若涉及暴力、色情或极端违法内容，设 safety_blocked=true。\n\n"
                 "输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", \"final_image_prompt\": \"...\", \"expected_visible_texts\": []}"
             )
 
@@ -553,6 +643,7 @@ class ImageHarnessEngine:
             + (f"7. 【版式详情】：{json.dumps(extra_layout.get('sections') or {}, ensure_ascii=False)}\n" if extra_layout else "")
             + f"8. 【排版原则】：{json.dumps(layout_guidance, ensure_ascii=False)}\n"
             + (f"9. {avoid_note}\n" if avoid_note else "")
+            + (f"10. {optics_planner_note}\n" if optics_planner_note else "")
             + "\n输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", \"final_image_prompt\": \"...\", \"expected_visible_texts\": [...]}"
         )
 
@@ -571,6 +662,7 @@ class ImageHarnessEngine:
         fix_dirs = dp.get("single_retry_fix_directions") or []
         profile = activation.get("style_profile") or {}
         slop_checks = _clean_str_list(profile.get("critic_slop_checks")) if (shadow_taste and isinstance(profile, dict)) else []
+        _, optics_critic_hard, optics_critic_soft = self._spatial_optics_prompt_blocks(activation)
 
         if text_free:
             focus = (
@@ -600,19 +692,32 @@ class ImageHarnessEngine:
                 "**切勿把纯主观审美/风格偏离写进 `hard_fail_items`**。"
             )
 
+        roi_note = ""
+        roi_schema = ""
+        if optics_critic_hard:
+            roi_note = (
+                "\n- 【可选局部放大复检框 `inspect_rois`】：若全图初审暂时判 `passed=true`，但画面包含小尺寸镜面/倒影、"
+                "执笔/持物手部或靠垫压合接缝等易漏细节，请返回最多 2 个归一化坐标框 `[x1, y1, x2, y2]`（0~1），"
+                "由本机裁切 1:1 放大图做二次细查；若已判 `passed=false` 或无小细节疑点请返回 `[]`。"
+            )
+            roi_schema = ", \"inspect_rois\": [{\"label\": \"mirror|hand|contact\", \"box\": [0.0, 0.0, 0.0, 0.0]}]"
+
         return (
             "你是视觉成品回检门禁。请严格区分「硬错（hard_fail_items）」与「审美/风格影子记录（taste_fail_items / style_drift_items）」。\n"
             "仅当存在真实硬错时才设 `passed=false` 并填写 `retry_ops`（优先对原提示词做最小片段 `replace` 与正向 `append`，严禁删除预期可见文字或用户指定光影色彩，严禁写入井号色号）：\n"
             f"- 通用核验：{json.dumps(univ, ensure_ascii=False)}\n"
             f"- 赛道核验：{json.dumps(qa_list, ensure_ascii=False)}\n"
             f"- {focus}"
+            f"{optics_critic_hard}"
+            f"{optics_critic_soft if shadow_taste else ''}"
+            f"{roi_note}"
             f"{taste_block}\n"
             f"- 修正方向参考：{json.dumps(fix_dirs, ensure_ascii=False)}\n\n"
             "输出严格 JSON：\n"
             "{\"passed\": true/false, \"hard_fail_items\": [...], \"failed_items\": [...], "
             "\"style_drift_items\": [...], \"taste_fail_items\": [...], "
             "\"retry_ops\": {\"replace\": [{\"find\": \"原提示词中引发硬错的短句\", \"with\": \"正向修正后的短句\"}], \"append\": [\"正向补充修正项\"]}, "
-            "\"single_retry_prompt\": \"\"}"
+            f"\"single_retry_prompt\": \"\"{roi_schema}}}"
         )
 
     async def _compare_v0_v1(
@@ -627,6 +732,7 @@ class ImageHarnessEngine:
         text_free: bool,
         user_prompt: str,
         timings: dict[str, float],
+        optics_hard_checks: list[str] | None = None,
     ) -> tuple[Path, str, dict[str, Any]]:
         """随机顺序多模态硬错对比：硬错少者胜出，平局保留 v0，异常降级交付 v1。"""
         order = ["v0", "v1"] if _SYS_RNG.random() < 0.5 else ["v1", "v0"]
@@ -635,11 +741,17 @@ class ImageHarnessEngine:
         imgs = ([clean_refs[0], img_a, img_b] if clean_refs else [img_a, img_b])
 
         ref_note = "第 1 张是原参考图，第 2 张是图 A，第 3 张是图 B。" if clean_refs else "第 1 张是图 A，第 2 张是图 B。"
+        optics_list = _clean_str_list(optics_hard_checks)
+        optics_note = (
+            f" 此外，本次同步启用了空间/光学/手部专项硬错核验，请一并逐项客观核查：{json.dumps(optics_list, ensure_ascii=False)}。"
+            if optics_list
+            else ""
+        )
         mode_note = (
             "本任务要求纯视觉无字底图：任何中文、英文字母、数字、Logo文字或伪文字涂鸦都算硬错。"
             if text_free
             else "硬错仅限：错别字/乱码/漏字、预期可见文字为空却擅自出现海报标题或多余文字水印、误印井号色号或元词、手部/肢体/武器穿帮、参考图人物/主体走样、文字糊到不可读。"
-        )
+        ) + optics_note
         sys_p = (
             "你是双图硬错对比裁判。请勿按主观喜好评判“哪张更好看”，只需客观、分别列出图 A 与图 B 存在的真实硬性缺陷清单。"
             f"{ref_note}{mode_note}\n"
@@ -754,6 +866,81 @@ class ImageHarnessEngine:
 
         should_retry, shadow_flagged = _should_retry_from_verdict(verdict)
         verdict["shadow_taste_flagged"] = shadow_flagged
+
+        optics_card = activation.get("spatial_optics_card")
+        optics_hard_checks = (
+            _clean_str_list(optics_card.get("critic_hard_checks"))
+            if isinstance(optics_card, dict)
+            else []
+        )
+
+        # 初审通过但命中了空间/光学/手部硬错卡且返回了合法 ROI 时，本机裁切 1:1 放大图复检 1 次（fail-open）
+        raw_rois = verdict.get("inspect_rois")
+        if (
+            not should_retry
+            and max_refinements >= 1
+            and optics_hard_checks
+            and isinstance(raw_rois, list)
+            and raw_rois
+        ):
+            try:
+                t_crop = time.perf_counter()
+                zoom_crops = crop_inspect_rois(v0_path, raw_rois, job_dir, tag=tag, max_rois=2)
+                if zoom_crops:
+                    timings[f"crop_{tag}_v0"] = round(time.perf_counter() - t_crop, 4)
+                    crop_desc = "；".join(
+                        f"第 {idx + 1} 张为「{c['label']}」局部放大（原图归一化框 {c['box_norm']}）"
+                        for idx, c in enumerate(zoom_crops)
+                    )
+                    zoom_sys = (
+                        "你是局部 1:1 放大复检门禁。输入图片是从成品图中裁切出的关键细节放大切片。"
+                        "请**仅**核查以下真实物理/结构硬错，严禁因主观审美吹毛求疵或写入井号色号：\n"
+                        f"- 专项硬错核验：{json.dumps(optics_hard_checks, ensure_ascii=False)}\n"
+                        "仅当在放大图中肉眼确认存在明显硬错（如手指数量错误/剪刀夹笔/反手拧腕、镜中掌心手背拧反、"
+                        "镜中人物高度明显违背遮挡、倒影左右错乱、靠枕多余部件等）时才设 `passed=false` 并给出最小 `retry_ops`。\n"
+                        "输出严格 JSON：{\"passed\": true/false, \"hard_fail_items\": [...], "
+                        "\"retry_ops\": {\"replace\": [{\"find\": \"...\", \"with\": \"...\"}], \"append\": [\"...\"]}, "
+                        "\"summary\": \"一句话结论\"}"
+                    )
+                    zoom_res = await self.client.generate_json(
+                        system_prompt=zoom_sys,
+                        user_prompt=(
+                            f"切片说明：{crop_desc}\n"
+                            f"用户原始需求：{user_prompt or clean_gen_prompt}\n"
+                            f"原生成提示词：{clean_gen_prompt}"
+                        ),
+                        images=[c["path"] for c in zoom_crops],
+                        temperature=0.1,
+                    )
+                    timings[f"critic_{tag}_v0_zoom"] = zoom_res.elapsed_sec
+                    zdata = dict(zoom_res.data or {})
+                    zdata["rois"] = [
+                        {k: (str(v) if isinstance(v, Path) else v) for k, v in c.items()}
+                        for c in zoom_crops
+                    ]
+                    (job_dir / f"critic_{tag}_v0_zoom.json").write_text(
+                        json.dumps(zdata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+                    )
+                    z_hard = _clean_str_list(zdata.get("hard_fail_items"))
+                    z_passed = _is_verdict_passed(zdata)
+                    verdict["zoom_critic_checked"] = True
+                    verdict["zoom_critic_roi_count"] = len(zoom_crops)
+                    if (not z_passed) and z_hard:
+                        verdict["passed"] = False
+                        verdict["hard_fail_items"] = _clean_str_list(
+                            list(verdict.get("hard_fail_items") or []) + z_hard
+                        )
+                        verdict["failed_items"] = _clean_str_list(
+                            list(verdict.get("failed_items") or []) + z_hard
+                        )
+                        if isinstance(zdata.get("retry_ops"), dict):
+                            verdict["retry_ops"] = zdata["retry_ops"]
+                        verdict["zoom_critic_triggered_retry"] = True
+                        should_retry = True
+            except Exception as exc:
+                verdict["zoom_critic_degraded"] = True
+                verdict["zoom_critic_error"] = type(exc).__name__
+
         verdict["retry_triggered"] = bool(should_retry and max_refinements >= 1)
 
         if not should_retry or max_refinements < 1:
@@ -804,6 +991,7 @@ class ImageHarnessEngine:
                 text_free=text_free,
                 user_prompt=user_prompt or clean_gen_prompt,
                 timings=timings,
+                optics_hard_checks=optics_hard_checks,
             )
             return best_path, winner, verdict, cmp_report
 
@@ -1374,6 +1562,9 @@ class ImageHarnessEngine:
 
         if req.editable_poster:
             bg_prompt = str(plan_data.get("bg_image_prompt") or clean_prompt).strip()
+            bg_prompt = self._apply_handedness_precheck(
+                activation=activation, plan_data=plan_data, base_prompt=bg_prompt, job_dir=job_dir, timings=timings
+            )
             poster_spec = plan_data.get("poster_spec") or {"title": clean_prompt[:20]}
             bg_path, sel_ver, verdict, cmp_report = await self._generate_and_single_check_image(
                 job_dir=job_dir, tag="poster_bg", prompt=bg_prompt, user_prompt=clean_prompt,
@@ -1413,6 +1604,9 @@ class ImageHarnessEngine:
             )
 
         final_prompt = str(plan_data.get("final_image_prompt") or clean_prompt).strip()
+        final_prompt = self._apply_handedness_precheck(
+            activation=activation, plan_data=plan_data, base_prompt=final_prompt, job_dir=job_dir, timings=timings
+        )
         expected_texts = [str(x) for x in (plan_data.get("expected_visible_texts") or []) if str(x).strip()]
         img_path, sel_ver, verdict, cmp_report = await self._generate_and_single_check_image(
             job_dir=job_dir, tag="img", prompt=final_prompt, user_prompt=clean_prompt,
