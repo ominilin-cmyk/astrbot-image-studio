@@ -35,7 +35,7 @@
     "default": []
   },
   "vlm_provider": {
-    "description": "大脑端（分类/提取特征/规划/盲转写/质检）协议：gemini_native / openai_compat（兼容 OpenRouter、DeepSeek、百炼、OpenAI 等）/ openai_responses（⚠️ 本地个人订阅桥接存在封号风控风险，建议优先用标准 API）",
+    "description": "大脑端（分类/提取特征/规划/盲转写/质检）协议：gemini_native / openai_compat（兼容 OpenRouter、DeepSeek、百炼、OpenAI 等）/ openai_responses（⚠️ 本地个人订阅桥接可能触发不可预测的严厉账户风控，打算使用者后果自负，强烈建议优先用标准 API）",
     "type": "string",
     "default": "gemini_native",
     "options": ["gemini_native", "openai_compat", "openai_responses"]
@@ -67,7 +67,7 @@
     "options": ["none", "low", "medium", "high"]
   },
   "image_provider": {
-    "description": "画师端（生图/改图）协议：openrouter_images（OpenRouter 2.5/2.6 统一图像接口）/ gemini_native / openai_images / dashscope_qwen / openai_responses_image / codex_subscription（⚠️ 个人订阅 CLI 接入机器人存在封号风控风险，慎用）",
+    "description": "画师端（生图/改图）协议：openrouter_images（OpenRouter 2.5/2.6 统一图像接口）/ gemini_native / openai_images / dashscope_qwen / openai_responses_image / codex_subscription（⚠️ 个人订阅 CLI 接入机器人可能触发严厉账户风控，打算使用者后果自负）",
     "type": "string",
     "default": "gemini_native",
     "options": ["gemini_native", "openrouter_images", "openai_images", "dashscope_qwen", "codex_subscription", "openai_responses_image"]
@@ -103,7 +103,7 @@
     "default": ""
   },
   "gif_provider": {
-    "description": "GIF 动图生成后端：auto（自动：画师为 openrouter_images 时走 OpenRouter 2.6 原生 GIF；配了 openai_images_26 时走 OpenAI 原生 GIF；否则沿用 codex_subscription）/ openrouter_images_26 / openai_images_26 / codex_subscription（⚠️ 个人订阅 CLI 存在封号风控风险）",
+    "description": "GIF 动图生成后端：auto（自动：画师为 openrouter_images 时走 OpenRouter 2.6 原生 GIF；配了 openai_images_26 时走 OpenAI 原生 GIF；否则沿用 codex_subscription）/ openrouter_images_26 / openai_images_26 / codex_subscription（⚠️ 个人订阅 CLI 可能触发严厉账户风控，打算使用者后果自负）",
     "type": "string",
     "default": "auto",
     "options": ["auto", "openrouter_images_26", "openai_images_26", "codex_subscription"]

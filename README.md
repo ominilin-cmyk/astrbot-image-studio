@@ -9,7 +9,7 @@ AstrBot Image Studio (`v2.4.0`) is a **lightweight, zero-GPU cloud visual plugin
 Instead of forwarding a raw one-line prompt straight to a model, it wraps your cloud APIs with a thin Python harness to handle four everyday outputs in QQ and WeChat: **static images & posters (`.png`)**, **reference-guided edits (up to 4 images)**, **editable PowerPoint drafts (`.pptx`)**, and **looping GIFs (`.gif`)**. Across typical day-to-day prompts, it aims to cover roughly **~60%–70% of routine local-workflow utility** (an empirical estimate without a formal benchmark; actual ceilings depend heavily on the chosen cloud model).
 
 > [!WARNING]
-> **Account Ban Risk Notice (Subscription Routes)**: Existing support for personal ChatGPT subscription routes (`codex_subscription` via Codex CLI and local `openai_responses` subscription bridges) is kept intact for backward compatibility, **but connecting a personal subscription to an automated chat bot carries a real risk of triggering provider anti-abuse enforcement and account deactivation (`account_deactivated`)**, even for personal `owner_only: true` use. **Strongly prefer standard official or aggregator API keys** (OpenRouter, DeepSeek, Google Gemini, Alibaba DashScope, OpenAI API, etc.), and never risk a primary or irreplaceable personal account.
+> **Use at Your Own Risk (Personal Subscription / Bridge Routes)**: Legacy support for personal ChatGPT subscription routes (`codex_subscription` via Codex CLI and local `openai_responses` subscription bridges) is retained solely for backward compatibility and is **no longer recommended**. Driving a personal subscription through an automated bot or third-party bridge may be treated by the provider as non-compliant usage and can result in severe, unpredictable account enforcement — ranging from rate limits and feature restrictions to sudden suspension, deactivation, or permanent loss of the account and remaining subscription value — with no guarantee of notice or recovery, even for private `owner_only: true` use. **Standard official or aggregator API keys (OpenRouter, DeepSeek, Google Gemini, Alibaba DashScope, OpenAI API, etc.) are strongly recommended.** If you still intend to use any personal subscription or bridge route, **you do so entirely at your own risk and bear sole responsibility for all consequences**; never use a primary or irreplaceable account.
 
 - **New in `v2.4.0` — Live-verified OpenRouter API route & dual-channel `2.5` / `2.6` switching**: adds native `openrouter_images` and `openrouter_images_26` support (`POST https://openrouter.ai/api/v1/images`) for `openai/gpt-image-2.5-sunburst`, `openai/gpt-image-2.6-sunburst`, and `openai/gpt-image-2.6-flare` (native text-to-GIF), prefix channel switching (`生图 2.5 ...` / `改图 2.6 ...` with `image_model_25` / `image_model_26`), and automatic `reasoning_effort` passthrough for official OpenRouter, OpenAI, and DeepSeek endpoints (with HTTP 400 fallback).
 - **10-repo permissive visual knowledge base (`visual_kb/`)**: 686 upstream palettes (`MIT` / `Apache-2.0` / `CC0-1.0`), 7 MIT style profiles, 21 dynamic infographic layouts, a freeform `general` track, and three-tier color priority that defers to explicit user mood/lighting.
@@ -43,7 +43,7 @@ Help me install (or upgrade) AstrBot Image Studio (plugin v2.4.0) on this comput
      * OpenRouter all-in-one (openrouter_images + openai_compat at https://openrouter.ai/api/v1): supports GPT Image 2.5/2.6 dual-channel switching ("生图 2.5 ..." / "改图 2.6 ...") and native text-to-GIF (openrouter_images_26);
      * Cost-saving hybrid: DeepSeek V4.1 Flash 1017 (openai_compat at https://api.deepseek.com/v1, model deepseek-flash) for planning/review + OpenRouter 2.5/2.6 or Alibaba DashScope Qwen for image generation;
      * Other direct APIs: Google Gemini (gemini_native), Alibaba DashScope Qwen (dashscope_qwen), or OpenAI / compatible relays (openai_images).
-   - High-risk optional legacy fallback (warn me explicitly before enabling): ChatGPT subscription routes (codex_subscription via Codex CLI or local openai_responses bridge) carry a real account-deactivation risk when driven by an automated bot; do not use a primary account.
+   - High-risk optional legacy fallback (warn me explicitly before enabling): ChatGPT personal subscription / bridge routes (codex_subscription via Codex CLI or local openai_responses bridge) may trigger severe, unpredictable provider enforcement (including sudden restrictions, suspension, or permanent account and subscription loss). Anyone who still intends to use them does so strictly at their own risk and bears full responsibility for all consequences; never use a primary account.
    Security rule: for any custom API relay/gateway or local bridge URL, remind me to enter a dedicated key in vlm_api_key / image_api_key / gif_api_key (non-official endpoints intentionally refuse to read host vendor environment variables).
 8. Finally, have me send "生图帮助" in an admin private chat to verify startup. Never print or upload my API keys.
 ```
@@ -65,7 +65,7 @@ Help me install (or upgrade) AstrBot Image Studio (plugin v2.4.0) on this comput
      * OpenRouter 一站式（openrouter_images + openai_compat，地址 https://openrouter.ai/api/v1）：已实测跑通 GPT Image 2.5/2.6 双通道切换（「生图 2.5 ...」「改图 2.6 ...」）与 2.6 原生文生 GIF（openrouter_images_26）；
      * 省余额混搭路线：DeepSeek V4.1 Flash 1017（openai_compat，地址 https://api.deepseek.com/v1，模型 deepseek-flash）做大脑规划/质检 + OpenRouter 2.5/2.6 或阿里云百炼出图；
      * 其他直连 API：Google Gemini（gemini_native）、阿里云百炼（dashscope_qwen）、OpenAI 或兼容中转站（openai_images）。
-   - 高风险保留兼容项（启用前必须向我明确提示风险）：ChatGPT 个人订阅路线（codex_subscription / 本地 openai_responses 订阅桥）接入机器人存在触发风控导致停号/封号的真实风险，切勿使用主力账号。
+   - 高风险保留兼容项（启用前必须向我明确提示风险）：ChatGPT 个人订阅 / 订阅桥路线（codex_subscription 或本地 openai_responses 桥接）用于自动化机器人调用，可能触发服务商不可预测的严厉账户风控（包括但不限于限流、功能受限、突然停用或永久封禁及订阅权益损失，触发条件与恢复可能均不可控）。若仍打算启用，一切风险与全部后果均由使用者自行承担（后果自负），切勿使用主力账号。
    安全提醒：若填写了任何第三方中转网关或本地桥接地址，请提醒我在 vlm_api_key / image_api_key / gif_api_key 中单独填写该网关自己的密钥（非官方域名默认禁止借用系统环境变量）。
 8. 最后指导我在管理员私聊里发送「生图帮助」完成首次试运行。全程不要输出或上传我的 API 密钥。
 ```
@@ -145,7 +145,7 @@ Help me install (or upgrade) AstrBot Image Studio (plugin v2.4.0) on this comput
 - **多后端循环 GIF（默认 `gif_admin_only: true`）**：
   - **`openrouter_images_26`（`v2.4.0` 新增，已实测文生 GIF `200 OK`）**：走 OpenRouter 统一 `/api/v1/images` 端点（默认 `openai/gpt-image-2.6-flare`），传入 `output_format: "gif"` 直接生成原生循环动图（画师设为 `openrouter_images` 且 `gif_provider: "auto"` 时自动启用）。
   - **`openai_images_26`（OpenAI 直连原生 GIF API）**：直连 `/v1/images/generations`（`gpt-image-2.6-flare` / `gpt-image-2.6-sunburst`），传入 `output_format: "gif"`、`frame_count`、`frame_duration_ms`。（注：OpenAI 官方 `/images/edits` 暂不支持 GIF 输出。）
-  - **`codex_subscription`（保留兼容，存在封号风控风险）**：支持带参考图 `改图 gif` 的 2D 分层微动与无参考图合成；QQ 超 9.5MB 自动保动画降色缩尺，不退化为单帧静态图。
+  - **`codex_subscription`（保留兼容，高风控风险、后果自负）**：支持带参考图 `改图 gif` 的 2D 分层微动与无参考图合成；QQ 超 9.5MB 自动保动画降色缩尺，不退化为单帧静态图。
 
 ---
 
@@ -156,12 +156,12 @@ Help me install (or upgrade) AstrBot Image Studio (plugin v2.4.0) on this comput
 大脑端（规划/质检）与画师端（生图/改图）完全解耦，可任意组合。
 
 > [!WARNING]
-> **个人 ChatGPT 订阅桥 / Codex CLI 高风险封号警告（请务必阅读）**
+> **个人 ChatGPT 订阅桥 / Codex CLI 高风险与后果自负声明（请务必阅读）**
 >
-> 本插件保留既有的 `codex_subscription`（调用本机 Codex CLI）与 `openai_responses`（适配本地订阅桥）代码不动，仅供了解风险的老用户保持兼容，**不再作为首选推荐**：
-> 1. **真实停号/封号风险**：将个人 ChatGPT 订阅账号通过 Codex CLI 或任何本地/第三方订阅桥接入 AstrBot 等聊天机器人做自动化调用，存在触发 OpenAI 风控系统导致账号直接被停用（`account_deactivated`）的真实风险。
-> 2. **自用与 `owner_only: true` 同样无法保证免疫**：即使只给自己用、不开放给群友，自动化进程调用特征或高频请求仍可能被判定违反服务商使用条款（Terms of Use）。
-> 3. **强烈建议**：日常稳定使用请优先选择下表中的**标准官方 / 聚合 API Key 通道**（按量计费、合规稳定）；若仍执意启用 `codex_subscription` 或订阅桥，**切勿使用主力或不可替代的个人账号**，相关封号及余额损失风险需由用户自行承担。
+> 本插件保留既有的 `codex_subscription`（调用本机 Codex CLI）与 `openai_responses`（适配本地订阅桥）代码不动，仅作历史兼容，**不再作为推荐方案**：
+> 1. **后果严重且触发条件不可预测**：将个人 ChatGPT 订阅账号通过 Codex CLI 或任何本地/第三方订阅桥接入聊天机器人做自动化调用，可能被服务商判定不符合使用条款，进而引发严厉且难以预知的账户处置——轻则限流、功能受限，重则账号突然停用、永久封禁以及剩余订阅权益受损；具体何时触发、判定边界如何以及能否恢复均无法确定。
+> 2. **自用与 `owner_only: true` 同样无法保证安全**：即使仅限本人私用、不开放给群友，自动化调用特征仍可能落入风控范围。
+> 3. **强烈建议与责任边界**：日常稳定使用请优先选择下表中的**标准官方 / 聚合 API Key 通道**（按量计费、合规稳定）。**如果你在知晓上述风险后仍打算启用任何个人订阅或订阅桥方案，即视为完全自愿承担所有不确定风险与全部后果（后果自负），切勿使用主力或不可替代的个人账号。**
 
 ### 1. 已实测跑通与常见标准 API 搭配参考
 
@@ -173,7 +173,7 @@ Help me install (or upgrade) AstrBot Image Studio (plugin v2.4.0) on this comput
 | **DeepSeek 看图 + 百炼出图** | 国内直连、无需跨境代理 | `openai_compat` / `https://api.deepseek.com/v1` / `deepseek-flash` | `dashscope_qwen` / `https://dashscope.aliyuncs.com` / `qwen-image-2.0-pro` | 分别填 `vlm_api_key` 与 `image_api_key` |
 | **全套阿里云百炼** | 国内直连省事，单 Key 复用 | `openai_compat` / `https://dashscope.aliyuncs.com/compatible-mode/v1` / `qwen3-vl-plus` | `dashscope_qwen` / `https://dashscope.aliyuncs.com` / `qwen-image-2.0-pro`（或 `3.0-pro`） | 两端同源，填 `vlm_api_key` 或 `DASHSCOPE_API_KEY` |
 | **OpenAI 官方 API / 兼容中转站** | 已有 OpenAI API Key 或第三方聚合 | `openai_compat` / 官方或中转 `/v1` / `gpt-4o` 等 | `openai_images` / 官方或中转 `/v1` / `gpt-image-2.6-sunburst`（同样支持 `2.5`/`2.6` 通道词） | 官方读 `OPENAI_API_KEY`；**自定义中转必须单独填 Key** |
-| **⚠️ ChatGPT 订阅路线（高风险保留兼容）** | **存在停号风险，不推荐主力号** | `openai_compat`（DeepSeek 等）或本地 `openai_responses` 桥接 | `codex_subscription` / 留空 / `gpt-6.2-sol` | 画师依赖本机已 `codex login` 的官方 Codex CLI；**使用风险自负** |
+| **⚠️ ChatGPT 订阅路线（高风险保留兼容）** | **可能触发严厉风控，不推荐主力号** | `openai_compat`（DeepSeek 等）或本地 `openai_responses` 桥接 | `codex_subscription` / 留空 / `gpt-6.2-sol` | 画师依赖本机已 `codex login` 的官方 Codex CLI；**打算使用者一切风险与后果自负** |
 
 ### 2. OpenRouter 双通道配置与实测避坑提示
 - **动态切换 `2.5` / `2.6` 通道**：使用 `openrouter_images` 或 `openai_images` 时，默认走 `image_model`（例如 `openai/gpt-image-2.6-sunburst`）；发指令时在开头加 `2.5` / `2.6` / `2.5-flare` / `2.6-flare` 即可单次切换（例：`生图 2.5 3:4 窗边橘猫`、`改图 2.6 把背景换成雨夜`）。若你配置的是 Gemini、阿里云百炼或 Codex CLI，发 `2.5`/`2.6` 且未自定义 `image_model_25`/`image_model_26` 时会自动安全沿用当前模型，不会误发 `gpt-image-*` 导致 404。

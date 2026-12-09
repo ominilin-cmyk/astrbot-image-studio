@@ -3,14 +3,14 @@
 支持的大脑端（分类 / 角色特征提取 / 规划 / 盲转写 / 视觉质检）协议：
 - gemini_native    : Google Gemini 官方原生 :generateContent（支持思考档位与截断重试）
 - openai_compat    : 标准 OpenAI Chat Completions 视觉接口（兼容 OpenRouter、GPT、DeepSeek deepseek-flash、阿里百炼 Qwen-VL、中转站、Ollama 等；官方端点支持 reasoning_effort 透传）
-- openai_responses : OpenAI Responses API（兼容官方 /v1/responses 与本地 Responses 订阅桥接；个人订阅桥接存在风控封号风险，详见 README 风险说明）
+- openai_responses : OpenAI Responses API（兼容官方 /v1/responses 与本地 Responses 订阅桥接；个人订阅桥接可能触发不可预测的严厉账户风控，打算使用者后果自负，详见 README 风险声明）
 
 支持的画师端（文生图 / 带参考图精改）协议：
 - gemini_native          : Gemini 原生生图/改图（如 gemini-nano-banana-2.1）
 - openai_images          : OpenAI 标准 /images/generations 与 /images/edits（兼容 GPT Image 2.5/2.6/2 与兼容中转站）
 - openrouter_images      : OpenRouter 统一图像接口 /api/v1/images（兼容 openai/gpt-image-2.5-sunburst、openai/gpt-image-2.6-sunburst/flare 文生图、改图与原生 GIF）
 - dashscope_qwen         : 阿里百炼原生 multimodal-generation（兼容 qwen-image-2.0-pro / qwen-image-3.0-pro / qwen-image-edit 等）
-- codex_subscription     : 本机已登录 ChatGPT 订阅的官方 OpenAI Codex CLI 只读受限沙箱生图（免 API Key；接入自动化机器人存在风控封号风险，详见 README 风险说明）
+- codex_subscription     : 本机已登录 ChatGPT 订阅的官方 OpenAI Codex CLI 只读受限沙箱生图（免 API Key；接入自动化机器人可能触发不可预测的严厉账户风控，打算使用者后果自负，详见 README 风险声明）
 - openai_responses_image : OpenAI Responses API image_generation 工具（用于支持该工具的 Responses 端点）
 """
 
