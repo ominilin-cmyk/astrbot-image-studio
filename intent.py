@@ -16,6 +16,22 @@ TRIGGER_RE = re.compile(r"^/?(生图|改图)(?=$|[\s:：])")
 PPT_REST_RE = re.compile(r"^生成ppt(?=$|[\s:：,，])(.*)$", re.IGNORECASE | re.DOTALL)
 RES_RE = re.compile(r"^(1K|2K)$", re.IGNORECASE)
 AR_RE = re.compile(r"^(1:1|3:4|4:3|9:16|16:9)$")
+CHANNEL_TOKEN_MAP: dict[str, str] = {
+    "2.5": "2.5",
+    "image2.5": "2.5",
+    "gpt2.5": "2.5",
+    "2.5-sunburst": "2.5",
+    "2.5s": "2.5",
+    "2.5-flare": "2.5-flare",
+    "2.5f": "2.5-flare",
+    "2.6": "2.6",
+    "image2.6": "2.6",
+    "gpt2.6": "2.6",
+    "2.6-sunburst": "2.6",
+    "2.6s": "2.6",
+    "2.6-flare": "2.6-flare",
+    "2.6f": "2.6-flare",
+}
 PAGE_COUNT_RE = re.compile(r"(\d{1,2})\s*页")
 STYLE_HINT_RE = re.compile(
     r"(?:^|[\s,，;；])风格\s*[:：]\s*([A-Za-z0-9_\-\u4e00-\u9fff]{1,28})",
@@ -50,6 +66,7 @@ class ParsedIntent:
     aspect_ratio: str | None = None
     style_hint: str | None = None
     output_gif: bool = False
+    image_channel: str | None = None
 
 
 def parse_intent(raw_text: str) -> ParsedIntent | None:
@@ -70,12 +87,20 @@ def parse_intent(raw_text: str) -> ParsedIntent | None:
     aspect_ratio: str | None = None
     style_hint: str | None = None
     output_gif: bool = False
+    image_channel: str | None = None
 
     tokens_consumed = 0
-    while tokens_consumed < 3 and rest:
+    while tokens_consumed < 4 and rest:
         parts = rest.split(maxsplit=1)
         head = parts[0].strip()
         tail = parts[1].lstrip() if len(parts) == 2 else ""
+
+        mapped_channel = CHANNEL_TOKEN_MAP.get(head.lower())
+        if mapped_channel and image_channel is None:
+            image_channel = mapped_channel
+            rest = tail
+            tokens_consumed += 1
+            continue
 
         if head.lower() == "gif" and not output_gif:
             output_gif = True
@@ -120,7 +145,10 @@ def parse_intent(raw_text: str) -> ParsedIntent | None:
     rest = rest.strip()
     style_hint, rest = _extract_style_hint(rest)
     if not rest:
-        return None
+        if output_gif and cmd == "改图":
+            rest = "将参考图制作成自然可爱的无缝循环 GIF 动图"
+        else:
+            return None
 
     if not output_gif and GIF_WORD_RE.search(rest):
         output_gif = True
@@ -147,6 +175,7 @@ def parse_intent(raw_text: str) -> ParsedIntent | None:
         aspect_ratio=aspect_ratio,
         style_hint=style_hint,
         output_gif=output_gif,
+        image_channel=image_channel,
     )
 
 

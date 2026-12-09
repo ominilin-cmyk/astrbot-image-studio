@@ -1,10 +1,15 @@
-"""纯 Python 视觉提示词与可编辑 PPTX 核心引擎（v2.3.0，挂载 visual_kb）。
+"""纯 Python 视觉提示词与可编辑 PPTX 核心引擎（v2.4.0，挂载 visual_kb）。
 
 支持四大执行路径，严格遵守「检查 1 次 -> 合格放行 / 硬错最多仅修 1 次」：
 1. 常规无参考图 生图（海报 / 信息图 / 动漫 -> .png）
 2. 带参考图 生图 / 改图（提取不可变特征锚点 + 参考图生图 + 1 次对比质检 -> .png）
 3. 可编辑海报（生图/改图含「可编辑」「能编辑」-> 无字主视觉底图 + 原生文本框单页 .pptx）
 4. 严格 @bot 生成PPT（默认母版共享可编辑多页 .pptx；显式「整图版」时封装整页图 .pptx）
+
+v2.4.0 增强：
+- 新增 OpenRouter 统一图像协议（`openrouter_images` / `openrouter_images_26`）与口令前置 `2.5` / `2.6` / `2.5-flare` / `2.6-flare` 通道切换；
+- `openai_compat` 大脑端支持为 OpenRouter / OpenAI / DeepSeek 官方端点自动透传 `reasoning_effort`（400 自动降级重试）；
+- 全链路透传 `image_channel` 与 `image_model_used`（对非 GPT Image 协议自动安全忽略 2.5/2.6 通道词防误报 404）。
 
 v2.3.0 增强：
 - 按需激活空间与光学物理核对卡（未命中零注入）、本机反射矩阵手性硬算（optics_helper）；
@@ -292,10 +297,11 @@ class HarnessRequest:
     reference_images: list[Path] = field(default_factory=list)
     enable_critic: bool = True
     enable_color_rules: bool = True
-    enable_v0_v1_compare: bool = False     # 默认 False 兼容旧单测；本机插件配置默认 True
+    enable_v0_v1_compare: bool = False     # 默认 False 兼容旧单测；可在插件配置按需开启
     max_refinements: int = 1
     style_hint: str | None = None
     output_gif: bool = False
+    image_channel: str | None = None
     job_id: str | None = None
 
 
@@ -317,6 +323,7 @@ class HarnessResult:
     v1_verdict: dict[str, Any] | None = None
     compare_verdict: dict[str, Any] | None = None
     selected_version: str = "v0"
+    image_model_used: str = ""
     style_profile_id: str = ""
     layout_engine: str = ""
     color_rule_mode: str = ""
@@ -822,15 +829,19 @@ class ImageHarnessEngine:
         enable_compare: bool = False,
         max_refinements: int,
         timings: dict[str, float],
+        image_model: str | None = None,
     ) -> tuple[Path, str, dict[str, Any] | None, dict[str, Any] | None]:
         """核心单图闭环：生图 v0 -> 检查 1 次（异常降级放行 v0）-> 仅硬错触发最多 1 次 v1 -> 可选 v0/v1 硬错二选一。"""
         clean_gen_prompt = _strip_hex_codes(prompt)
-        res_v0 = await self.client.generate_image(
-            prompt=clean_gen_prompt,
-            reference_images=clean_refs or None,
-            aspect_ratio=aspect_ratio,
-            resolution=resolution,
-        )
+        gen_kwargs_v0: dict[str, Any] = {
+            "prompt": clean_gen_prompt,
+            "reference_images": clean_refs or None,
+            "aspect_ratio": aspect_ratio,
+            "resolution": resolution,
+        }
+        if image_model:
+            gen_kwargs_v0["model"] = image_model
+        res_v0 = await self.client.generate_image(**gen_kwargs_v0)
         timings[f"generate_{tag}_v0"] = res_v0.elapsed_sec
         v0_path = job_dir / f"{tag}_v0.png"
         v0_path.write_bytes(res_v0.image_bytes)
@@ -963,12 +974,15 @@ class ImageHarnessEngine:
         )
 
         try:
-            res_v1 = await self.client.generate_image(
-                prompt=retry_prompt,
-                reference_images=clean_refs or None,
-                aspect_ratio=aspect_ratio,
-                resolution=resolution,
-            )
+            gen_kwargs_v1: dict[str, Any] = {
+                "prompt": retry_prompt,
+                "reference_images": clean_refs or None,
+                "aspect_ratio": aspect_ratio,
+                "resolution": resolution,
+            }
+            if image_model:
+                gen_kwargs_v1["model"] = image_model
+            res_v1 = await self.client.generate_image(**gen_kwargs_v1)
         except Exception as exc:
             verdict = {**verdict, "v1_degraded": True, "v1_error": type(exc).__name__}
             (job_dir / f"critic_{tag}_v0.json").write_text(
@@ -1273,11 +1287,11 @@ class ImageHarnessEngine:
         gif_backend = self.client.resolve_gif_backend() if hasattr(self.client, "resolve_gif_backend") else "codex_subscription"
         if not gif_backend:
             raise ProviderConfigError(
-                "当前未配置可用的 GIF 生成后端：请将 gif_provider 设为 openai_images_26（配置 gif_api_key 与 gpt-image-2.6-flare/sunburst），"
+                "当前未配置可用的 GIF 生成后端：请将 gif_provider 设为 openrouter_images_26 / openai_images_26，"
                 "或设为 codex_subscription（使用本机已登录的官方 Codex CLI 沙箱合成）。"
             )
 
-        if gif_backend == "openai_images_26":
+        if gif_backend in {"openai_images_26", "openrouter_images_26"}:
             sys_prompt = (
                 "你是原生 GIF 动图规划专家。请根据用户需求"
                 + ("与已附带的参考原图" if has_refs else "")
@@ -1317,29 +1331,39 @@ class ImageHarnessEngine:
             except (TypeError, ValueError):
                 frame_duration_ms = 200
             gif_prompt = _strip_hex_codes(str(plan.get("gif_prompt") or clean_prompt).strip())
-            gif_res = await self.client.generate_gif(
-                prompt=gif_prompt,
-                reference_images=clean_refs or None,
-                strategy="native_api",
-                frame_count=frame_count,
-                frame_duration_ms=frame_duration_ms,
-                aspect_ratio=aspect_ratio,
-                timeout_sec=240.0,
+            resolved_gif_model = (
+                self.client.resolve_image_model(req.image_channel, for_gif=True)
+                if (req.image_channel and hasattr(self.client, "resolve_image_model"))
+                else None
             )
+            gif_call_kwargs: dict[str, Any] = {
+                "prompt": gif_prompt,
+                "reference_images": clean_refs or None,
+                "strategy": "native_api",
+                "frame_count": frame_count,
+                "frame_duration_ms": frame_duration_ms,
+                "aspect_ratio": aspect_ratio,
+                "timeout_sec": 240.0,
+            }
+            if resolved_gif_model:
+                gif_call_kwargs["model"] = resolved_gif_model
+            gif_res = await self.client.generate_gif(**gif_call_kwargs)
             timings["gif_native_api"] = gif_res.elapsed_sec
             final_gif = job_dir / "final.gif"
             final_gif.write_bytes(gif_res.image_bytes)
+            is_or_gif = gif_backend == "openrouter_images_26"
             return HarnessResult(
                 job_id=job_id,
                 job_dir=job_dir,
                 final_image_path=final_gif,
                 status="PASS",
                 category="gif",
-                render_track="gif_openai_26_native",
-                template_id="openai_images_26_gif",
+                render_track="gif_openrouter_26_native" if is_or_gif else "gif_openai_26_native",
+                template_id="openrouter_images_26_gif" if is_or_gif else "openai_images_26_gif",
                 aspect_ratio=aspect_ratio,
                 resolution=req.resolution,
                 spec=plan,
+                image_model_used=gif_res.model,
                 style_profile_id="",
                 color_rule_mode="gif_native_api",
                 color_palette_id="",
@@ -1560,6 +1584,13 @@ class ImageHarnessEngine:
                 step_timings=timings, user_notice=str(plan_data.get("safety_reason") or "请求内容未通过安全复核。"),
             )
 
+        resolved_img_model = (
+            self.client.resolve_image_model(req.image_channel)
+            if (req.image_channel and hasattr(self.client, "resolve_image_model"))
+            else None
+        )
+        effective_img_model = resolved_img_model or str(getattr(getattr(self.client, "config", None), "image_model", "") or "")
+
         if req.editable_poster:
             bg_prompt = str(plan_data.get("bg_image_prompt") or clean_prompt).strip()
             bg_prompt = self._apply_handedness_precheck(
@@ -1573,6 +1604,7 @@ class ImageHarnessEngine:
                 enable_critic=req.enable_critic, shadow_taste=True,
                 enable_compare=req.enable_v0_v1_compare,
                 max_refinements=req.max_refinements, timings=timings,
+                image_model=resolved_img_model,
             )
             palette_roles = resolve_palette_roles(
                 activation.get("selected_palettes"),
@@ -1596,7 +1628,7 @@ class ImageHarnessEngine:
                 template_id=profile_id or "editable_poster_pptx", aspect_ratio=aspect_ratio,
                 resolution=req.resolution, spec=plan_data,
                 v0_verdict=verdict, compare_verdict=cmp_report,
-                selected_version=sel_ver, style_profile_id=profile_id,
+                selected_version=sel_ver, image_model_used=effective_img_model, style_profile_id=profile_id,
                 layout_engine="python-pptx",
                 color_rule_mode=activation.get("color_policy", ""),
                 color_palette_id=",".join(p["palette_id"] for p in (activation.get("selected_palettes") or [])) or profile_id,
@@ -1615,6 +1647,7 @@ class ImageHarnessEngine:
             enable_critic=req.enable_critic, shadow_taste=(domain not in ("anime", "general")),
             enable_compare=req.enable_v0_v1_compare,
             max_refinements=req.max_refinements, timings=timings,
+            image_model=resolved_img_model,
         )
         final_path = job_dir / "final.png"
         shutil.copy2(img_path, final_path)
@@ -1627,7 +1660,7 @@ class ImageHarnessEngine:
             template_id=profile_id or (matched_tpls[0] if matched_tpls else domain),
             aspect_ratio=aspect_ratio, resolution=req.resolution,
             spec=plan_data, v0_verdict=verdict, compare_verdict=cmp_report,
-            selected_version=sel_ver, style_profile_id=profile_id,
+            selected_version=sel_ver, image_model_used=effective_img_model, style_profile_id=profile_id,
             color_rule_mode=activation.get("color_policy", ""),
             color_palette_id=",".join(p["palette_id"] for p in (activation.get("selected_palettes") or [])) or profile_id,
             total_elapsed_sec=round(sum(timings.values()), 2), step_timings=timings,

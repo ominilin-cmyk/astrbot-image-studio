@@ -1,13 +1,14 @@
-"""AstrBot Image Studio（精画工坊 v2.3.0）插件主入口。
+"""AstrBot Image Studio（精画工坊 v2.4.0）插件主入口。
 
 特点：
 - 轻量免本地模型：不依赖本地显卡、Docker 或 ComfyUI，零侵入现有聊天、人格或其他生图插件；
 - 内置 10 仓宽松协议视觉设计知识库（visual_kb，686 套原仓色板 + 7 套 MIT 风格档案 + 三档色彩优先级）与按需空间光学物理核对卡；
 - 本机前后处理增强：命中镜面/水面/手部/纸艺等关键词时，自动启用反射矩阵手性硬算与 Critic 局部 1:1 放大复检（异常 fail-open）；
-- 严格口令门禁：仅保留「生图 <描述>」「改图 <描述>」（含「可编辑」「能编辑」输出单页可编辑海报 .pptx，含独立词 gif 输出循环动图）、
+- 多厂商 API 通道解耦混搭：支持 OpenRouter（GPT Image 2.5/2.6 双通道与原生 GIF）、DeepSeek V4.1 Flash、Gemini、阿里云百炼、OpenAI 及兼容中转站，并保留 Codex CLI / Responses 订阅桥接（详见 README 风控提示）；
+- 严格口令门禁：仅保留「生图 <描述>」「改图 <描述>」（支持前置 2.5 / 2.6 通道切换；含「可编辑」「能编辑」输出单页可编辑海报 .pptx，含独立词 gif 输出循环动图）、
   「生图帮助」（私聊免 @，群聊必须 @bot 生图帮助）以及「@bot 生成PPT <主题>」（大小写均可）；
 - 闭环契约：局部激活 -> 强化提示词生图 -> 回检 1 次（按需局部放大复检） -> 合格放行 / 不合格仅修改 1 次后直接放行；
-- 空白状态下即可直接加载并响应「生图帮助」，填好任意厂商 API Key 或登录 Codex CLI 即可开箱使用。
+- 空白状态下即可直接加载并响应「生图帮助」，填好任意厂商 API Key 即可开箱使用。
 """
 
 from __future__ import annotations
@@ -243,8 +244,8 @@ class ImageHarnessFilter(filter.CustomFilter):
 @register(
     PLUGIN_NAME,
     "ominilin-cmyk",
-    "面向不想部署本地模型用户的轻量 AstrBot 云端视觉插件（10 仓视觉知识库、按需空间光学核对与手性硬算、局部放大复检、可编辑海报/PPTX、双引擎 GIF、ChatGPT 订阅与多厂商混搭）",
-    "2.3.0",
+    "面向不想部署本地模型用户的轻量 AstrBot 云端视觉插件（10 仓视觉知识库、按需空间光学核对与手性硬算、局部放大复检、可编辑海报/PPTX、OpenRouter 2.5/2.6 双通道与双引擎 GIF、多厂商 API 自由混搭）",
+    "2.4.0",
     PLUGIN_REPO,
 )
 class ImageHarnessPlugin(Star):
@@ -297,7 +298,7 @@ class ImageHarnessPlugin(Star):
             "vlm_provider", "vlm_api_base", "vlm_api_key", "vlm_env_file_path",
             "vlm_model", "vlm_thinking_level", "vlm_proxy",
             "image_provider", "image_api_base", "image_api_key", "image_env_file_path",
-            "image_model", "image_quality", "image_proxy", "codex_path", "codex_home",
+            "image_model", "image_model_25", "image_model_26", "image_quality", "image_proxy", "codex_path", "codex_home",
             "gif_provider", "gif_api_base", "gif_api_key", "gif_env_file_path", "gif_model", "gif_proxy",
             "api_key", "api_base", "env_file_path", "proxy",
         )
@@ -430,6 +431,7 @@ class ImageHarnessPlugin(Star):
                 enable_v0_v1_compare=bool(self.cfg.get("enable_v0_v1_compare", False)),
                 max_refinements=int(self.cfg.get("max_refinements", 1)),
                 style_hint=parsed.style_hint,
+                image_channel=parsed.image_channel,
             )
             result = await engine.run(req)
 
@@ -472,11 +474,12 @@ class ImageHarnessPlugin(Star):
             )
             lease_id = None
             logger.info(
-                "[精画工坊] 完成 job=%s platform=%s status=%s selected=%s profile=%s color=%s(%s) elapsed=%.2fs",
+                "[精画工坊] 完成 job=%s platform=%s status=%s selected=%s model=%s profile=%s color=%s(%s) elapsed=%.2fs",
                 result.job_id,
                 platform,
                 result.status,
                 result.selected_version,
+                result.image_model_used or "-",
                 result.style_profile_id or "-",
                 result.color_rule_mode,
                 result.color_palette_id or "-",

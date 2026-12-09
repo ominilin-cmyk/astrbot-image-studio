@@ -2,14 +2,15 @@
 
 支持的大脑端（分类 / 角色特征提取 / 规划 / 盲转写 / 视觉质检）协议：
 - gemini_native    : Google Gemini 官方原生 :generateContent（支持思考档位与截断重试）
-- openai_compat    : 标准 OpenAI Chat Completions 视觉接口（兼容 GPT、DeepSeek deepseek-flash、阿里百炼 Qwen-VL、中转站、Ollama 等）
-- openai_responses : OpenAI Responses API（兼容官方 /v1/responses 与支持 ChatGPT 订阅授权的本地 SIWC Responses 桥接）
+- openai_compat    : 标准 OpenAI Chat Completions 视觉接口（兼容 OpenRouter、GPT、DeepSeek deepseek-flash、阿里百炼 Qwen-VL、中转站、Ollama 等；官方端点支持 reasoning_effort 透传）
+- openai_responses : OpenAI Responses API（兼容官方 /v1/responses 与本地 Responses 订阅桥接；个人订阅桥接存在风控封号风险，详见 README 风险说明）
 
 支持的画师端（文生图 / 带参考图精改）协议：
 - gemini_native          : Gemini 原生生图/改图（如 gemini-nano-banana-2.1）
 - openai_images          : OpenAI 标准 /images/generations 与 /images/edits（兼容 GPT Image 2.5/2.6/2 与兼容中转站）
+- openrouter_images      : OpenRouter 统一图像接口 /api/v1/images（兼容 openai/gpt-image-2.5-sunburst、openai/gpt-image-2.6-sunburst/flare 文生图、改图与原生 GIF）
 - dashscope_qwen         : 阿里百炼原生 multimodal-generation（兼容 qwen-image-2.0-pro / qwen-image-3.0-pro / qwen-image-edit 等）
-- codex_subscription     : 本机已登录 ChatGPT 订阅的官方 OpenAI Codex CLI 只读受限沙箱生图（免 API Key）
+- codex_subscription     : 本机已登录 ChatGPT 订阅的官方 OpenAI Codex CLI 只读受限沙箱生图（免 API Key；接入自动化机器人存在风控封号风险，详见 README 风险说明）
 - openai_responses_image : OpenAI Responses API image_generation 工具（用于支持该工具的 Responses 端点）
 """
 
@@ -53,12 +54,20 @@ VALID_VLM_PROVIDERS = {"gemini_native", "openai_compat", "openai_responses"}
 VALID_IMAGE_PROVIDERS = {
     "gemini_native",
     "openai_images",
+    "openrouter_images",
     "dashscope_qwen",
     "codex_subscription",
     "openai_responses_image",
 }
-VALID_GIF_PROVIDERS = {"auto", "codex_subscription", "openai_images_26"}
+VALID_GIF_PROVIDERS = {"auto", "codex_subscription", "openai_images_26", "openrouter_images_26"}
 DEFAULT_GIF_API_MODEL = "gpt-image-2.6-flare"
+DEFAULT_OPENROUTER_IMAGE_25 = "openai/gpt-image-2.5-sunburst"
+DEFAULT_OPENROUTER_IMAGE_25_FLARE = "openai/gpt-image-2.5-flare"
+DEFAULT_OPENROUTER_IMAGE_26 = "openai/gpt-image-2.6-sunburst"
+DEFAULT_OPENROUTER_IMAGE_26_FLARE = "openai/gpt-image-2.6-flare"
+OPENROUTER_ASPECT_RATIOS = frozenset(
+    {"1:1", "3:2", "2:3", "4:3", "3:4", "16:9", "9:16", "21:9", "auto", "4:5", "5:4", "2:1", "1:2", "3:1", "1:3"}
+)
 VALID_THINKING_LEVELS = {"low", "medium", "high"}
 
 DEFAULT_BASES: dict[str, str] = {
@@ -66,6 +75,7 @@ DEFAULT_BASES: dict[str, str] = {
     "openai_compat": "https://api.openai.com/v1",
     "openai_responses": "https://api.openai.com/v1",
     "openai_images": "https://api.openai.com/v1",
+    "openrouter_images": "https://openrouter.ai/api/v1",
     "openai_responses_image": "https://api.openai.com/v1",
     "dashscope_qwen": "https://dashscope.aliyuncs.com",
     "codex_subscription": "",
@@ -112,6 +122,8 @@ class ImageProviderConfig:
     api_key: str = ""
     api_base: str = GEMINI_DEFAULT_API_BASE
     model: str = GEMINI_DEFAULT_IMAGE_MODEL
+    model_25: str = ""
+    model_26: str = ""
     quality: str = "auto"
     proxy: str | None = None
     codex_path: str = ""
@@ -240,9 +252,13 @@ def _official_env_vars(provider: str, api_base: str) -> tuple[str, ...]:
         return ("GEMINI_API_KEY",) if host == "generativelanguage.googleapis.com" else ()
     if provider == "dashscope_qwen":
         return ("DASHSCOPE_API_KEY", "QWEN_API_KEY") if _is_dashscope_official_host(host) else ()
+    if provider == "openrouter_images":
+        return ("OPENROUTER_API_KEY",) if host == "openrouter.ai" else ()
     if provider in {"openai_compat", "openai_responses", "openai_images", "openai_responses_image"}:
         if host == "api.openai.com":
             return ("OPENAI_API_KEY",)
+        if provider == "openai_compat" and host == "openrouter.ai":
+            return ("OPENROUTER_API_KEY",)
         if provider == "openai_compat" and host == "api.deepseek.com":
             return ("DEEPSEEK_API_KEY",)
         if provider == "openai_compat" and _is_dashscope_official_host(host):
@@ -277,7 +293,7 @@ def _resolve_api_key(
     # 若用户显式指定了该端点的专属密钥文件（env_file），可从该文件内读取对应键
     if parsed:
         file_keys = (*official_vars, "api_key", "API_KEY") if official_vars else (
-            "api_key", "API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "DASHSCOPE_API_KEY", "QWEN_API_KEY",
+            "api_key", "API_KEY", "OPENROUTER_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "DASHSCOPE_API_KEY", "QWEN_API_KEY",
         )
         for var_name in file_keys:
             val = parsed.get(var_name, "").strip()
@@ -291,7 +307,7 @@ def _resolve_api_key(
 
 def _normalize_openai_v1_base(api_base: str) -> str:
     base = (api_base or "https://api.openai.com/v1").strip().rstrip("/")
-    for suffix in ("/chat/completions", "/responses", "/images/generations", "/images/edits"):
+    for suffix in ("/chat/completions", "/responses", "/images/generations", "/images/edits", "/images"):
         if base.endswith(suffix):
             base = base[: -len(suffix)]
     if base.endswith("/v1") or "/compatible-mode/v1" in base:
@@ -471,6 +487,7 @@ def build_unified_config_from_plugin_cfg(
         img_explicit_base
         or (legacy_api_base if image_provider == "gemini_native" else "")
         or (img_parsed.get("GEMINI_API_BASE", "").strip() if image_provider == "gemini_native" else "")
+        or (img_parsed.get("OPENROUTER_API_BASE", "").strip() if image_provider == "openrouter_images" else "")
         or DEFAULT_BASES[image_provider]
     ).rstrip("/")
     img_is_official = is_official_endpoint(image_provider, img_base)
@@ -508,15 +525,28 @@ def build_unified_config_from_plugin_cfg(
     raw_img_model = (
         str(cfg.get("image_model") or "").strip()
         or (img_parsed.get("GEMINI_DEFAULT_IMAGE_MODEL", "").strip() if image_provider == "gemini_native" else "")
+        or (img_parsed.get("OPENROUTER_IMAGE_26_MODEL", "").strip() if image_provider == "openrouter_images" else "")
+    )
+    img_model_25 = (
+        str(cfg.get("image_model_25") or "").strip()
+        or (img_parsed.get("OPENROUTER_IMAGE_25_MODEL", "").strip() if image_provider == "openrouter_images" else "")
+    )
+    img_model_26 = (
+        str(cfg.get("image_model_26") or "").strip()
+        or (img_parsed.get("OPENROUTER_IMAGE_26_MODEL", "").strip() if image_provider == "openrouter_images" else "")
     )
     if image_provider == "codex_subscription":
         img_model = raw_img_model if (raw_img_model and not raw_img_model.lower().startswith("gemini")) else "gpt-6.2-sol"
+    elif image_provider == "openrouter_images":
+        img_model = raw_img_model or img_model_26 or DEFAULT_OPENROUTER_IMAGE_26
+        img_model_25 = img_model_25 or DEFAULT_OPENROUTER_IMAGE_25
+        img_model_26 = img_model_26 or DEFAULT_OPENROUTER_IMAGE_26
     else:
         img_model = raw_img_model or GEMINI_DEFAULT_IMAGE_MODEL
     img_quality = str(cfg.get("image_quality") or "auto").strip().lower() or "auto"
     img_proxy = str(cfg.get("image_proxy") or "").strip() or (None if _is_loopback_url(img_base) else shared_proxy)
 
-    # 3. GIF 专用端（可选：auto / codex_subscription / openai_images_26；密钥缺失延迟到调用 GIF 时再报错）
+    # 3. GIF 专用端（可选：auto / openrouter_images_26 / openai_images_26 / codex_subscription；密钥缺失延迟到调用 GIF 时再报错）
     gif_provider = str(cfg.get("gif_provider") or "auto").strip().lower() or "auto"
     if gif_provider not in VALID_GIF_PROVIDERS:
         raise ProviderConfigError(f"不支持的 GIF 协议 gif_provider={gif_provider}")
@@ -525,17 +555,35 @@ def build_unified_config_from_plugin_cfg(
     gif_explicit_env_file = str(cfg.get("gif_env_file_path") or "").strip()
     gif_explicit_model = str(cfg.get("gif_model") or "").strip()
     gif_explicit_configured = bool(
-        gif_explicit_base or gif_explicit_key or gif_explicit_env_file or gif_explicit_model.lower().startswith("gpt-image-2.6")
+        gif_explicit_base
+        or gif_explicit_key
+        or gif_explicit_env_file
+        or gif_explicit_model.lower().startswith(("gpt-image-2.6", "openai/gpt-image-2.6"))
     )
+
+    is_openrouter_gif = (
+        gif_provider == "openrouter_images_26"
+        or (
+            gif_provider == "auto"
+            and image_provider == "openrouter_images"
+            and not gif_explicit_base
+        )
+        or (
+            gif_provider == "auto"
+            and bool(gif_explicit_base)
+            and is_official_endpoint("openrouter_images", gif_explicit_base)
+        )
+    )
+    gif_protocol_key = "openrouter_images" if is_openrouter_gif else "openai_images"
 
     if gif_explicit_base:
         gif_base = gif_explicit_base.rstrip("/")
-    elif image_provider == "openai_images" and img_base:
+    elif image_provider in {"openai_images", "openrouter_images"} and img_base:
         gif_base = img_base.rstrip("/")
     else:
-        gif_base = DEFAULT_BASES["openai_images"].rstrip("/")
+        gif_base = DEFAULT_BASES[gif_protocol_key].rstrip("/")
 
-    gif_is_official = is_official_endpoint("openai_images", gif_base)
+    gif_is_official = is_official_endpoint(gif_protocol_key, gif_base)
     gif_env_file = gif_explicit_env_file if (gif_is_official or gif_explicit_env_file) else ""
 
     reuse_gif_key = ""
@@ -547,13 +595,19 @@ def build_unified_config_from_plugin_cfg(
     gif_key = _resolve_api_key(
         explicit_key=gif_explicit_key,
         env_file=gif_env_file,
-        provider="openai_images",
+        provider=gif_protocol_key,
         api_base=gif_base,
         fallback_key=reuse_gif_key,
     )
+    gif_parsed = _parse_key_file(gif_env_file) if gif_env_file else {}
+    if not gif_explicit_model and is_openrouter_gif:
+        gif_explicit_model = (
+            gif_parsed.get("OPENROUTER_GIF_MODEL", "").strip()
+            or img_parsed.get("OPENROUTER_GIF_MODEL", "").strip()
+        )
     gif_config_error = ""
     gif_config_error_log = ""
-    if (gif_provider == "openai_images_26" or gif_explicit_configured) and not gif_key:
+    if (gif_provider in {"openai_images_26", "openrouter_images_26"} or gif_explicit_configured) and not gif_key:
         if not gif_is_official:
             host = _safe_host_for_log(gif_base)
             gif_config_error = (
@@ -565,7 +619,9 @@ def build_unified_config_from_plugin_cfg(
             )
         else:
             gif_config_error = (
-                "尚未配置 OpenAI Images 2.6 原生 GIF 的 API Key：请在 AstrBot 插件设置填写 gif_api_key，或配置 OPENAI_API_KEY 环境变量。"
+                "尚未配置 OpenRouter 2.6 原生 GIF 的 API Key：请在 AstrBot 插件设置填写 gif_api_key，或配置 OPENROUTER_API_KEY 环境变量。"
+                if is_openrouter_gif
+                else "尚未配置 OpenAI Images 2.6 原生 GIF 的 API Key：请在 AstrBot 插件设置填写 gif_api_key，或配置 OPENAI_API_KEY 环境变量。"
             )
     gif_proxy = str(cfg.get("gif_proxy") or "").strip() or (None if _is_loopback_url(gif_base) else shared_proxy)
 
@@ -583,6 +639,8 @@ def build_unified_config_from_plugin_cfg(
             api_key=img_key,
             api_base=img_base,
             model=img_model,
+            model_25=img_model_25,
+            model_26=img_model_26,
             quality=img_quality,
             proxy=img_proxy,
             codex_path=str(cfg.get("codex_path") or "").strip(),
@@ -748,6 +806,7 @@ class UnifiedModelClient:
                 model=model or self.config.vlm.model,
                 temperature=temperature,
                 max_output_tokens=max_output_tokens,
+                thinking_level=thinking_level,
                 timeout_sec=max(timeout_sec, 90.0),
             )
         if prov == "openai_responses":
@@ -770,14 +829,20 @@ class UnifiedModelClient:
         model: str,
         temperature: float,
         max_output_tokens: int,
+        thinking_level: str | None = "auto",
         timeout_sec: float,
     ) -> JsonGenResult:
         base = _normalize_openai_v1_base(self.config.vlm.api_base)
         url = f"{base}/chat/completions"
+        origin = _parse_origin(base)
+        host = origin[1] if origin else ""
         headers = {
             "Authorization": f"Bearer {self.config.vlm.api_key}",
             "Content-Type": "application/json",
         }
+        if host == "openrouter.ai":
+            headers["HTTP-Referer"] = "https://astrbot.app"
+            headers["X-Title"] = "AstrBot Image Studio"
 
         user_content: list[dict[str, Any]] | str
         if images:
@@ -795,15 +860,25 @@ class UnifiedModelClient:
             {"role": "user", "content": user_content},
         ]
 
+        cfg_thinking = (self.config.vlm.thinking_level or "").strip().lower()
+        if cfg_thinking == "none":
+            effort: str | None = None
+        elif thinking_level == "auto":
+            effort = cfg_thinking if cfg_thinking in VALID_THINKING_LEVELS else None
+        else:
+            lvl = (thinking_level or "").strip().lower()
+            effort = lvl if lvl in VALID_THINKING_LEVELS else None
+        supports_reasoning = host in {"openrouter.ai", "api.openai.com", "api.deepseek.com"}
+
         tok_floor = max(max_output_tokens, 4096)
         attempts = [
-            (tok_floor, True),
-            (max(tok_floor * 2, 8192), False),
+            (tok_floor, True, bool(effort and supports_reasoning)),
+            (max(tok_floor * 2, 8192), False, False),
         ]
 
         t0 = time.perf_counter()
         last_err: Exception | None = None
-        for idx, (tok_limit, use_json_mode) in enumerate(attempts):
+        for idx, (tok_limit, use_json_mode, use_reasoning) in enumerate(attempts):
             payload: dict[str, Any] = {
                 "model": model,
                 "messages": messages,
@@ -812,6 +887,8 @@ class UnifiedModelClient:
             }
             if use_json_mode:
                 payload["response_format"] = {"type": "json_object"}
+            if use_reasoning and effort:
+                payload["reasoning_effort"] = effort
             try:
                 resp = await self._post_json(
                     url,
@@ -822,7 +899,7 @@ class UnifiedModelClient:
                     timeout_sec=timeout_sec,
                 )
             except ProviderAPIError as exc:
-                if use_json_mode and exc.status == 400 and idx + 1 < len(attempts):
+                if (use_json_mode or use_reasoning) and exc.status == 400 and idx + 1 < len(attempts):
                     last_err = exc
                     continue
                 raise
@@ -938,6 +1015,51 @@ class UnifiedModelClient:
             usage=resp.get("usage") or {},
         )
 
+    def resolve_image_model(self, channel: str | None = None, *, for_gif: bool = False) -> str:
+        """按口令通道（2.5 / 2.5-flare / 2.6 / 2.6-flare）与当前协议解析最终画师模型 ID。"""
+        ch = (channel or "").strip().lower()
+        prov = self.config.image.provider
+        gif_backend = self.resolve_gif_backend() if for_gif else ""
+
+        if for_gif:
+            is_or = gif_backend == "openrouter_images_26" or prov == "openrouter_images"
+            gif_default = (
+                (self.config.gif.model.strip() if self.config.gif and self.config.gif.model else "")
+                or (DEFAULT_OPENROUTER_IMAGE_26_FLARE if is_or else DEFAULT_GIF_API_MODEL)
+            )
+            if gif_backend not in {"openrouter_images_26", "openai_images_26"}:
+                return self.config.image.model
+            if ch == "2.6-flare":
+                return DEFAULT_OPENROUTER_IMAGE_26_FLARE if is_or else "gpt-image-2.6-flare"
+            if ch == "2.6":
+                cand = (self.config.image.model_26 or "").strip()
+                if cand and "2.6" in cand.lower():
+                    return cand
+                return DEFAULT_OPENROUTER_IMAGE_26 if is_or else "gpt-image-2.6-sunburst"
+            # 2.5 系列不支持原生 GIF，自动使用 2.6 GIF 通道兜底
+            return gif_default
+
+        if not ch:
+            return self.config.image.model
+
+        # 仅在 GPT Image 系列协议（openrouter_images / openai_images）或用户显式配置了对应槽位时切换，
+        # 避免其他厂商（Gemini / 百炼 / Codex CLI）误把 gpt-image-2.5-* 当成模型 ID 导致 404
+        is_gpt_image_protocol = prov in {"openrouter_images", "openai_images"}
+        is_openrouter = prov == "openrouter_images" or (self.config.image.model or "").startswith("openai/")
+        if ch == "2.5":
+            if self.config.image.model_25:
+                return self.config.image.model_25
+            return (DEFAULT_OPENROUTER_IMAGE_25 if is_openrouter else "gpt-image-2.5-sunburst") if is_gpt_image_protocol else self.config.image.model
+        if ch == "2.5-flare":
+            return (DEFAULT_OPENROUTER_IMAGE_25_FLARE if is_openrouter else "gpt-image-2.5-flare") if is_gpt_image_protocol else self.config.image.model
+        if ch == "2.6":
+            if self.config.image.model_26:
+                return self.config.image.model_26
+            return (DEFAULT_OPENROUTER_IMAGE_26 if is_openrouter else "gpt-image-2.6-sunburst") if is_gpt_image_protocol else self.config.image.model
+        if ch == "2.6-flare":
+            return (DEFAULT_OPENROUTER_IMAGE_26_FLARE if is_openrouter else "gpt-image-2.6-flare") if is_gpt_image_protocol else self.config.image.model
+        return self.config.image.model
+
     async def generate_image(
         self,
         *,
@@ -967,6 +1089,15 @@ class UnifiedModelClient:
                 resolution=resolution,
                 model=model or self.config.image.model,
                 timeout_sec=max(timeout_sec, 120.0),
+            )
+        if prov == "openrouter_images":
+            return await self._generate_image_openrouter(
+                prompt=prompt,
+                reference_images=reference_images,
+                aspect_ratio=aspect_ratio,
+                resolution=resolution,
+                model=model or self.config.image.model,
+                timeout_sec=max(timeout_sec, 150.0),
             )
         if prov == "dashscope_qwen":
             return await self._generate_image_dashscope(
@@ -1003,15 +1134,23 @@ class UnifiedModelClient:
         raise ProviderConfigError(f"未知生图协议：{prov}")
 
     def resolve_gif_backend(self) -> str:
-        """决定本次 GIF 任务应走哪个后端：openai_images_26 / codex_subscription / ''。"""
+        """决定本次 GIF 任务应走哪个后端：openrouter_images_26 / openai_images_26 / codex_subscription / ''。"""
         gif_cfg = self.config.gif
         if gif_cfg is not None:
+            if gif_cfg.provider == "openrouter_images_26":
+                return "openrouter_images_26"
             if gif_cfg.provider == "openai_images_26":
                 return "openai_images_26"
             if gif_cfg.provider == "codex_subscription":
                 return "codex_subscription"
             if gif_cfg.explicit_configured or gif_cfg.config_error:
+                if is_official_endpoint("openrouter_images", gif_cfg.api_base) or (
+                    self.config.image.provider == "openrouter_images" and _is_same_origin(self.config.image.api_base, gif_cfg.api_base)
+                ):
+                    return "openrouter_images_26"
                 return "openai_images_26"
+        if self.config.image.provider == "openrouter_images":
+            return "openrouter_images_26"
         if (
             self.config.image.provider == "openai_images"
             and (self.config.image.model or "").strip().lower().startswith("gpt-image-2.6")
@@ -1034,6 +1173,14 @@ class UnifiedModelClient:
         timeout_sec: float = 480.0,
     ) -> ImageGenResult:
         backend = self.resolve_gif_backend()
+        if backend == "openrouter_images_26":
+            return await self._generate_gif_openrouter_26(
+                prompt=prompt,
+                reference_images=reference_images,
+                aspect_ratio=aspect_ratio,
+                model=model,
+                timeout_sec=min(max(timeout_sec, 120.0), 300.0),
+            )
         if backend == "openai_images_26":
             return await self._generate_gif_openai_26(
                 prompt=prompt,
@@ -1060,8 +1207,169 @@ class UnifiedModelClient:
                 timeout_sec=max(timeout_sec, 480.0),
             )
         raise ProviderConfigError(
-            "当前未配置可用的 GIF 生成后端：请将 gif_provider 设为 openai_images_26（配置 gif_api_key 与 gpt-image-2.6-flare/sunburst），"
+            "当前未配置可用的 GIF 生成后端：请将 gif_provider 设为 openrouter_images_26 / openai_images_26，"
             "或设为 codex_subscription（使用本机已登录的官方 Codex CLI 沙箱合成）。"
+        )
+
+    async def _generate_image_openrouter(
+        self,
+        *,
+        prompt: str,
+        reference_images: list[Path | str] | None,
+        aspect_ratio: str,
+        resolution: str,
+        model: str,
+        timeout_sec: float,
+    ) -> ImageGenResult:
+        base = _normalize_openai_v1_base(self.config.image.api_base or DEFAULT_BASES["openrouter_images"])
+        url = f"{base}/images"
+        ar = aspect_ratio if aspect_ratio in OPENROUTER_ASPECT_RATIOS else "3:4"
+        quality = self._resolve_openai_quality(resolution)
+        headers = {
+            "Authorization": f"Bearer {self.config.image.api_key}",
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://astrbot.app",
+            "X-Title": "AstrBot Image Studio",
+        }
+        payload: dict[str, Any] = {
+            "model": model,
+            "prompt": prompt,
+            "n": 1,
+            "aspect_ratio": ar,
+            "quality": quality,
+            "response_format": "b64_json",
+            "output_format": "png",
+        }
+        if reference_images:
+            refs_payload: list[dict[str, Any]] = []
+            for img_path in list(reference_images)[:16]:
+                data_uri, _, _ = await asyncio.to_thread(_encode_image_data_uri, img_path, max_side=2048)
+                refs_payload.append({"type": "image_url", "image_url": {"url": data_uri}})
+            payload["input_references"] = refs_payload
+
+        t0 = time.perf_counter()
+        data = await self._post_json(
+            url,
+            headers=headers,
+            payload=payload,
+            secret=self.config.image.api_key,
+            proxy=self.config.image.proxy,
+            timeout_sec=timeout_sec,
+            allow_retry=False,
+        )
+        items = data.get("data") or []
+        if not items or not isinstance(items[0], dict):
+            raise ProviderAPIError("OpenRouter 生图接口未返回图像数据")
+
+        first = items[0]
+        if first.get("b64_json"):
+            img_bytes = base64.b64decode(first["b64_json"])
+            mime = _guess_mime_from_bytes(img_bytes, str(first.get("media_type") or "image/png"))
+        elif first.get("url"):
+            img_bytes, mime = await self._download_bytes(str(first["url"]), proxy=self.config.image.proxy)
+        else:
+            raise ProviderAPIError("OpenRouter 生图响应缺少 b64_json 或 url")
+
+        return ImageGenResult(
+            image_bytes=img_bytes,
+            mime_type=mime,
+            elapsed_sec=round(time.perf_counter() - t0, 2),
+            model=model,
+            usage=data.get("usage") or {},
+        )
+
+    async def _generate_gif_openrouter_26(
+        self,
+        *,
+        prompt: str,
+        reference_images: list[Path | str] | None,
+        aspect_ratio: str,
+        model: str | None,
+        timeout_sec: float,
+    ) -> ImageGenResult:
+        gif_cfg = self.config.gif
+        if gif_cfg is not None and gif_cfg.config_error:
+            raise ProviderConfigError(
+                gif_cfg.config_error,
+                log_detail=gif_cfg.config_error_log or gif_cfg.config_error,
+            )
+
+        api_key = (gif_cfg.api_key if gif_cfg else "") or (
+            self.config.image.api_key if self.config.image.provider == "openrouter_images" else ""
+        )
+        api_base = (gif_cfg.api_base if gif_cfg and gif_cfg.api_base else "") or (
+            self.config.image.api_base
+            if self.config.image.provider == "openrouter_images"
+            else DEFAULT_BASES["openrouter_images"]
+        )
+        proxy = gif_cfg.proxy if gif_cfg is not None else self.config.image.proxy
+        if not api_key:
+            raise ProviderConfigError(
+                "尚未配置 OpenRouter 2.6 原生 GIF 的 API Key：请在 AstrBot 插件设置填写 gif_api_key，或配置 OPENROUTER_API_KEY 环境变量。"
+            )
+
+        resolved_model = (
+            (model or "").strip()
+            or (gif_cfg.model.strip() if gif_cfg and gif_cfg.model else "")
+            or DEFAULT_OPENROUTER_IMAGE_26_FLARE
+        )
+        if "2.6" not in resolved_model.lower():
+            resolved_model = DEFAULT_OPENROUTER_IMAGE_26_FLARE
+
+        base = _normalize_openai_v1_base(api_base)
+        url = f"{base}/images"
+        ar = aspect_ratio if aspect_ratio in OPENROUTER_ASPECT_RATIOS else "1:1"
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://astrbot.app",
+            "X-Title": "AstrBot Image Studio",
+        }
+        payload: dict[str, Any] = {
+            "model": resolved_model,
+            "prompt": prompt,
+            "n": 1,
+            "aspect_ratio": ar,
+            "quality": "medium",
+            "response_format": "b64_json",
+            "output_format": "gif",
+        }
+        if reference_images:
+            refs_payload: list[dict[str, Any]] = []
+            for img_path in list(reference_images)[:16]:
+                data_uri, _, _ = await asyncio.to_thread(_encode_image_data_uri, img_path, max_side=2048)
+                refs_payload.append({"type": "image_url", "image_url": {"url": data_uri}})
+            payload["input_references"] = refs_payload
+
+        t0 = time.perf_counter()
+        data = await self._post_json(
+            url,
+            headers=headers,
+            payload=payload,
+            secret=api_key,
+            proxy=proxy,
+            timeout_sec=timeout_sec,
+            allow_retry=False,
+        )
+        items = data.get("data") or []
+        if not items or not isinstance(items[0], dict):
+            raise ProviderAPIError("OpenRouter 2.6 GIF 接口未返回图像数据")
+
+        first = items[0]
+        if first.get("b64_json"):
+            gif_bytes = base64.b64decode(first["b64_json"])
+        elif first.get("url"):
+            gif_bytes, _ = await self._download_bytes(str(first["url"]), proxy=proxy)
+        else:
+            raise ProviderAPIError("OpenRouter 2.6 GIF 响应缺少 b64_json 或 url")
+
+        _validate_gif_bytes(gif_bytes)
+        return ImageGenResult(
+            image_bytes=gif_bytes,
+            mime_type="image/gif",
+            elapsed_sec=round(time.perf_counter() - t0, 2),
+            model=resolved_model,
+            usage=data.get("usage") or {},
         )
 
     async def _generate_gif_openai_26(

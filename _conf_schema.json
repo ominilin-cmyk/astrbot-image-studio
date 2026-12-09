@@ -35,13 +35,13 @@
     "default": []
   },
   "vlm_provider": {
-    "description": "大脑端（分类/提取特征/规划/盲转写/质检）协议：gemini_native / openai_compat / openai_responses（订阅桥）",
+    "description": "大脑端（分类/提取特征/规划/盲转写/质检）协议：gemini_native / openai_compat（兼容 OpenRouter、DeepSeek、百炼、OpenAI 等）/ openai_responses（⚠️ 本地个人订阅桥接存在封号风控风险，建议优先用标准 API）",
     "type": "string",
     "default": "gemini_native",
     "options": ["gemini_native", "openai_compat", "openai_responses"]
   },
   "vlm_api_base": {
-    "description": "大脑端 API 基础地址（留空使用协议默认地址；如 DeepSeek 填 https://api.deepseek.com/v1，百炼填 https://dashscope.aliyuncs.com/compatible-mode/v1，本地订阅桥填 http://127.0.0.1:<PORT>/v1）",
+    "description": "大脑端 API 基础地址（留空使用协议默认地址；如 OpenRouter 填 https://openrouter.ai/api/v1，DeepSeek 填 https://api.deepseek.com/v1，百炼填 https://dashscope.aliyuncs.com/compatible-mode/v1，本地订阅桥填 http://127.0.0.1:<PORT>/v1）",
     "type": "string",
     "default": ""
   },
@@ -56,29 +56,29 @@
     "default": ""
   },
   "vlm_model": {
-    "description": "分类、规划与质检统一多模态模型 ID（如 gemini-4-neon / deepseek-flash [官方指向 V4.1 Flash 1017] / qwen3-vl-plus / gpt-4o / 订阅桥模型）",
+    "description": "分类、规划与质检统一多模态模型 ID（如 openai/gpt-6.2-sol / deepseek-flash [官方指向 V4.1 Flash 1017] / gemini-4-neon / qwen3-vl-plus / gpt-4o）",
     "type": "string",
     "default": "gemini-4-neon"
   },
   "vlm_thinking_level": {
-    "description": "规划与质检模型思考档位（none 关闭 / low / medium / high）",
+    "description": "规划与质检模型思考档位（none 关闭 / low / medium / high；对 Gemini、OpenRouter、OpenAI、DeepSeek 官方端点自动透传）",
     "type": "string",
     "default": "medium",
     "options": ["none", "low", "medium", "high"]
   },
   "image_provider": {
-    "description": "画师端（生图/改图）协议：gemini_native / openai_images / dashscope_qwen / codex_subscription（Codex CLI 订阅额度生图） / openai_responses_image",
+    "description": "画师端（生图/改图）协议：openrouter_images（OpenRouter 2.5/2.6 统一图像接口）/ gemini_native / openai_images / dashscope_qwen / openai_responses_image / codex_subscription（⚠️ 个人订阅 CLI 接入机器人存在封号风控风险，慎用）",
     "type": "string",
     "default": "gemini_native",
-    "options": ["gemini_native", "openai_images", "dashscope_qwen", "codex_subscription", "openai_responses_image"]
+    "options": ["gemini_native", "openrouter_images", "openai_images", "dashscope_qwen", "codex_subscription", "openai_responses_image"]
   },
   "image_api_base": {
-    "description": "画师端 API 基础地址（留空使用对应协议默认地址，如 OpenAI https://api.openai.com/v1 或百炼 https://dashscope.aliyuncs.com；codex_subscription 无需填写）",
+    "description": "画师端 API 基础地址（留空使用对应协议默认地址，如 OpenRouter https://openrouter.ai/api/v1、OpenAI https://api.openai.com/v1、百炼 https://dashscope.aliyuncs.com；codex_subscription 无需填写）",
     "type": "string",
     "default": ""
   },
   "image_api_key": {
-    "description": "画师端 API Key（同源网关留空可复用大脑 Key，官方域名可读对应环境变量；自定义第三方网关必须单独填写；codex_subscription 无需填写）",
+    "description": "画师端 API Key（同源网关留空可复用大脑 Key，官方域名可读对应环境变量如 OPENROUTER_API_KEY；自定义第三方网关必须单独填写；codex_subscription 无需填写）",
     "type": "string",
     "default": ""
   },
@@ -88,33 +88,43 @@
     "default": ""
   },
   "image_model": {
-    "description": "云端生图/改图模型 ID（如 gemini-nano-banana-2.1 / gpt-image-2.6-flare / gpt-image-2.6-sunburst / gpt-image-2.5-sunburst / qwen-image-3.0-pro / 订阅模式 gpt-6.2-sol 或 gpt-6.2-astra）",
+    "description": "云端生图/改图默认模型 ID（如 openai/gpt-image-2.6-sunburst / openai/gpt-image-2.5-sunburst / gemini-nano-banana-2.1 / gpt-image-2.6-flare / qwen-image-3.0-pro）",
     "type": "string",
     "default": "gemini-nano-banana-2.1"
   },
+  "image_model_25": {
+    "description": "可选：口令带「2.5」时的专用生图模型 ID（如 openai/gpt-image-2.5-sunburst 或 gpt-image-2.5-sunburst；留空按 openrouter_images / openai_images 协议自动推导）",
+    "type": "string",
+    "default": ""
+  },
+  "image_model_26": {
+    "description": "可选：口令带「2.6」时的专用生图模型 ID（如 openai/gpt-image-2.6-sunburst 或 gpt-image-2.6-sunburst；留空按 openrouter_images / openai_images 协议自动推导）",
+    "type": "string",
+    "default": ""
+  },
   "gif_provider": {
-    "description": "GIF 动图生成后端：auto（自动：配了 gif_api_key/gpt-image-2.6 时走原生 API，否则沿用 codex_subscription 沙箱合成）/ openai_images_26（OpenAI Images 2.6 原生 GIF API）/ codex_subscription（本机官方 Codex CLI 沙箱合成）",
+    "description": "GIF 动图生成后端：auto（自动：画师为 openrouter_images 时走 OpenRouter 2.6 原生 GIF；配了 openai_images_26 时走 OpenAI 原生 GIF；否则沿用 codex_subscription）/ openrouter_images_26 / openai_images_26 / codex_subscription（⚠️ 个人订阅 CLI 存在封号风控风险）",
     "type": "string",
     "default": "auto",
-    "options": ["auto", "openai_images_26", "codex_subscription"]
+    "options": ["auto", "openrouter_images_26", "openai_images_26", "codex_subscription"]
   },
   "gif_api_base": {
-    "description": "可选：GIF 原生 API 基础地址（仅 openai_images_26 生效；留空默认 https://api.openai.com/v1，自定义中转站需单独填 gif_api_key）",
+    "description": "可选：GIF 原生 API 基础地址（适用于 openrouter_images_26 / openai_images_26；留空自动复用同源画师地址或协议默认官方地址，自定义中转站需单独填 gif_api_key）",
     "type": "string",
     "default": ""
   },
   "gif_api_key": {
-    "description": "可选：GIF 原生 API Key（仅 openai_images_26 生效；与画师端严格同源时留空自动复用）",
+    "description": "可选：GIF 原生 API Key（适用于 openrouter_images_26 / openai_images_26；与画师端或大脑端严格同源时留空自动复用）",
     "type": "string",
     "default": ""
   },
   "gif_env_file_path": {
-    "description": "可选：GIF 原生 API 密钥文件路径（仅 openai_images_26 生效，留空不读取外部文件）",
+    "description": "可选：GIF 原生 API 密钥文件路径（适用于 openrouter_images_26 / openai_images_26，留空不读取外部文件）",
     "type": "string",
     "default": ""
   },
   "gif_model": {
-    "description": "可选：GIF 原生 API 模型 ID（仅 openai_images_26 生效，留空默认 gpt-image-2.6-flare，可选 gpt-image-2.6-sunburst）",
+    "description": "可选：GIF 原生 API 模型 ID（适用于 openrouter_images_26 / openai_images_26，留空默认 openai/gpt-image-2.6-flare 或 gpt-image-2.6-flare）",
     "type": "string",
     "default": ""
   },

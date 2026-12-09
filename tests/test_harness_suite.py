@@ -178,6 +178,8 @@ class TestImageStudioSuite(unittest.TestCase):
         self.assertEqual(schema["api_key"]["default"], "")
         self.assertEqual(schema["vlm_api_key"]["default"], "")
         self.assertEqual(schema["image_api_key"]["default"], "")
+        self.assertEqual(schema["image_model_25"]["default"], "")
+        self.assertEqual(schema["image_model_26"]["default"], "")
         self.assertEqual(schema["env_file_path"]["default"], "")
         self.assertEqual(schema["vlm_env_file_path"]["default"], "")
         self.assertEqual(schema["image_env_file_path"]["default"], "")
@@ -1251,6 +1253,246 @@ class TestImageStudioSuite(unittest.TestCase):
                 self.assertEqual(called, [])
 
         asyncio.run(_run_case7())
+
+    def test_openrouter_images_dual_channel_25_26_gif_and_reasoning_effort(self):
+        import base64
+
+        # 1. 口令通道解析、语序兼容与防误伤
+        p25 = parse_intent("生图 2.5 2K 3:4 窗边看雨的橘猫")
+        self.assertIsNotNone(p25)
+        self.assertEqual(p25.image_channel, "2.5")
+        self.assertEqual(p25.resolution, "2K")
+        self.assertEqual(p25.aspect_ratio, "3:4")
+        self.assertEqual(p25.prompt, "窗边看雨的橘猫")
+
+        p26 = parse_intent("改图 2.6 把窗外换成雨夜")
+        self.assertIsNotNone(p26)
+        self.assertEqual(p26.kind, "edit")
+        self.assertEqual(p26.image_channel, "2.6")
+        self.assertEqual(p26.prompt, "把窗外换成雨夜")
+
+        p26f = parse_intent("生图 2.6-flare gif 小猫眨眼")
+        self.assertIsNotNone(p26f)
+        self.assertEqual(p26f.image_channel, "2.6-flare")
+        self.assertTrue(p26f.output_gif)
+
+        # 改图 gif 2.6 与 改图 2.6 gif 两种语序均可自动补齐默认动图提示
+        pe_gif1 = parse_intent("改图 gif 2.6")
+        pe_gif2 = parse_intent("改图 2.6 gif")
+        self.assertIsNotNone(pe_gif1)
+        self.assertIsNotNone(pe_gif2)
+        self.assertEqual(pe_gif1.image_channel, "2.6")
+        self.assertEqual(pe_gif2.image_channel, "2.6")
+        self.assertTrue(pe_gif1.output_gif and pe_gif2.output_gif)
+
+        # 裸发通道词不拦截，正文内的 2.5 不误吞
+        self.assertIsNone(parse_intent("生图 2.5"))
+        self.assertIsNone(parse_intent("生图 2.6"))
+        self.assertIsNone(parse_intent("生图 2.6 gif"))
+        p_body = parse_intent("生图 身高 2.5 米的机械猫")
+        self.assertIsNotNone(p_body)
+        self.assertIsNone(p_body.image_channel)
+        self.assertIn("2.5", p_body.prompt)
+
+        # 2. 凭据隔离：非 openrouter.ai 域名禁止自动读取 OPENROUTER_API_KEY
+        with patch.dict(os.environ, {"OPENROUTER_API_KEY": "or-env-demo"}, clear=True):
+            with self.assertRaises(ProviderConfigError) as bad_ctx:
+                build_unified_config_from_plugin_cfg(
+                    {
+                        "vlm_provider": "openai_compat",
+                        "vlm_api_base": "https://openrouter.ai/api/v1",
+                        "vlm_model": "openai/gpt-6.2-sol",
+                        "image_provider": "openrouter_images",
+                        "image_api_base": "https://fake-openrouter.example.com/api/v1",
+                    },
+                    default_env_path="",
+                )
+            self.assertIn("自定义网关", str(bad_ctx.exception))
+            self.assertNotIn("fake-openrouter.example.com", str(bad_ctx.exception))
+
+        # 3. OpenRouter 双通道模型解析、同源 Key 复用与 auto GIF 路由
+        cfg = build_unified_config_from_plugin_cfg(
+            {
+                "vlm_provider": "openai_compat",
+                "vlm_api_base": "https://openrouter.ai/api/v1",
+                "vlm_api_key": "or-demo-key",
+                "vlm_model": "openai/gpt-6.2-sol",
+                "vlm_thinking_level": "medium",
+                "image_provider": "openrouter_images",
+                "image_api_base": "https://openrouter.ai/api/v1",
+                "image_model": "openai/gpt-image-2.6-sunburst",
+                "image_model_25": "openai/gpt-image-2.5-sunburst",
+                "image_model_26": "openai/gpt-image-2.6-sunburst",
+                "gif_provider": "auto",
+                "gif_model": "openai/gpt-image-2.6-flare",
+            },
+            default_env_path="",
+        )
+        client = UnifiedModelClient(cfg)
+        self.assertEqual(cfg.image.api_key, "or-demo-key")
+        self.assertEqual(client.resolve_gif_backend(), "openrouter_images_26")
+        self.assertEqual(client.resolve_image_model(None), "openai/gpt-image-2.6-sunburst")
+        self.assertEqual(client.resolve_image_model("2.5"), "openai/gpt-image-2.5-sunburst")
+        self.assertEqual(client.resolve_image_model("2.5-flare"), "openai/gpt-image-2.5-flare")
+        self.assertEqual(client.resolve_image_model("2.6"), "openai/gpt-image-2.6-sunburst")
+        self.assertEqual(client.resolve_image_model("2.6-flare"), "openai/gpt-image-2.6-flare")
+        self.assertEqual(client.resolve_image_model("2.5", for_gif=True), "openai/gpt-image-2.6-flare")
+
+        # 3.5. 跨厂商保护：非 GPT Image 协议（如百炼）未配置 image_model_25 时安全沿用当前画师模型，不误发 gpt-image-*
+        cfg_qwen = build_unified_config_from_plugin_cfg(
+            {
+                "vlm_provider": "openai_compat",
+                "vlm_api_base": "https://api.deepseek.com/v1",
+                "vlm_api_key": "ds-demo-key",
+                "vlm_model": "deepseek-flash",
+                "image_provider": "dashscope_qwen",
+                "image_api_base": "https://dashscope.aliyuncs.com",
+                "image_api_key": "qwen-demo-key",
+                "image_model": "qwen-image-2.0-pro",
+            },
+            default_env_path="",
+        )
+        qwen_client = UnifiedModelClient(cfg_qwen)
+        self.assertEqual(qwen_client.resolve_image_model("2.5"), "qwen-image-2.0-pro")
+        self.assertEqual(qwen_client.resolve_image_model("2.6"), "qwen-image-2.0-pro")
+
+        # 4. OpenRouter /images 契约校验（含 X-Title、input_references、GIF 校验与 allow_retry=False）
+        fake_png = _make_png_bytes((60, 120, 200))
+        fake_gif_buf = io.BytesIO()
+        g1 = PILImage.new("RGB", (16, 16), (255, 100, 100))
+        g2 = PILImage.new("RGB", (16, 16), (100, 100, 255))
+        g1.save(fake_gif_buf, format="GIF", save_all=True, append_images=[g2], duration=120, loop=0)
+        fake_gif = fake_gif_buf.getvalue()
+
+        captured: list[dict] = []
+
+        async def _fake_post(url, *, headers, payload, secret, proxy, timeout_sec, allow_retry=True):
+            captured.append({"url": url, "headers": headers, "payload": payload, "allow_retry": allow_retry})
+            if payload.get("output_format") == "gif":
+                return {"data": [{"b64_json": base64.b64encode(fake_gif).decode("ascii"), "media_type": "image/gif"}]}
+            return {"data": [{"b64_json": base64.b64encode(fake_png).decode("ascii"), "media_type": "image/png"}]}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ref_p = Path(tmp) / "ref.png"
+            ref_p.write_bytes(fake_png)
+            with patch.object(client, "_post_json", side_effect=_fake_post):
+                r25 = asyncio.run(
+                    client.generate_image(
+                        prompt="cat by window",
+                        aspect_ratio="3:4",
+                        resolution="1K",
+                        model=client.resolve_image_model("2.5"),
+                    )
+                )
+                r26_edit = asyncio.run(
+                    client.generate_image(
+                        prompt="change sky to night",
+                        reference_images=[ref_p],
+                        aspect_ratio="16:9",
+                        resolution="2K",
+                        model=client.resolve_image_model("2.6"),
+                    )
+                )
+                rgif = asyncio.run(
+                    client.generate_gif(
+                        prompt="cat blinking",
+                        reference_images=[ref_p],
+                        aspect_ratio="1:1",
+                    )
+                )
+
+        self.assertEqual(r25.model, "openai/gpt-image-2.5-sunburst")
+        self.assertEqual(r26_edit.model, "openai/gpt-image-2.6-sunburst")
+        self.assertEqual(rgif.mime_type, "image/gif")
+        self.assertEqual(len(captured), 3)
+        for item in captured:
+            self.assertEqual(item["url"], "https://openrouter.ai/api/v1/images")
+            self.assertEqual(item["headers"].get("X-Title"), "AstrBot Image Studio")
+            self.assertFalse(item["allow_retry"])
+        self.assertEqual(captured[0]["payload"]["quality"], "medium")
+        self.assertEqual(captured[1]["payload"]["quality"], "high")
+        self.assertEqual(captured[1]["payload"]["input_references"][0]["type"], "image_url")
+        self.assertEqual(captured[2]["payload"]["output_format"], "gif")
+        self.assertEqual(captured[2]["payload"]["model"], "openai/gpt-image-2.6-flare")
+
+        # 5. openai_compat 官方端点 reasoning_effort 透传与 HTTP 400 自动降级重试
+        vlm_payloads: list[dict] = []
+
+        async def _fake_vlm_post(url, *, headers, payload, secret, proxy, timeout_sec, allow_retry=True):
+            vlm_payloads.append({"url": url, "headers": headers, "payload": dict(payload)})
+            if len(vlm_payloads) == 1:
+                raise ProviderAPIError("bad param", status=400, retryable=False)
+            return {"choices": [{"message": {"content": '{"ok": true}'}}], "usage": {}}
+
+        with patch.object(client, "_post_json", side_effect=_fake_vlm_post):
+            jres = asyncio.run(
+                client.generate_json(system_prompt="return json", user_prompt="ping", thinking_level="low")
+            )
+        self.assertEqual(jres.data, {"ok": True})
+        self.assertEqual(len(vlm_payloads), 2)
+        self.assertEqual(vlm_payloads[0]["payload"].get("reasoning_effort"), "low")
+        self.assertEqual(vlm_payloads[0]["headers"].get("X-Title"), "AstrBot Image Studio")
+        self.assertNotIn("reasoning_effort", vlm_payloads[1]["payload"])
+        self.assertNotIn("response_format", vlm_payloads[1]["payload"])
+
+        # DeepSeek 官方端点同样自动透传 reasoning_effort
+        ds_payloads: list[dict] = []
+
+        async def _fake_ds_post(url, *, headers, payload, secret, proxy, timeout_sec, allow_retry=True):
+            ds_payloads.append(dict(payload))
+            return {"choices": [{"message": {"content": '{"ok": 1}'}}], "usage": {}}
+
+        with patch.object(qwen_client, "_post_json", side_effect=_fake_ds_post):
+            asyncio.run(qwen_client.generate_json(system_prompt="return json", user_prompt="ping"))
+        self.assertEqual(ds_payloads[0].get("reasoning_effort"), "medium")
+
+        # 6. Harness 引擎端到端透传 image_channel="2.5" -> openai/gpt-image-2.5-sunburst
+        async def _run_engine_channel():
+            with tempfile.TemporaryDirectory() as tmp:
+                seen_models: list[str] = []
+
+                async def _fake_json(**kw):
+                    return JsonGenResult(
+                        data={
+                            "safety_blocked": False,
+                            "final_image_prompt": "a clean minimalist mug on wooden desk",
+                            "expected_visible_texts": [],
+                            "passed": True,
+                            "hard_fail_items": [],
+                        },
+                        elapsed_sec=0.05,
+                        model="openai/gpt-6.2-sol",
+                        usage={},
+                    )
+
+                async def _fake_gen_img(**kw):
+                    seen_models.append(str(kw.get("model") or ""))
+                    return ImageGenResult(
+                        image_bytes=fake_png,
+                        mime_type="image/png",
+                        elapsed_sec=0.1,
+                        model=str(kw.get("model") or ""),
+                        usage={},
+                    )
+
+                with patch.object(client, "generate_json", side_effect=_fake_json), patch.object(
+                    client, "generate_image", side_effect=_fake_gen_img
+                ):
+                    eng = ImageHarnessEngine(client=client, jobs_root=Path(tmp) / "jobs")
+                    res = await eng.run(
+                        HarnessRequest(
+                            prompt="木桌上的白色陶瓷杯",
+                            mode="generate",
+                            image_channel="2.5",
+                            enable_critic=True,
+                            job_id="j_or_25",
+                        )
+                    )
+                    self.assertEqual(res.status, "PASS")
+                    self.assertEqual(res.image_model_used, "openai/gpt-image-2.5-sunburst")
+                    self.assertEqual(seen_models, ["openai/gpt-image-2.5-sunburst"])
+
+        asyncio.run(_run_engine_channel())
 
 
 if __name__ == "__main__":
