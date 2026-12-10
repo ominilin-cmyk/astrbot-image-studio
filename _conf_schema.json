@@ -185,6 +185,16 @@
     "type": "int",
     "default": 1
   },
+  "visual_ppt_max_deck_retries": {
+    "description": "整图版 PPT 全稿最多重试总次数（默认 2，合法范围 0–6；设为 0 关闭重绘，调回 6 仍受时间预算约束）",
+    "type": "int",
+    "default": 2
+  },
+  "edit_v0_enabled_providers": {
+    "description": "允许对局部硬错启用 edit-v0 编辑式修复的画师协议白名单（默认空列表关闭；可选 gemini_native / openrouter_images / openai_images / dashscope_qwen）",
+    "type": "list",
+    "default": []
+  },
   "max_concurrency": {
     "description": "最大并发任务数（默认 1 表示一次专注画一张，画着时新请求直接触发繁忙拒单不排队；改大可并行）",
     "type": "int",
@@ -249,6 +259,16 @@
     "description": "可选：任务隔离与中间产物目录（留空使用插件数据目录下的 jobs）",
     "type": "string",
     "default": ""
+  },
+  "enable_metrics_log": {
+    "description": "启用轻量隐私安全遥测日志（仅在插件数据目录记录枚举与耗时数值到 metrics.jsonl，绝不记录提示词、群号或账号 ID）",
+    "type": "bool",
+    "default": true
+  },
+  "followup_ttl_sec": {
+    "description": "A1 续改不重画（改字/换色/再来一张）记忆有效期（秒，默认 1800 = 30 分钟，上限 86400）",
+    "type": "int",
+    "default": 1800
   },
   "proxy": {
     "description": "可选 HTTP 代理地址（留空则沿用系统环境变量；本地 127.0.0.1 地址自动直连）",

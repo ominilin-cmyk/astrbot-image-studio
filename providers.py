@@ -1194,6 +1194,25 @@ class UnifiedModelClient:
             return (DEFAULT_OPENROUTER_IMAGE_26_FLARE if is_openrouter else "gpt-image-2.6-flare") if is_gpt_image_protocol else self.config.image.model
         return self.config.image.model
 
+    def supports_edit_v0(self, model: str | None = None) -> bool:
+        """当前画师后端是否支持以 v0 为基底做局部编辑修复（保守白名单）。"""
+        prov = (self.config.image.provider or "").strip().lower()
+        if prov in {"gemini_native", "openrouter_images", "openai_images"}:
+            return True
+        if prov == "dashscope_qwen":
+            eff_model = (model or self.config.image.model or "").strip().lower()
+            return "edit" in eff_model
+        return False
+
+    def min_image_timeout_sec(self) -> float:
+        """返回当前画师端硬编码超时下限，供 JobBudget 准确计算剩余时间门槛。"""
+        prov = (self.config.image.provider or "").strip().lower()
+        if prov == "codex_subscription":
+            return 300.0
+        if prov in {"openrouter_images", "dashscope_qwen", "openai_responses_image"}:
+            return 150.0
+        return 120.0
+
     async def generate_image(
         self,
         *,

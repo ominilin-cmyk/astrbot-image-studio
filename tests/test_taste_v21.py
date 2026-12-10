@@ -192,12 +192,15 @@ class TestTasteV21(unittest.TestCase):
         self.assertIn("午夜大提琴", rp)
         self.assertIn("暗金光影舞台留白", rp)
 
-        # 改写丢失短硬锚点时自动回退原 prompt + 追加
+        # retry_ops 替换意外丢失短硬锚点时自动回退原 prompt + 追加
         rp2, strat2, lost2 = _build_controlled_retry_prompt(
             orig_prompt="黑金配色音乐会海报，主标题：午夜大提琴，简约高端。",
             verdict={
                 "hard_fail_items": ["字体偏糊"],
-                "single_retry_prompt": "清新白底海报，字体清晰。",
+                "retry_ops": {
+                    "replace": [{"find": "黑金配色音乐会海报，主标题：午夜大提琴", "with": "清新白底海报"}],
+                    "append": ["字体清晰"],
+                },
             },
             expected_texts=["午夜大提琴"],
             explicit_color_markers=["黑金"],
@@ -437,7 +440,7 @@ class TestTasteV21(unittest.TestCase):
         schema = json.loads((PLUGIN_ROOT / "_conf_schema.json").read_text(encoding="utf-8"))
         self.assertFalse(schema["enable_v0_v1_compare"]["default"])
         meta = (PLUGIN_ROOT / "metadata.yaml").read_text(encoding="utf-8")
-        self.assertIn("version: 2.4.1", meta)
+        self.assertIn("version: 3.0.0", meta)
         self.assertIn("weixin_oc", meta)
         self.assertIn(">=4.0.0,<5", meta)
         self.assertNotIn("wechat_native", meta)

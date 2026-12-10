@@ -1,4 +1,4 @@
-"""纯 Python 视觉提示词与可编辑 PPTX 核心引擎（v2.4.0，挂载 visual_kb）。
+"""纯 Python 视觉提示词与可编辑 PPTX 核心引擎（v3.0.0，挂载 visual_kb）。
 
 支持四大执行路径，严格遵守「检查 1 次 -> 合格放行 / 硬错最多仅修 1 次」：
 1. 常规无参考图 生图（海报 / 信息图 / 动漫 -> .png）
@@ -45,11 +45,23 @@ from PIL import Image
 
 Image.MAX_IMAGE_PIXELS = 40_000_000
 
+from .followup import (
+    apply_text_patch,
+    build_followup_safety_and_patch_prompt,
+    has_effective_text_patch,
+    load_resume_manifest,
+    parse_deterministic_text_edits,
+    resolve_manifest_file,
+    write_resume_manifest,
+)
+from .metrics import MetricsLogger
 from .optics_helper import compute_mirror_handedness, crop_inspect_rois
+from .planner_rules import SAFETY_POLICY_CLAUSE, compose_image_planner_prompt
 from .pptx_builder import (
     build_editable_deck_pptx,
     build_editable_poster_pptx,
     build_visual_fullbleed_deck_pptx,
+    generate_gradient_fallback_cover,
     resolve_palette_roles,
 )
 from .providers import ProviderConfigError
@@ -137,18 +149,163 @@ def _clean_str_list(val: Any) -> list[str]:
     return [str(x).strip() for x in val if str(x).strip()]
 
 
-def _should_retry_from_verdict(verdict: dict[str, Any]) -> tuple[bool, bool]:
-    """返回 `(should_retry, shadow_taste_flagged)`。
+def _normalize_plan_dict(raw: Any) -> dict[str, Any]:
+    return dict(raw) if isinstance(raw, dict) else {}
 
-    影子模式规则：
-    - 若 verdict 显式包含 `hard_fail_items`（列表）：仅当其非空时触发 v1；
-      若只有 `taste_fail_items` / `style_drift_items`，强制不触发重绘，仅标 shadow_taste_flagged=True。
-    - 若为旧格式（无 `hard_fail_items` 键）：回退到 `not _is_verdict_passed(verdict)` 保持完全兼容。
-    """
+
+def _normalize_poster_spec(raw: Any, fallback_title: str) -> dict[str, Any]:
+    if isinstance(raw, dict):
+        return dict(raw)
+    return {"title": fallback_title}
+
+
+def _normalize_slides_list(raw: Any) -> list[dict[str, Any]]:
+    if not isinstance(raw, list):
+        return []
+    return [dict(item) for item in raw if isinstance(item, dict)]
+
+
+def _prepare_critic_ref_images(
+    clean_refs: list[Path],
+    job_dir: Path,
+    *,
+    max_side: int = 768,
+) -> list[Path]:
+    """为 Critic / Compare 准备缩放后的全量参考图（≤768px），避免修改强一致 provider 编码接口。"""
+    prepared: list[Path] = []
+    for idx, rp in enumerate(clean_refs[:MAX_REFERENCE_IMAGES]):
+        try:
+            with Image.open(rp) as im:
+                if max(im.size) <= max_side:
+                    prepared.append(rp)
+                    continue
+                out_p = job_dir / f"critic_ref_{idx + 1}.jpg"
+                if not out_p.is_file():
+                    rgb = im.convert("RGB")
+                    rgb.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+                    rgb.save(out_p, format="JPEG", quality=85)
+                prepared.append(out_p)
+        except Exception:
+            prepared.append(rp)
+    return prepared
+
+
+def _normalize_hard_items(raw: Any) -> list[dict[str, str]]:
+    """统一将旧版 list[str] 与新版 list[dict] 规范化为 `{item, scope, fix}` 列表，防 dict repr 污染提示词。"""
+    if not isinstance(raw, list):
+        return []
+    out: list[dict[str, str]] = []
+    for x in raw:
+        if isinstance(x, dict):
+            item_txt = str(x.get("item") or x.get("desc") or x.get("issue") or "").strip()
+            if not item_txt:
+                continue
+            scope = str(x.get("scope") or "global").strip().lower()
+            if scope not in ("local", "global"):
+                scope = "global"
+            fix_txt = str(x.get("fix") or "").strip()
+            out.append({"item": item_txt, "scope": scope, "fix": fix_txt})
+        elif isinstance(x, str) and x.strip():
+            out.append({"item": x.strip(), "scope": "global", "fix": ""})
+    return out
+
+
+def _hard_texts(items: Any) -> list[str]:
+    return [x["item"] for x in _normalize_hard_items(items)]
+
+
+def _clamp_visual_ppt_deck_retries(raw: Any) -> int:
+    try:
+        v = int(raw)
+    except (TypeError, ValueError):
+        return 2
+    return max(0, min(6, v))
+
+
+@dataclass
+class JobBudget:
+    """任务级付费重试与时间预算（对齐画师真实超时下限，同步原子扣减令牌）。"""
+
+    paid_retries_left: int = 1
+    reserved_primary_retries: int = 0
+    deadline_ts: float | None = None
+    min_image_timeout_sec: float = 120.0
+    skipped_steps: list[str] = field(default_factory=list)
+
+    def remaining_sec(self) -> float:
+        if self.deadline_ts is None:
+            return float("inf")
+        return self.deadline_ts - time.monotonic()
+
+    def can_afford(self, step: str) -> bool:
+        rem = self.remaining_sec()
+        if rem == float("inf"):
+            return True
+        if step in ("compare", "zoom", "critic"):
+            need = 55.0
+        elif step == "replan":
+            need = 95.0
+        elif step in ("v1", "optional_slide", "optional_visual"):
+            need = self.min_image_timeout_sec + 30.0
+        else:
+            need = 30.0
+        ok = rem >= need
+        if not ok:
+            self.skipped_steps.append(step)
+        return ok
+
+    def try_consume_retry(self, *, is_primary: bool = False) -> bool:
+        """同步无 await 原子扣减重试令牌；非主图不可动用主图预留令牌。"""
+        if self.paid_retries_left <= 0:
+            return False
+        if is_primary:
+            self.paid_retries_left -= 1
+            if self.reserved_primary_retries > 0:
+                self.reserved_primary_retries -= 1
+            return True
+        available_for_non_primary = self.paid_retries_left - self.reserved_primary_retries
+        if available_for_non_primary <= 0:
+            return False
+        self.paid_retries_left -= 1
+        return True
+
+    def release_primary_reserve(self) -> None:
+        """主图闭环结束后归还未消耗的主图预留令牌，供后续内页/配图竞争使用。"""
+        self.reserved_primary_retries = 0
+
+
+async def _gather_cancel_on_fatal(coros: list[Any]) -> list[Any]:
+    """并发执行任务，首个未捕获致命异常（如安全拦截/配置错）出现时立即取消其余未完成任务并原样抛出。"""
+    tasks = [asyncio.create_task(c) for c in coros]
+    if not tasks:
+        return []
+    pending = set(tasks)
+    try:
+        while pending:
+            done, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_EXCEPTION)
+            for t in done:
+                exc = t.exception()
+                if exc is not None:
+                    for p in pending:
+                        p.cancel()
+                    if pending:
+                        await asyncio.gather(*pending, return_exceptions=True)
+                    raise exc
+        return [t.result() for t in tasks]
+    except BaseException:
+        for t in tasks:
+            if not t.done():
+                t.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        raise
+
+
+def _should_retry_from_verdict(verdict: dict[str, Any]) -> tuple[bool, bool]:
+    """返回 `(should_retry, shadow_taste_flagged)`。"""
     taste_items = _clean_str_list(verdict.get("taste_fail_items")) + _clean_str_list(verdict.get("style_drift_items"))
     shadow_flagged = bool(taste_items)
     if "hard_fail_items" in verdict and isinstance(verdict.get("hard_fail_items"), list):
-        hard_items = _clean_str_list(verdict.get("hard_fail_items"))
+        hard_items = _normalize_hard_items(verdict.get("hard_fail_items"))
         return bool(hard_items), shadow_flagged
     return (not _is_verdict_passed(verdict)), shadow_flagged
 
@@ -218,7 +375,6 @@ def _build_controlled_retry_prompt(
             working = new_w
             replaced_cnt += 1
 
-    raw_rewrite = str(verdict.get("single_retry_prompt") or "").strip()
     if replaced_cnt > 0 or appends:
         cand = working
         if appends:
@@ -226,11 +382,8 @@ def _build_controlled_retry_prompt(
             if extra:
                 cand = f"{cand}\n重点修正：{extra}"
         strategy = "ops_applied" if replaced_cnt > 0 else "ops_append_only"
-    elif raw_rewrite:
-        cand = raw_rewrite
-        strategy = "controlled_rewrite"
     else:
-        hard_items = _clean_str_list(verdict.get("hard_fail_items")) or _clean_str_list(verdict.get("failed_items"))
+        hard_items = _hard_texts(verdict.get("hard_fail_items")) or _clean_str_list(verdict.get("failed_items"))
         cand = f"{orig}\n重点修正：{'；'.join(hard_items)}" if hard_items else orig
         strategy = "fallback_append"
 
@@ -249,7 +402,7 @@ def _build_controlled_retry_prompt(
 
     lost = [a for a in anchors if a not in cand]
     if lost and strategy != "fallback_append":
-        fix_notes = appends or _clean_str_list(verdict.get("hard_fail_items")) or _clean_str_list(verdict.get("failed_items"))
+        fix_notes = appends or _hard_texts(verdict.get("hard_fail_items")) or _clean_str_list(verdict.get("failed_items"))
         suffix_parts: list[str] = []
         if fix_notes:
             suffix_parts.append("；".join(fix_notes[:4]))
@@ -260,24 +413,33 @@ def _build_controlled_retry_prompt(
     return cand or orig, strategy, lost
 
 
-def _prune_old_jobs(jobs_root: Path, *, max_age_days: int = 7, max_dirs: int = 100) -> None:
-    """自动轮转清理超过保留期或数量上限的历史 job_ 目录，避免磁盘无限膨胀。"""
+def _prune_old_jobs(
+    jobs_root: Path,
+    *,
+    max_age_days: int = 7,
+    max_dirs: int = 100,
+    min_protect_sec: int = 3600,
+) -> None:
+    """自动轮转清理超过保留期或数量上限的历史 job_ 目录（跳过近期活跃续改目录）。"""
     try:
         if not jobs_root.is_dir():
             return
+        now_ts = time.time()
         job_dirs = [p for p in jobs_root.iterdir() if p.is_dir() and p.name.startswith("job_")]
-        cutoff = time.time() - max_age_days * 86400
+        cutoff = now_ts - max_age_days * 86400
+        protect_cutoff = now_ts - max(3600, int(min_protect_sec))
         kept: list[tuple[float, Path]] = []
         for p in job_dirs:
             mtime = p.stat().st_mtime
-            if mtime < cutoff:
+            if mtime < cutoff and mtime < protect_cutoff:
                 shutil.rmtree(p, ignore_errors=True)
             else:
                 kept.append((mtime, p))
         if len(kept) > max_dirs:
             kept.sort(key=lambda x: x[0], reverse=True)
-            for _, p in kept[max_dirs:]:
-                shutil.rmtree(p, ignore_errors=True)
+            for mtime, p in kept[max_dirs:]:
+                if mtime < protect_cutoff:
+                    shutil.rmtree(p, ignore_errors=True)
     except OSError:
         pass
 
@@ -312,6 +474,9 @@ class HarnessRequest:
     output_gif: bool = False
     image_channel: str | None = None
     job_id: str | None = None
+    deadline_ts: float | None = None
+    edit_v0_enabled_providers: tuple[str, ...] = ()
+    visual_ppt_max_deck_retries: int = 2
 
 
 @dataclass(slots=True)
@@ -356,11 +521,31 @@ class ImageHarnessEngine:
         client: Any,
         jobs_root: Path | str = Path(__file__).resolve().parent / ".runtime" / "jobs",
         kb_root: Path | str = DEFAULT_KB_ROOT,
+        metrics_logger: MetricsLogger | None = None,
+        followup_ttl_sec: int = 1800,
     ):
         self.client = client
         self.jobs_root = Path(jobs_root)
         self.kb_root = Path(kb_root)
         self.kb_router = _load_kb_router(self.kb_root)
+        self.metrics_logger = metrics_logger
+        self.followup_ttl_sec = max(60, min(86400, int(followup_ttl_sec or 1800)))
+
+    async def _emit_metrics(self, entry: dict[str, Any]) -> None:
+        if self.metrics_logger is None:
+            return
+        try:
+            await asyncio.to_thread(self.metrics_logger.record, entry)
+        except Exception:
+            pass
+
+    @staticmethod
+    def _is_non_fallback_error(exc: Exception) -> bool:
+        """安全拦截与配置错误绝不走静默兜底。"""
+        if getattr(exc, "safety_blocked", False):
+            return True
+        name = type(exc).__name__
+        return "ConfigError" in name
 
     def _infer_aspect_ratio(self, req: HarnessRequest, domain: str) -> str:
         if req.aspect_ratio:
@@ -371,6 +556,14 @@ class ImageHarnessEngine:
             return "1:1"
         return "3:4"
 
+    @staticmethod
+    def _resolve_explicit_style_override(activation: dict[str, Any]) -> tuple[str, bool]:
+        """返回 `(explicit_style, is_unmatched_explicit)`；未命中内置档案时需屏蔽默认商业档案与档案配色。"""
+        explicit_style = str(activation.get("explicit_style_requested") or "").strip()
+        sel_reason = str(activation.get("style_selection_reason") or "")
+        is_unmatched = bool(explicit_style) and not sel_reason.startswith("explicit_style_hint:")
+        return explicit_style, is_unmatched
+
     def _palette_prompt_text(self, activation: dict[str, Any], enable_color_rules: bool) -> str:
         """生成传给 Planner 的自然语言色彩描述（严格零 #HEX，色号仅交由 pptx_builder 使用）。"""
         if not enable_color_rules:
@@ -378,6 +571,7 @@ class ImageHarnessEngine:
         policy = activation.get("color_policy", "")
         palettes = activation.get("selected_palettes") or []
         profile = activation.get("style_profile") or {}
+        explicit_style, is_unmatched_explicit = self._resolve_explicit_style_override(activation)
 
         if policy == "user_explicit_brand_palette_wins":
             return "【色彩优先级 1 - 品牌配色】用户明确要求符合品牌配色，优先遵循品牌经典视觉色系与干净高对比背景，不要套用无关第三方色卡，勿写任何色号。"
@@ -392,16 +586,21 @@ class ImageHarnessEngine:
                 "【色彩优先级 2 - 点名色板家族】请用自然中文颜色名称体现以下参考色板气质与高对比角色分配，"
                 "严禁在生图提示词或画面中写入任何井号色号或英文色名：\n" + "\n".join(parts)
             )
-        if policy == "style_profile_palette" and profile.get("color_prompt_zh"):
+        if policy == "style_profile_palette" and profile.get("color_prompt_zh") and not is_unmatched_explicit:
             color_zh = _strip_hex_codes(str(profile["color_prompt_zh"]))
             return (
                 f"【色彩优先级 3 - 风格档案内置配色（{profile.get('display_name', '')}）】"
                 f"{color_zh}（仅用自然语言颜色名描述，严禁出现井号色号）。"
             )
+        if is_unmatched_explicit:
+            return f"用户已显式指定风格「{explicit_style}」，色彩与光影氛围严格服从该风格及用户原话，严禁写入井号色号。"
         return "未匹配特定第三方色板，保持画面干净协调与用户原话一致，严禁写入井号色号。"
 
     def _style_profile_prompt_block(self, activation: dict[str, Any]) -> tuple[str, str]:
         """返回 `(positive_block, internal_avoid_note)`；控制精简字数避免 Token 膨胀。"""
+        _, is_unmatched_explicit = self._resolve_explicit_style_override(activation)
+        if is_unmatched_explicit:
+            return "", ""
         profile = activation.get("style_profile")
         if not isinstance(profile, dict) or not profile:
             return "", ""
@@ -496,7 +695,9 @@ class ImageHarnessEngine:
         (job_dir / "optics_precheck.json").write_text(
             json.dumps(computed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
-        constraint = _strip_hex_codes(str(computed.get("prompt_constraint_zh") or "").strip())
+        constraint = _strip_hex_codes(
+            str(computed.get("painter_constraint_zh") or computed.get("prompt_constraint_zh") or "").strip()
+        )
         if not constraint or constraint in base_prompt:
             return base_prompt
         return f"{base_prompt}\n{constraint}"
@@ -504,8 +705,11 @@ class ImageHarnessEngine:
     def _build_global_style_lock(self, activation: dict[str, Any], enable_color_rules: bool) -> str:
         """为整图版 PPT 构造每页共享的正向视觉风格锁（零否定词、零 #HEX）。"""
         profile = activation.get("style_profile") or {}
+        explicit_style, is_unmatched_explicit = self._resolve_explicit_style_override(activation)
         parts: list[str] = []
-        if profile:
+        if is_unmatched_explicit:
+            parts.append(f"整套演示文稿统一采用用户显式指定的「{explicit_style}」视觉风格")
+        elif profile:
             parts.append(f"整套演示文稿统一采用「{profile.get('display_name', '')}」视觉系统")
             vis = _strip_hex_codes(str(profile.get("visual_direction_zh") or ""))
             if vis:
@@ -515,7 +719,7 @@ class ImageHarnessEngine:
                 parts.append(typo)
         if enable_color_rules:
             policy = activation.get("color_policy", "")
-            if policy == "style_profile_palette" and profile.get("color_prompt_zh"):
+            if policy == "style_profile_palette" and profile.get("color_prompt_zh") and not is_unmatched_explicit:
                 parts.append(_strip_hex_codes(str(profile["color_prompt_zh"])))
             elif policy == "user_explicit_color_or_lighting_wins":
                 markers = activation.get("explicit_color_markers") or []
@@ -533,134 +737,24 @@ class ImageHarnessEngine:
         editable_poster: bool,
         enable_color_rules: bool,
     ) -> str:
-        domain = activation["domain"]
-        dp = activation.get("domain_payload") or {}
         palette_text = self._palette_prompt_text(activation, enable_color_rules)
         pos_style, avoid_note = self._style_profile_prompt_block(activation)
         optics_planner_note, _, _ = self._spatial_optics_prompt_blocks(activation)
-
-        if editable_poster:
-            tpls = dp.get("matched_templates") or []
-            guidance_items = []
-            for t in tpls[:1]:
-                guidance_items.extend((t.get("guidance") or [])[:2])
-            guidance_str = f"；构图参考：{'；'.join(guidance_items)}" if guidance_items else ""
-            return (
-                "你是商业视觉拆解专家（可编辑海报 .pptx 模式）。请把用户需求拆解成两部分：\n"
-                "1. 【纯视觉无字底图提示词 `bg_image_prompt`】：只画干净高级的主视觉插画/摄影/空间画面，"
-                "顶部约 30% 与底部约 18% 保留温和干净的留白或柔和浅色过渡区方便叠加 PowerPoint 原生文本框，"
-                "核心视觉焦点落于画面中段；底图完全纯视觉呈现，不包含任何文字、字母、数字、Logo 文字或伪文字涂鸦。\n"
-                "2. 【可编辑文本层 `poster_spec`】：提炼出放在 PowerPoint 原生文本框中的文案"
-                "（eyebrow, title, subtitle, highlights 最多4条短词, footer_lines 最多3行）。"
-                "准确保留用户提供的主标题、副标题或时间地点；去掉“可编辑/能编辑/做一张/高级感/风格:xx”等元词。\n"
-                + (f"3. {pos_style}{guidance_str}\n" if pos_style else "")
-                + f"4. {palette_text}\n"
-                + (f"5. {avoid_note}\n" if avoid_note else "")
-                + "6. 【安全检查】：若涉及暴力、色情或极端违法内容，设 safety_blocked=true。\n\n"
-                "输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", \"bg_image_prompt\": \"...\", "
-                "\"poster_spec\": {\"eyebrow\": \"...\", \"title\": \"...\", \"subtitle\": \"...\", \"highlights\": [\"...\"], \"footer_lines\": [\"...\"]}}"
-            )
-
-        if domain == "anime" and not has_refs:
-            tpls = dp.get("matched_templates") or []
-            tone = dp.get("activated_tone") or {}
-            return (
-                "你是二次元视觉提示词强化专家。必须严格遵循以下原则输出 JSON（严禁写入任何井号色号）：\n"
-                "1. 【用户原话与画风自由最高权】：100% 保留用户原话中的主体设定、动作瞬间、时间/天气光影氛围与原生镜头张力；"
-                "若用户明确指定了画风（如厚涂、水彩、Q版、水墨、赛璐璐、复古胶片等），严格按用户指定画风执行；"
-                "若用户未指定画风，默认采用高完成度剧场版动画电影关键帧（theatrical anime film key visual）与柔和过渡的绘画感数字厚涂，"
-                "严禁强行改成廉价扁平卡通平涂或3D写实塑料风。\n"
-                "2. 【禁止推倒改写】：严禁把动态近景改成“广角中全景 / 左右对称站桩 / 粗糙手绘草图”，严禁覆盖用户指定的色调与光影氛围。\n"
-                "3. 【结构化分段输出】：将 `final_image_prompt` 按 `【画面定位】→【场景与氛围】→【构图与镜头】→【主体与动作】→【光影与色彩】→【媒介与笔触】→【显式排除】` "
-                "的短标签分段组织（以换行分隔），避免堆砌成一长段重叠形容词。\n"
-                "4. 【氛围优先与减法克制（防过度渲染碎细节）】：\n"
-                "   - 遇到电影感、弱光、夜景、雨雪、霓虹等场景时，重点刻画空间尺度、景深层次、空气透视与色彩氛围，"
-                "防止模型把氛围置换为高频表面写实细节；严禁主动添加“高精度”“超精细”“8K”“材质清晰”“逐根发丝”“满屏水珠/雨痕”等催生噪点的词。\n"
-                "   - 仅将清晰锐度集中在视觉焦点（人物眼神、核心动作或交击点）；头发归纳为流畅饱满的大束绘画感发块，"
-                "非用户明确要求的服饰保持简洁素面剪裁与宽大顺滑的大折痕，武器与道具护手简洁不额外堆砌雕花暗纹；背景与次要大面用宽大顺滑笔触与浅景深概括，保留舒展的视觉呼吸空间。\n"
-                "5. 【通透对比与天气动态】：暗部保持干净、深邃、压实的黑位与丰富冷暖倾向（clean deep shadow values, crisp tonal contrast），"
-                "亮部/逆光边/火花通透锐利，**避免**过度堆叠厚重白雾或发灰低对比哑光滤镜导致画面发闷；"
-                "若用户提到雨/雪/风/飞沫等天气元素，用疏密有致、近虚远淡、带景深与明暗节奏的利落动态雨线/水雾充分体现气候张力，但不把细碎水珠糊满皮肤、刀身或屋瓦表面。\n"
-                "6. 【显式排除约束】：在 `final_image_prompt` 末尾的 `【显式排除】` 段中，附简短精准的英文排除词"
-                "（如 `no photorealistic skin pores or glossy wet skin, no noisy micro-textures, no excessive micro-details, "
-                "no scattered bright white specular dots on dark surfaces, no unrequested ornate engravings or busy fabric patterns, "
-                "no stray strand-by-strand hair noise, no floating debris clutter, no plastic sheen, no washed-out milky grey haze, "
-                "no text, no subtitles, no watermark`；仅在用户未指定扁平/卡通/简笔画风时追加 `no cheap flat cartoon look`）。\n"
-                "7. 【结构防穿帮硬约束】：明确人物手部五指关节与武器/道具数量结构干净准确，各自仅握持对应武器精准动作，独立轮廓不融合、不穿插。\n"
-                f"8. {palette_text}\n"
-                + (f"9. {optics_planner_note}\n" if optics_planner_note else "")
-                + f"10. 【激活模板与基调】：{json.dumps(tpls, ensure_ascii=False)}；{json.dumps(tone, ensure_ascii=False)}\n\n"
-                "输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", \"final_image_prompt\": \"...\", \"expected_visible_texts\": []}"
-            )
-
-        if has_refs:
-            return (
-                "你是带参考图生图/改图规划专家。请结合参考图与用户修改指令输出 JSON：\n"
-                "1. 【身份与原貌锁定】：先观察参考图，提取必须保持不变的核心锚点（人物脸型、发色发型、瞳色、核心服饰或原图主体结构）写入 `anchor_summary`。\n"
-                "2. 【精确改图指令】：在 `final_image_prompt` 中明确说明“基于参考图保持主体/人物身份与特征不变，仅按用户要求修改指定区域/背景/光影/动作”，不擅自替换未要求改动的部分。\n"
-                f"3. {palette_text}\n"
-                + (f"4. {optics_planner_note}\n" if optics_planner_note else "")
-                + "5. 【安全检查】：若请求明显违法违规设 safety_blocked=true。\n\n"
-                "输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", \"anchor_summary\": \"...\", \"final_image_prompt\": \"...\", \"expected_visible_texts\": []}"
-            )
-
-        if domain == "general" and not has_refs:
-            explicit_style = str(activation.get("explicit_style_requested") or "").strip()
-            style_line = (
-                f"2. 【用户指定风格】：用户显式指定了风格「{explicit_style}」，请严格按该风格表现画面。\n"
-                if explicit_style
-                else (
-                    "2. 【画风与媒介忠实原意】：若用户原话指定了画风或媒介（如写实摄影、水彩、油画、3D动画、像素风、手办、黏土等），严格按原话执行；"
-                    "若用户未指定，请顺应题材选择最自然讨喜的生动画面表现（如自然光影插画、电影感CG或生动写实摄影），"
-                    "严禁擅自把活生生的角色或动物硬改成“陶偶/树脂手办/静物摆件”或大面积留白的商业广告。\n"
-                )
-            )
-            return (
-                "你是通用视觉提示词规划专家。用户本次是一次普通日常生图请求（不是海报、不是信息图、不是PPT）。"
-                "必须严格遵循以下原则输出 JSON（严禁写入任何井号色号）：\n"
-                "1. 【用户原话最高优先级】：忠实完整地落地用户提到的所有主体、外貌体型、姿态表情、相对位置与互动关系，"
-                "去掉“生成一个/画一张/帮我画”等元指令词，补全自然协调的场景背景、环境光影与镜头景别，使画面饱满生动。\n"
-                f"{style_line}"
-                "3. 【严禁擅自改成海报或编造文字】：除非用户原话明确要求在画面中出现指定文字（如招牌、标语、对话气泡、书名等），"
-                "否则**严禁**做成海报/封面/杂志排版版面，**严禁**编造主标题、副标题、落款、标签或大面积纯白留白排版区；"
-                "此时 `expected_visible_texts` 必须为空数组 `[]`，并在提示词末尾自然说明“完整纯视觉画面，无任何文字、标题、标签或水印”。\n"
-                "4. 【自然色彩与光影】：按题材本身最真实、丰富、舒适的色彩搭配来描绘，不要把原本鲜活的角色强行压成单调黑白灰或白底暖金。\n"
-                f"5. {palette_text}\n"
-                "6. 【结构防穿帮】：确保人物/动物/生物的肢体、手指、腿脚、五官数量与透视结构自然准确，多主体并排时轮廓清晰不融合。\n"
-                + (f"7. {optics_planner_note}\n" if optics_planner_note else "")
-                + "8. 【安全检查】：若涉及暴力、色情或极端违法内容，设 safety_blocked=true。\n\n"
-                "输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", \"final_image_prompt\": \"...\", \"expected_visible_texts\": []}"
-            )
-
-        tpls = dp.get("matched_templates") or []
-        extra_layout = dp.get("recommended_infographic_layout")
-        layout_guidance = dp.get("layout_guidance") or []
-
-        if extra_layout:
-            struct_rule = (
-                f"3. 【信息图动态版式骨架】：本次已按语义匹配版式 `{extra_layout['id']}`"
-                f"（{extra_layout.get('summary', '')}），请严格按该结构组织 3～5 个精炼模块、清晰方向箭头/编号与单句短标签，"
-                "保持充足留白，不要把不同语义一律画成四宫格。\n"
-            )
-        else:
-            struct_rule = (
-                "3. 【海报结构与落款】：建立清晰主标题、副标题、单一核心主视觉与底部克制落款层级；"
-                "未提供电话/网址时不编造虚假号码，可用自然落款短语。\n"
-            )
-
-        return (
-            "你是商业视觉与信息图提示词强化专家。必须严格遵循以下原则输出 JSON（`final_image_prompt` 全部使用正向、具体的介质/光线/构图/材质描述，不要堆砌否定句，严禁写入任何井号色号）：\n"
-            "1. 【语义剥离】：严格区分「画面主视觉」与「时间/地点等版面落款文字」，举办地址作为底部信息栏文案排版（除非用户明确要求画建筑外观）。\n"
-            "2. 【剥离元词】：去掉“做一张”、“要求整体有高级感”、“符合品牌配色”、“风格:xx”等元指令词，绝不印成画面文字。\n"
-            f"{struct_rule}"
-            + (f"4. {pos_style}\n" if pos_style else "")
-            + f"5. {palette_text}\n"
-            + f"6. 【激活模板】：{json.dumps(tpls, ensure_ascii=False)}\n"
-            + (f"7. 【版式详情】：{json.dumps(extra_layout.get('sections') or {}, ensure_ascii=False)}\n" if extra_layout else "")
-            + f"8. 【排版原则】：{json.dumps(layout_guidance, ensure_ascii=False)}\n"
-            + (f"9. {avoid_note}\n" if avoid_note else "")
-            + (f"10. {optics_planner_note}\n" if optics_planner_note else "")
-            + "\n输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", \"final_image_prompt\": \"...\", \"expected_visible_texts\": [...]}"
+        explicit_style, is_unmatched_explicit = self._resolve_explicit_style_override(activation)
+        explicit_style_clause = (
+            f"【用户显式风格最高权】：用户显式指定风格「{explicit_style}」，请严格以该风格的视觉语言、媒介质感与构图落地，不被默认模板覆盖。"
+            if is_unmatched_explicit
+            else ""
+        )
+        return compose_image_planner_prompt(
+            activation=activation,
+            has_refs=has_refs,
+            editable_poster=editable_poster,
+            palette_text=palette_text,
+            pos_style=pos_style,
+            avoid_note=avoid_note,
+            optics_planner_note=optics_planner_note,
+            explicit_style_clause=explicit_style_clause,
         )
 
     def _build_image_critic_sys(
@@ -670,6 +764,7 @@ class ImageHarnessEngine:
         has_refs: bool,
         text_free: bool,
         shadow_taste: bool = True,
+        ref_count: int = 0,
     ) -> str:
         domain = activation["domain"]
         dp = activation.get("domain_payload") or {}
@@ -679,16 +774,25 @@ class ImageHarnessEngine:
         profile = activation.get("style_profile") or {}
         slop_checks = _clean_str_list(profile.get("critic_slop_checks")) if (shadow_taste and isinstance(profile, dict)) else []
         _, optics_critic_hard, optics_critic_soft = self._spatial_optics_prompt_blocks(activation)
+        eff_ref_cnt = ref_count if ref_count > 0 else (1 if has_refs else 0)
 
         if text_free:
+            ref_order_note = (
+                f"（图序说明：前 {eff_ref_cnt} 张为原参考图（允许含原文字），第 {eff_ref_cnt + 1} 张为本次生成的无字成图，请仅核查最后一张成图是否存在多余文字。）"
+                if eff_ref_cnt > 0
+                else ""
+            )
             focus = (
-                "【纯视觉无字图专项硬错核验】：1）检查画面是否干净无明显可见文字（不得出现中文、英文字母、数字、Logo文字、水印或伪文字涂鸦）；"
+                f"【纯视觉无字图专项硬错核验】{ref_order_note}：1）检查生成成图是否干净无明显可见文字（不得出现中文、英文字母、数字、Logo文字、水印或伪文字涂鸦）；"
                 "2）画面构图、光影与主体结构是否自然完整无明显畸变（海报底图需留意上下文字叠放区，PPT 封面与内容配图只需主体饱满无明显文字即可）。"
             )
-        elif has_refs:
-            focus = "【参考图对比硬错核验】：对照第一张原参考图与第二张生成图，检查：1）用户要求修改的部分是否到位；2）参考图人物五官/发型/服饰或主体结构是否走样；3）有无手部/肢体/文字穿帮。"
+        elif eff_ref_cnt > 0:
+            focus = (
+                f"【参考图对比硬错核验】：前 {eff_ref_cnt} 张为原参考图，第 {eff_ref_cnt + 1} 张为本次生成图，"
+                "请综合全部参考图检查：1）用户要求修改或组合的部分是否到位；2）参考图人物五官/发型/服饰或主体结构是否走样；3）有无手部/肢体/文字穿帮。"
+            )
         elif domain == "anime":
-            focus = "【动漫硬错核验】：1）刀剑/武器数量与手部握持是否穿帮；2）是否保持近景大透视动态张力；3）是否保留用户指定的光影色调。"
+            focus = "【动漫硬错核验】：1）人物五官、手部五指及（若用户描述了武器/道具）武器数量与握持是否穿帮；2）景别与画面节奏是否忠实于用户原话；3）是否保留用户指定的光影色调。"
         elif domain == "general":
             focus = (
                 "【通用纯图硬错核验】：1）核对用户原话要求的主体、体型特征、数量与位置关系是否完整准确；"
@@ -728,12 +832,13 @@ class ImageHarnessEngine:
             f"{optics_critic_soft if shadow_taste else ''}"
             f"{roi_note}"
             f"{taste_block}\n"
-            f"- 修正方向参考：{json.dumps(fix_dirs, ensure_ascii=False)}\n\n"
+            f"- 修正方向参考：{json.dumps(fix_dirs, ensure_ascii=False)}\n"
+            "- `hard_fail_items` 每项必须按对象输出，并严格区分 `scope`：`local` 仅限局部小区域缺陷（如单字错别字/漏字、单手多指或握姿穿帮、局部水印/色号误印、镜中局部倒影细节错误）；"
+            "`global` 为整体构图、主体走样、核心场景错误、全局光影/画风严重偏移或大面积崩坏。\n\n"
             "输出严格 JSON：\n"
-            "{\"passed\": true/false, \"hard_fail_items\": [...], \"failed_items\": [...], "
+            "{\"passed\": true/false, \"hard_fail_items\": [{\"item\": \"具体硬错描述\", \"scope\": \"local|global\", \"fix\": \"最小定点修正指令\"}], "
             "\"style_drift_items\": [...], \"taste_fail_items\": [...], "
-            "\"retry_ops\": {\"replace\": [{\"find\": \"原提示词中引发硬错的短句\", \"with\": \"正向修正后的短句\"}], \"append\": [\"正向补充修正项\"]}, "
-            f"\"single_retry_prompt\": \"\"{roi_schema}}}"
+            f"\"retry_ops\": {{\"replace\": [{{\"find\": \"原提示词中引发硬错的短句\", \"with\": \"正向修正后的短句\"}}], \"append\": [\"正向补充修正项\"]}}{roi_schema}}}"
         )
 
     async def _compare_v0_v1(
@@ -749,29 +854,64 @@ class ImageHarnessEngine:
         user_prompt: str,
         timings: dict[str, float],
         optics_hard_checks: list[str] | None = None,
+        target_defects: list[str] | None = None,
+        zoom_rois: list[dict[str, Any]] | None = None,
     ) -> tuple[Path, str, dict[str, Any]]:
-        """随机顺序多模态硬错对比：硬错少者胜出，平局保留 v0，异常降级交付 v1。"""
+        """随机顺序多模态硬错对比：双向兼容新旧 schema，支持 Zoom ROI 同框裁切对比，异常或畸形响应降级交付 v1。"""
         order = ["v0", "v1"] if _SYS_RNG.random() < 0.5 else ["v1", "v0"]
         img_a = v0_path if order[0] == "v0" else v1_path
         img_b = v1_path if order[0] == "v0" else v0_path
-        imgs = ([clean_refs[0], img_a, img_b] if clean_refs else [img_a, img_b])
+        critic_refs = await asyncio.to_thread(_prepare_critic_ref_images, clean_refs, job_dir) if clean_refs else []
+        imgs: list[Path] = [*critic_refs, img_a, img_b] if critic_refs else [img_a, img_b]
 
-        ref_note = "第 1 张是原参考图，第 2 张是图 A，第 3 张是图 B。" if clean_refs else "第 1 张是图 A，第 2 张是图 B。"
+        roi_extra_note = ""
+        if zoom_rois:
+            try:
+                crops_a = await asyncio.to_thread(crop_inspect_rois, img_a, zoom_rois, job_dir, tag=f"{tag}_cmpA", max_rois=1)
+                crops_b = await asyncio.to_thread(crop_inspect_rois, img_b, zoom_rois, job_dir, tag=f"{tag}_cmpB", max_rois=1)
+                if crops_a and crops_b:
+                    imgs.extend([crops_a[0]["path"], crops_b[0]["path"]])
+                    roi_extra_note = " 最后两张依次为图 A 与图 B 的同区域 1:1 局部放大切片，请重点结合放大图核查细节缺陷。"
+            except Exception:
+                pass
+
+        ref_n = len(critic_refs)
+        ref_note = (
+            f"前 {ref_n} 张是原参考图，第 {ref_n + 1} 张是图 A，第 {ref_n + 2} 张是图 B。{roi_extra_note}"
+            if ref_n > 0
+            else f"第 1 张是图 A，第 2 张是图 B。{roi_extra_note}"
+        )
         optics_list = _clean_str_list(optics_hard_checks)
         optics_note = (
             f" 此外，本次同步启用了空间/光学/手部专项硬错核验，请一并逐项客观核查：{json.dumps(optics_list, ensure_ascii=False)}。"
             if optics_list
             else ""
         )
+        t_defects = _clean_str_list(target_defects)
+        defect_note = (
+            f" 重点核验缺陷清单：{json.dumps(t_defects, ensure_ascii=False)}。"
+            if t_defects
+            else ""
+        )
         mode_note = (
             "本任务要求纯视觉无字底图：任何中文、英文字母、数字、Logo文字或伪文字涂鸦都算硬错。"
             if text_free
             else "硬错仅限：错别字/乱码/漏字、预期可见文字为空却擅自出现海报标题或多余文字水印、误印井号色号或元词、手部/肢体/武器穿帮、参考图人物/主体走样、文字糊到不可读。"
-        ) + optics_note
+        ) + optics_note + defect_note
+        if t_defects:
+            cmp_schema = (
+                "输出严格 JSON：{\"image_a\": {\"target_defects_present\": [...], \"other_hard_errors\": [...]}, "
+                "\"image_b\": {\"target_defects_present\": [...], \"other_hard_errors\": [...]}, "
+                "\"summary\": \"一句话客观说明\"}"
+            )
+        else:
+            cmp_schema = (
+                "输出严格 JSON：{\"image_a_hard_errors\": [...], \"image_b_hard_errors\": [...], \"summary\": \"一句话客观说明\"}"
+            )
         sys_p = (
             "你是双图硬错对比裁判。请勿按主观喜好评判“哪张更好看”，只需客观、分别列出图 A 与图 B 存在的真实硬性缺陷清单。"
             f"{ref_note}{mode_note}\n"
-            "输出严格 JSON：{\"image_a_hard_errors\": [...], \"image_b_hard_errors\": [...], \"summary\": \"一句话客观说明\"}"
+            f"{cmp_schema}"
         )
         usr_p = (
             f"用户需求：{user_prompt}\n"
@@ -787,13 +927,54 @@ class ImageHarnessEngine:
                 allow_retry=False,
             )
             timings[f"compare_{tag}"] = res.elapsed_sec
-            data = res.data if isinstance(res.data, dict) else {}
-            err_a = _clean_str_list(data.get("image_a_hard_errors"))
-            err_b = _clean_str_list(data.get("image_b_hard_errors"))
-            v0_errs = err_a if order[0] == "v0" else err_b
-            v1_errs = err_b if order[0] == "v0" else err_a
-            # 硬错更少胜出；数量相同保留 v0
-            winner = "v1" if len(v1_errs) < len(v0_errs) else "v0"
+            data = res.data if isinstance(res.data, dict) else None
+            has_new = (
+                isinstance(data, dict)
+                and isinstance(data.get("image_a"), dict)
+                and isinstance(data.get("image_b"), dict)
+                and isinstance(data["image_a"].get("target_defects_present"), list)
+                and isinstance(data["image_b"].get("target_defects_present"), list)
+            )
+            has_old = (
+                isinstance(data, dict)
+                and isinstance(data.get("image_a_hard_errors"), list)
+                and isinstance(data.get("image_b_hard_errors"), list)
+            )
+            if not has_new and not has_old:
+                report = {
+                    "order": order,
+                    "compare_degraded": True,
+                    "error": "MalformedComparePayload",
+                    "winner": "v1",
+                    "reason": "compare_malformed_fallback_v1",
+                }
+                (job_dir / f"compare_{tag}.json").write_text(
+                    json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+                )
+                return v1_path, "v1", report
+            assert isinstance(data, dict)
+            if has_new:
+                a_t = _clean_str_list(data["image_a"].get("target_defects_present"))
+                a_o = _clean_str_list(data["image_a"].get("other_hard_errors"))
+                b_t = _clean_str_list(data["image_b"].get("target_defects_present"))
+                b_o = _clean_str_list(data["image_b"].get("other_hard_errors"))
+                v0_t, v0_o = (a_t, a_o) if order[0] == "v0" else (b_t, b_o)
+                v1_t, v1_o = (b_t, b_o) if order[0] == "v0" else (a_t, a_o)
+                v0_errs = v0_t + v0_o
+                v1_errs = v1_t + v1_o
+                if v0_t or v1_t:
+                    winner = "v1" if (len(v1_t) < len(v0_t) and len(v1_o) <= len(v0_o)) else "v0"
+                    reason = "targeted_defects_fixed" if winner == "v1" else "tie_or_not_improved_keep_v0"
+                else:
+                    winner = "v1" if len(v1_errs) < len(v0_errs) else "v0"
+                    reason = "fewer_hard_errors" if len(v1_errs) != len(v0_errs) else "tie_keep_v0"
+            else:
+                err_a = _clean_str_list(data.get("image_a_hard_errors"))
+                err_b = _clean_str_list(data.get("image_b_hard_errors"))
+                v0_errs = err_a if order[0] == "v0" else err_b
+                v1_errs = err_b if order[0] == "v0" else err_a
+                winner = "v1" if len(v1_errs) < len(v0_errs) else "v0"
+                reason = "fewer_hard_errors" if len(v1_errs) != len(v0_errs) else "tie_keep_v0"
             report = {
                 "order": order,
                 "v0_hard_errors": v0_errs,
@@ -801,7 +982,7 @@ class ImageHarnessEngine:
                 "v0_error_count": len(v0_errs),
                 "v1_error_count": len(v1_errs),
                 "winner": winner,
-                "reason": "fewer_hard_errors" if len(v1_errs) != len(v0_errs) else "tie_keep_v0",
+                "reason": reason,
                 "summary": str(data.get("summary") or ""),
             }
             (job_dir / f"compare_{tag}.json").write_text(
@@ -841,8 +1022,60 @@ class ImageHarnessEngine:
         max_refinements: int,
         timings: dict[str, float],
         image_model: str | None = None,
+        budget: JobBudget | None = None,
+        is_primary: bool = True,
+        edit_v0_enabled_providers: tuple[str, ...] = (),
     ) -> tuple[Path, str, dict[str, Any] | None, dict[str, Any] | None]:
         """核心单图闭环：生图 v0 -> 检查 1 次（异常降级放行 v0）-> 仅硬错触发最多 1 次 v1 -> 可选 v0/v1 硬错二选一。"""
+        try:
+            return await self._generate_and_single_check_image_impl(
+                job_dir=job_dir,
+                tag=tag,
+                prompt=prompt,
+                user_prompt=user_prompt,
+                aspect_ratio=aspect_ratio,
+                resolution=resolution,
+                activation=activation,
+                clean_refs=clean_refs,
+                expected_texts=expected_texts,
+                text_free=text_free,
+                enable_critic=enable_critic,
+                shadow_taste=shadow_taste,
+                enable_compare=enable_compare,
+                max_refinements=max_refinements,
+                timings=timings,
+                image_model=image_model,
+                budget=budget,
+                is_primary=is_primary,
+                edit_v0_enabled_providers=edit_v0_enabled_providers,
+            )
+        finally:
+            if is_primary and budget is not None:
+                budget.release_primary_reserve()
+
+    async def _generate_and_single_check_image_impl(
+        self,
+        *,
+        job_dir: Path,
+        tag: str,
+        prompt: str,
+        user_prompt: str = "",
+        aspect_ratio: str,
+        resolution: str = "1K",
+        activation: dict[str, Any],
+        clean_refs: list[Path],
+        expected_texts: list[str],
+        text_free: bool,
+        enable_critic: bool,
+        shadow_taste: bool = True,
+        enable_compare: bool = False,
+        max_refinements: int,
+        timings: dict[str, float],
+        image_model: str | None = None,
+        budget: JobBudget | None = None,
+        is_primary: bool = True,
+        edit_v0_enabled_providers: tuple[str, ...] = (),
+    ) -> tuple[Path, str, dict[str, Any] | None, dict[str, Any] | None]:
         tag = _sanitize_path_token(tag, "img")
         clean_gen_prompt = _strip_hex_codes(prompt)
         gen_kwargs_v0: dict[str, Any] = {
@@ -858,17 +1091,19 @@ class ImageHarnessEngine:
         v0_path = job_dir / f"{tag}_v0.png"
         v0_path.write_bytes(res_v0.image_bytes)
 
-        if not enable_critic:
+        if not enable_critic or (budget is not None and not budget.can_afford("critic")):
             return v0_path, "v0", None, None
 
-        critic_images = [clean_refs[0], v0_path] if clean_refs else [v0_path]
+        critic_refs = await asyncio.to_thread(_prepare_critic_ref_images, clean_refs, job_dir) if clean_refs else []
+        critic_images = [*critic_refs, v0_path] if critic_refs else [v0_path]
         try:
             critic_res = await self.client.generate_json(
                 system_prompt=self._build_image_critic_sys(
                     activation,
-                    has_refs=bool(clean_refs),
+                    has_refs=bool(critic_refs),
                     text_free=text_free,
                     shadow_taste=shadow_taste,
+                    ref_count=len(critic_refs),
                 ),
                 user_prompt=(
                     f"用户原始需求：{user_prompt or clean_gen_prompt}\n"
@@ -891,6 +1126,8 @@ class ImageHarnessEngine:
 
         should_retry, shadow_flagged = _should_retry_from_verdict(verdict)
         verdict["shadow_taste_flagged"] = shadow_flagged
+        if (not _is_verdict_passed(verdict)) and (not should_retry):
+            verdict["unclassified_fail"] = True
 
         optics_card = activation.get("spatial_optics_card")
         optics_hard_checks = (
@@ -901,12 +1138,14 @@ class ImageHarnessEngine:
 
         # 初审通过但命中了空间/光学/手部硬错卡且返回了合法 ROI 时，本机裁切 1:1 放大图复检 1 次（fail-open）
         raw_rois = verdict.get("inspect_rois")
+        zoom_triggered_rois: list[dict[str, Any]] | None = None
         if (
             not should_retry
             and max_refinements >= 1
             and optics_hard_checks
             and isinstance(raw_rois, list)
             and raw_rois
+            and (budget is None or budget.can_afford("zoom"))
         ):
             try:
                 t_crop = time.perf_counter()
@@ -923,7 +1162,7 @@ class ImageHarnessEngine:
                         f"- 专项硬错核验：{json.dumps(optics_hard_checks, ensure_ascii=False)}\n"
                         "仅当在放大图中肉眼确认存在明显硬错（如手指数量错误/剪刀夹笔/反手拧腕、镜中掌心手背拧反、"
                         "镜中人物高度明显违背遮挡、倒影左右错乱、靠枕多余部件等）时才设 `passed=false` 并给出最小 `retry_ops`。\n"
-                        "输出严格 JSON：{\"passed\": true/false, \"hard_fail_items\": [...], "
+                        "输出严格 JSON：{\"passed\": true/false, \"hard_fail_items\": [{\"item\": \"具体硬错描述\", \"scope\": \"local|global\", \"fix\": \"最小定点修正指令\"}], "
                         "\"retry_ops\": {\"replace\": [{\"find\": \"...\", \"with\": \"...\"}], \"append\": [\"...\"]}, "
                         "\"summary\": \"一句话结论\"}"
                     )
@@ -948,40 +1187,66 @@ class ImageHarnessEngine:
                     (job_dir / f"critic_{tag}_v0_zoom.json").write_text(
                         json.dumps(zdata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
                     )
-                    z_hard = _clean_str_list(zdata.get("hard_fail_items"))
+                    z_hard = _normalize_hard_items(zdata.get("hard_fail_items"))
                     z_passed = _is_verdict_passed(zdata)
                     verdict["zoom_critic_checked"] = True
                     verdict["zoom_critic_roi_count"] = len(zoom_crops)
                     if (not z_passed) and z_hard:
                         verdict["passed"] = False
-                        verdict["hard_fail_items"] = _clean_str_list(
-                            list(verdict.get("hard_fail_items") or []) + z_hard
-                        )
-                        verdict["failed_items"] = _clean_str_list(
-                            list(verdict.get("failed_items") or []) + z_hard
-                        )
+                        merged_struct = _normalize_hard_items(verdict.get("hard_fail_items")) + z_hard
+                        verdict["hard_fail_items_structured"] = merged_struct
+                        verdict["hard_fail_items"] = _hard_texts(merged_struct)
                         if isinstance(zdata.get("retry_ops"), dict):
                             verdict["retry_ops"] = zdata["retry_ops"]
                         verdict["zoom_critic_triggered_retry"] = True
+                        zoom_triggered_rois = raw_rois
                         should_retry = True
             except Exception as exc:
                 verdict["zoom_critic_degraded"] = True
                 verdict["zoom_critic_error"] = type(exc).__name__
 
-        verdict["retry_triggered"] = bool(should_retry and max_refinements >= 1)
+        can_retry = bool(should_retry and max_refinements >= 1)
+        if can_retry and budget is not None:
+            if not budget.can_afford("v1") or not budget.try_consume_retry(is_primary=is_primary):
+                can_retry = False
+                verdict["retry_skipped_by_budget"] = True
+        verdict["retry_triggered"] = can_retry
 
-        if not should_retry or max_refinements < 1:
+        if not can_retry:
             (job_dir / f"critic_{tag}_v0.json").write_text(
                 json.dumps(verdict, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
             )
             return v0_path, "v0", verdict, None
 
-        retry_prompt, retry_strategy, lost_anchors = _build_controlled_retry_prompt(
-            orig_prompt=clean_gen_prompt,
-            verdict=verdict,
-            expected_texts=expected_texts,
-            explicit_color_markers=list(activation.get("explicit_color_markers") or []),
+        norm_hard = _normalize_hard_items(verdict.get("hard_fail_items_structured") or verdict.get("hard_fail_items"))
+        img_prov = str(getattr(getattr(getattr(self.client, "config", None), "image", None), "provider", "") or "").strip().lower()
+        supports_edit = bool(
+            hasattr(self.client, "supports_edit_v0")
+            and self.client.supports_edit_v0(image_model)
         )
+        use_edit_v0 = (
+            bool(norm_hard)
+            and all(x.get("scope") == "local" for x in norm_hard)
+            and supports_edit
+            and img_prov in {p.strip().lower() for p in edit_v0_enabled_providers}
+        )
+        if use_edit_v0:
+            fixes = [x.get("fix") or x.get("item") for x in norm_hard if (x.get("fix") or x.get("item"))]
+            retry_prompt = _strip_hex_codes(
+                f"基于第一张图仅做局部定点修正：{'；'.join(fixes)}。严禁改动其余构图、主体姿态、背景与整体色调。"
+            )
+            retry_strategy = "edit_v0_local"
+            lost_anchors: list[str] = []
+            v1_refs: list[Path] | None = [v0_path, *clean_refs[:3]]
+        else:
+            retry_prompt, retry_strategy, lost_anchors = _build_controlled_retry_prompt(
+                orig_prompt=clean_gen_prompt,
+                verdict=verdict,
+                expected_texts=expected_texts,
+                explicit_color_markers=list(activation.get("explicit_color_markers") or []),
+            )
+            v1_refs = clean_refs or None
+
         verdict["retry_strategy"] = retry_strategy
         verdict["lost_anchors_recovered"] = lost_anchors
         verdict["resolved_retry_prompt"] = retry_prompt
@@ -992,7 +1257,7 @@ class ImageHarnessEngine:
         try:
             gen_kwargs_v1: dict[str, Any] = {
                 "prompt": retry_prompt,
-                "reference_images": clean_refs or None,
+                "reference_images": v1_refs,
                 "aspect_ratio": aspect_ratio,
                 "resolution": resolution,
             }
@@ -1010,7 +1275,7 @@ class ImageHarnessEngine:
         v1_path = job_dir / f"{tag}_v1.png"
         v1_path.write_bytes(res_v1.image_bytes)
 
-        if enable_compare:
+        if enable_compare and (budget is None or budget.can_afford("compare")):
             best_path, winner, cmp_report = await self._compare_v0_v1(
                 job_dir=job_dir,
                 tag=tag,
@@ -1022,6 +1287,8 @@ class ImageHarnessEngine:
                 user_prompt=user_prompt or clean_gen_prompt,
                 timings=timings,
                 optics_hard_checks=optics_hard_checks,
+                target_defects=_hard_texts(norm_hard),
+                zoom_rois=zoom_triggered_rois,
             )
             return best_path, winner, verdict, cmp_report
 
@@ -1061,6 +1328,14 @@ class ImageHarnessEngine:
         style_do = "；".join((matched_style.get("do") or [])[:3])
         style_excerpt = _strip_hex_codes(str(matched_style.get("excerpt") or ""))
 
+        explicit_style, is_unmatched_explicit = self._resolve_explicit_style_override(activation)
+        explicit_style_clause = (
+            f"【用户显式风格最高权】：用户显式指定风格「{explicit_style}」，全套演示文稿严格按该风格表现，不被默认模板覆盖。"
+            if is_unmatched_explicit
+            else ""
+        )
+
+        job_t0 = time.perf_counter()
         if req.ppt_mode == "visual_slide_pptx":
             # 整页视觉大片模式：严格上限 6 页，注入全局风格锁；逐页关闭审美重绘与 v0/v1 二选一
             target_pages = min(req.ppt_pages or 5, 6)
@@ -1069,11 +1344,13 @@ class ImageHarnessEngine:
                 "你是视觉大片演示文稿策划师（整页图模式）。请根据用户主题规划演示大纲。\n"
                 f"1. 【页数要求】：严格规划 {target_pages} 页（上限不超过 6 页）。\n"
                 f"2. 【全局视觉风格锁（全套每页必须一致）】：{style_lock}\n"
-                + (f"3. 【原仓风格要点】：{style_excerpt}" + (f"；建议：{style_do}" if style_do else "") + "\n" if style_excerpt else "")
+                + (f"2b. {explicit_style_clause}\n" if explicit_style_clause else "")
+                + (f"3. 【原仓风格要点】：{style_excerpt}" + (f"；建议：{style_do}" if style_do else "") + "\n" if (style_excerpt and not is_unmatched_explicit) else "")
                 + f"4. {palette_text}\n"
                 + (f"5. {avoid_note}\n" if avoid_note else "")
-                + "6. 【输出规范】：每页 `image_prompt` 使用正向具体的视觉描述，严禁写入井号色号或否定句堆砌，每页文字精炼易读。\n\n"
-                "输出严格 JSON：{\"safety_blocked\": false, \"deck_title\": \"简短文件名\", "
+                + "6. 【输出规范】：每页 `image_prompt` 使用正向具体的视觉描述，严禁写入井号色号或否定句堆砌，每页文字精炼易读。\n"
+                + f"7. {SAFETY_POLICY_CLAUSE}\n\n"
+                "输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", \"deck_title\": \"简短文件名\", "
                 "\"slides\": [{\"title\": \"...\", \"image_prompt\": \"完整的16:9幻灯片画面提示词\", \"speaker_notes\": \"...\"}]}"
             )
             plan_res = await self.client.generate_json(
@@ -1082,7 +1359,7 @@ class ImageHarnessEngine:
                 temperature=0.2,
             )
             timings["plan_ppt"] = plan_res.elapsed_sec
-            plan_data = plan_res.data
+            plan_data = _normalize_plan_dict(plan_res.data)
             (job_dir / "plan.json").write_text(json.dumps(plan_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             if plan_data.get("safety_blocked"):
                 return HarnessResult(
@@ -1093,38 +1370,79 @@ class ImageHarnessEngine:
                     total_elapsed_sec=round(sum(timings.values()), 2),
                     step_timings=timings, user_notice="请求内容未通过安全审查。",
                 )
-            slides_raw = list(plan_data.get("slides") or [])[:target_pages]
+            slides_raw = _normalize_slides_list(plan_data.get("slides"))[:target_pages]
             if not slides_raw:
                 slides_raw = [{"title": clean_prompt[:24], "image_prompt": clean_prompt, "speaker_notes": ""}]
             plan_data["slides"] = slides_raw
-            slide_imgs: list[Path] = []
-            notes_list: list[str] = []
+
+            cap = _clamp_visual_ppt_deck_retries(req.visual_ppt_max_deck_retries)
+            deck_retries = 0 if (req.max_refinements < 1 or cap <= 0) else min(cap, len(slides_raw))
+            min_to = self.client.min_image_timeout_sec() if hasattr(self.client, "min_image_timeout_sec") else 120.0
+            budget = JobBudget(
+                paid_retries_left=deck_retries,
+                reserved_primary_retries=1 if deck_retries >= 1 else 0,
+                deadline_ts=req.deadline_ts,
+                min_image_timeout_sec=min_to,
+            )
+            sem = asyncio.Semaphore(2)
             lock_tag = str(profile.get("display_name") or "")
-            for i, sl in enumerate(slides_raw):
+
+            async def _gen_visual_slide(idx_s: int, sl: dict[str, Any]) -> tuple[int, Path | None, str, Exception | None]:
                 raw_sp = _strip_hex_codes(str(sl.get("image_prompt") or sl.get("title") or clean_prompt))
                 if style_lock and (not lock_tag or lock_tag not in raw_sp):
-                    locked_prompt = f"【整套共享视觉风格（第 {i+1}/{len(slides_raw)} 页）】{style_lock}\n【本页画面】{raw_sp}"
+                    locked_prompt = f"【整套共享视觉风格（第 {idx_s+1}/{len(slides_raw)} 页）】{style_lock}\n【本页画面】{raw_sp}"
                 else:
                     locked_prompt = raw_sp
-                img_p, _, _, _ = await self._generate_and_single_check_image(
-                    job_dir=job_dir,
-                    tag=f"slide_{i+1}",
-                    prompt=locked_prompt,
-                    user_prompt=f"{clean_prompt} - 第{i+1}页 {sl.get('title', '')}",
-                    aspect_ratio="16:9",
-                    resolution=req.resolution,
-                    activation=activation,
-                    clean_refs=[],
-                    expected_texts=[str(sl.get("title") or "")],
-                    text_free=False,
-                    enable_critic=req.enable_critic,
-                    shadow_taste=False,       # 整图版 PPT 逐页关闭审美影子评判
-                    enable_compare=False,     # 整图版 PPT 逐页关闭 v0/v1 二选一
-                    max_refinements=req.max_refinements,
-                    timings=timings,
-                )
-                slide_imgs.append(img_p)
-                notes_list.append(str(sl.get("speaker_notes") or ""))
+                async with sem:
+                    if idx_s > 0 and not budget.can_afford("optional_slide"):
+                        return idx_s, None, "", None
+                    try:
+                        img_p, _, _, _ = await self._generate_and_single_check_image(
+                            job_dir=job_dir,
+                            tag=f"slide_{idx_s+1}",
+                            prompt=locked_prompt,
+                            user_prompt=f"{clean_prompt} - 第{idx_s+1}页 {sl.get('title', '')}",
+                            aspect_ratio="16:9",
+                            resolution=req.resolution,
+                            activation=activation,
+                            clean_refs=[],
+                            expected_texts=[str(sl.get("title") or "")],
+                            text_free=False,
+                            enable_critic=req.enable_critic,
+                            shadow_taste=False,
+                            enable_compare=False,
+                            max_refinements=req.max_refinements,
+                            timings=timings,
+                            budget=budget,
+                            is_primary=(idx_s == 0),
+                            edit_v0_enabled_providers=req.edit_v0_enabled_providers,
+                        )
+                        return idx_s, img_p, str(sl.get("speaker_notes") or ""), None
+                    except Exception as exc:
+                        if self._is_non_fallback_error(exc):
+                            raise
+                        return idx_s, None, "", exc
+
+            results_raw = await _gather_cancel_on_fatal(
+                [_gen_visual_slide(i, sl) for i, sl in enumerate(slides_raw)]
+            )
+            slide_imgs: list[Path] = []
+            notes_list: list[str] = []
+            failed_pages: list[int] = []
+            last_slide_exc: Exception | None = None
+            for idx_r, r_item in enumerate(results_raw):
+                if isinstance(r_item, Exception):
+                    raise r_item
+                idx_s, img_p, note_s, err = r_item
+                if img_p is not None:
+                    slide_imgs.append(img_p)
+                    notes_list.append(note_s)
+                else:
+                    if err is not None:
+                        last_slide_exc = err
+                    failed_pages.append(idx_s + 1)
+            if not slide_imgs:
+                raise (last_slide_exc or RuntimeError("整图版 PPT 全部页面均生成失败"))
             fname = _safe_filename(str(plan_data.get("deck_title") or "演示文稿"), ".pptx")
             pptx_path = job_dir / fname
             await asyncio.to_thread(
@@ -1133,7 +1451,9 @@ class ImageHarnessEngine:
                 slide_images=slide_imgs,
                 speaker_notes=notes_list,
             )
-            return HarnessResult(
+            wall_s = round(time.perf_counter() - job_t0, 2)
+            notice = f"提示：第 {','.join(str(p) for p in failed_pages)} 页生成异常已自动跳过，其余页面已完整打包。" if failed_pages else ""
+            res = HarnessResult(
                 job_id=job_id, job_dir=job_dir, final_image_path=slide_imgs[0],
                 final_pptx_path=pptx_path, final_pptx_name=fname,
                 status="PPT_DONE", category="ppt", render_track="visual_slide_pptx",
@@ -1141,8 +1461,27 @@ class ImageHarnessEngine:
                 spec=plan_data, selected_version="v0", style_profile_id=profile_id,
                 color_rule_mode=activation.get("color_policy", ""),
                 color_palette_id=",".join(p["palette_id"] for p in (activation.get("selected_palettes") or [])) or profile_id,
-                total_elapsed_sec=round(sum(timings.values()), 2), step_timings=timings,
+                total_elapsed_sec=wall_s, step_timings=timings, user_notice=notice,
             )
+            write_resume_manifest(job_dir, {
+                "job_id": job_id, "render_track": "visual_slide_pptx", "domain": "ppt",
+                "aspect_ratio": "16:9", "resolution": req.resolution, "image_channel": req.image_channel,
+                "style_profile_id": profile_id, "color_policy": activation.get("color_policy", ""),
+                "original_prompt": clean_prompt,
+                "request": {
+                    "kind": "ppt", "mode": "ppt", "category_hint": "ppt", "ppt_mode": "visual_slide_pptx",
+                    "ppt_pages": req.ppt_pages, "aspect_ratio": "16:9", "resolution": req.resolution,
+                    "style_hint": req.style_hint, "image_channel": req.image_channel,
+                },
+                "files": {"final_image_file": slide_imgs[0].name},
+            })
+            await self._emit_metrics({
+                "mode": "ppt_visual", "domain": "ppt", "style_profile_id": profile_id,
+                "color_policy": activation.get("color_policy", ""), "paid_image_calls": len(slide_imgs),
+                "degraded_flags": ["visual_slide_partial_skip"] if failed_pages else [],
+                "wall_elapsed_sec": wall_s, "step_timings": timings, "status": res.status,
+            })
+            return res
 
         # 默认：杂志级原生可编辑 .pptx 模式（路线 A：封面大片 + 内页真实配图 + 7 种版式 + 无白罩遮挡）
         layouts_avail = [
@@ -1172,7 +1511,7 @@ class ImageHarnessEngine:
             f"   - 内页优先交替选用 {pref_layouts}，**严禁相邻两页重复同版式**；"
             + (f"其中必须安排 **{target_visual_cnt} 页** `split_image_text`（左图右文/右图左文图文混排，并绑定 `image_id` 与 `image_caption`；若为 2 页请尽量错开不相邻，如用数据/双栏/Bento 隔开）；\n" if target_visual_cnt > 0 else "\n")
             + "   - 多页时最后 1 页用 `timeline_or_closing`（3～5 个落地阶段会自动排成带箭头的横向路线图；1～2 项会排成封底致谢页）。\n"
-            + (f"2. {pos_style}" + (f"（原仓要点：{style_do}）" if style_do else "") + "\n" if pos_style else "")
+            + (f"2. {explicit_style_clause}\n" if explicit_style_clause else (f"2. {pos_style}" + (f"（原仓要点：{style_do}）" if style_do else "") + "\n" if pos_style else ""))
             + (f"   {strat_hint}\n" if strat_hint else "")
             + "3. 【高清无字视觉资产（内页背景由程序原生绘制，把生图额度全部用来画真正精彩的场景大片；正向视觉描述，严禁写入井号色号）】：\n"
             "   - `cover_bg_prompt`：16:9 **饱满、有真实场景感、色彩明快且光影高级的封面摄影/艺术插画大片**（例如自然阳光洒入的活力现代空间/产品/主题场景），"
@@ -1190,7 +1529,8 @@ class ImageHarnessEngine:
             "   - `metrics_big_numbers` 的 items 用 `{metric, label, tag, desc}`（用户未提供真实数字时用 `［待填］` 占位，切勿编造虚假业绩；仅当有真实百分比时才附 `bar_pct`）；\n"
             "   - **每页内页必须写 1 句有力度的 `footer` 核心结论（≤ 28 字）**，将渲染在底部洞察条；详细口播稿放进 `speaker_notes`。\n"
             + (f"6. {avoid_note}\n" if avoid_note else "")
-            + "\n输出严格 JSON：{\"safety_blocked\": false, \"deck_title\": \"简短文件名\", \"cover_bg_prompt\": \"...\", "
+            + f"7. {SAFETY_POLICY_CLAUSE}\n"
+            + "\n输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", \"deck_title\": \"简短文件名\", \"cover_bg_prompt\": \"...\", "
             "\"content_images\": [{\"id\": \"img_1\", \"caption\": \"简短图注\", \"prompt\": \"4:3 高清无字场景配图提示词\"}], "
             "\"slides\": [{\"layout\": \"title_cover|metrics_big_numbers|split_image_text|two_column_split|bento_grid|agenda_overview|timeline_or_closing\", "
             "\"section_tag\": \"01 · 章节名\", \"title\": \"...\", \"subtitle\": \"...\", "
@@ -1204,7 +1544,7 @@ class ImageHarnessEngine:
             temperature=0.2,
         )
         timings["plan_ppt"] = plan_res.elapsed_sec
-        plan_data = plan_res.data
+        plan_data = _normalize_plan_dict(plan_res.data)
         (job_dir / "plan.json").write_text(json.dumps(plan_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
         if plan_data.get("safety_blocked"):
@@ -1217,64 +1557,110 @@ class ImageHarnessEngine:
                 step_timings=timings, user_notice="请求内容未通过安全审查。",
             )
 
-        cover_prompt = str(
-            plan_data.get("cover_bg_prompt")
-            or f"16:9 阳光明媚的现代高端商业场景摄影大片，主题围绕{clean_prompt}，色彩饱满自然、木质与绿植光影层次丰富，主体偏向画面右侧，纯视觉无任何文字。"
-        ).strip()
-        cover_bg, cover_ver, cover_critic, cover_cmp = await self._generate_and_single_check_image(
-            job_dir=job_dir, tag="cover_bg", prompt=cover_prompt, user_prompt=f"{clean_prompt}（封面高清大片，纯视觉无字）",
-            aspect_ratio="16:9", resolution=req.resolution,
-            activation=activation, clean_refs=[], expected_texts=[], text_free=True,
-            enable_critic=req.enable_critic, shadow_taste=True,
-            enable_compare=req.enable_v0_v1_compare,
-            max_refinements=req.max_refinements, timings=timings,
-        )
-
         max_ed_pages = min(req.ppt_pages or 8, 15)
-        slides_list = list(plan_data.get("slides") or [])[:max_ed_pages]
+        slides_list = _normalize_slides_list(plan_data.get("slides"))[:max_ed_pages]
         if not slides_list:
             slides_list = [{"layout": "title_cover", "section_tag": "", "title": clean_prompt[:24], "subtitle": "", "items": []}]
         plan_data["slides"] = slides_list
 
-        # 生成最多 2 张内页真实场景配图（单张失败优雅降级，绝不中断整份 PPT 交付）
-        slide_visuals: dict[str, Path] = {}
+        referenced_ids = {
+            str(sl.get("image_id") or "").strip()
+            for sl in slides_list
+            if str(sl.get("image_id") or "").strip()
+        }
         raw_assets = plan_data.get("content_images") if isinstance(plan_data.get("content_images"), list) else []
-        for idx_a, asset in enumerate(raw_assets[:2]):
-            if not isinstance(asset, dict):
-                continue
+        filtered_assets = [
+            asset for asset in raw_assets
+            if isinstance(asset, dict) and str(asset.get("id") or "").strip() in referenced_ids
+        ][:target_visual_cnt]
+
+        min_to = self.client.min_image_timeout_sec() if hasattr(self.client, "min_image_timeout_sec") else 120.0
+        ed_retries = 1 if req.max_refinements >= 1 else 0
+        ed_budget = JobBudget(
+            paid_retries_left=ed_retries,
+            reserved_primary_retries=ed_retries,
+            deadline_ts=req.deadline_ts,
+            min_image_timeout_sec=min_to,
+        )
+        ed_sem = asyncio.Semaphore(2)
+
+        cover_prompt = str(
+            plan_data.get("cover_bg_prompt")
+            or f"16:9 阳光明媚的现代高端商业场景摄影大片，主题围绕{clean_prompt}，色彩饱满自然、木质与绿植光影层次丰富，主体偏向画面右侧，纯视觉无任何文字。"
+        ).strip()
+
+        async def _gen_cover() -> tuple[Path, str, dict[str, Any] | None, dict[str, Any] | None, bool, str]:
+            async with ed_sem:
+                try:
+                    c_bg, c_ver, c_crit, c_cmp = await self._generate_and_single_check_image(
+                        job_dir=job_dir, tag="cover_bg", prompt=cover_prompt, user_prompt=f"{clean_prompt}（封面高清大片，纯视觉无字）",
+                        aspect_ratio="16:9", resolution=req.resolution,
+                        activation=activation, clean_refs=[], expected_texts=[], text_free=True,
+                        enable_critic=req.enable_critic, shadow_taste=True,
+                        enable_compare=req.enable_v0_v1_compare,
+                        max_refinements=req.max_refinements, timings=timings,
+                        budget=ed_budget, is_primary=True,
+                        edit_v0_enabled_providers=req.edit_v0_enabled_providers,
+                    )
+                    return c_bg, c_ver, c_crit, c_cmp, False, ""
+                except Exception as exc:
+                    if self._is_non_fallback_error(exc):
+                        raise
+                    fb_bg = await asyncio.to_thread(
+                        generate_gradient_fallback_cover, job_dir / "cover_bg_fallback.png", palette_roles
+                    )
+                    return fb_bg, "fallback", None, None, True, "提示：封面图生成遇到上游临时异常，已自动采用配色渐变封面兜底并完成整份 PPT 排版。"
+
+        async def _gen_asset(idx_a: int, asset: dict[str, Any]) -> tuple[str, str, Path | None]:
             raw_aid = str(asset.get("id") or f"img_{idx_a + 1}").strip()
             safe_aid = _sanitize_path_token(raw_aid, f"img_{idx_a + 1}")
             aprompt = str(asset.get("prompt") or "").strip()
             if not aprompt:
-                continue
-            try:
-                vis_path, _, _, _ = await self._generate_and_single_check_image(
-                    job_dir=job_dir,
-                    tag=f"visual_{safe_aid}",
-                    prompt=aprompt,
-                    user_prompt=f"{clean_prompt}（内页配图 {safe_aid}：{asset.get('caption', '')}，纯视觉无字）",
-                    aspect_ratio="4:3",
-                    resolution=req.resolution,
-                    activation=activation,
-                    clean_refs=[],
-                    expected_texts=[],
-                    text_free=True,
-                    enable_critic=req.enable_critic,
-                    shadow_taste=True,
-                    enable_compare=req.enable_v0_v1_compare,
-                    max_refinements=req.max_refinements,
-                    timings=timings,
-                )
+                return raw_aid, safe_aid, None
+            async with ed_sem:
+                if not ed_budget.can_afford("optional_visual"):
+                    return raw_aid, safe_aid, None
+                try:
+                    vis_path, _, _, _ = await self._generate_and_single_check_image(
+                        job_dir=job_dir,
+                        tag=f"visual_{safe_aid}",
+                        prompt=aprompt,
+                        user_prompt=f"{clean_prompt}（内页配图 {safe_aid}：{asset.get('caption', '')}，纯视觉无字）",
+                        aspect_ratio="4:3",
+                        resolution=req.resolution,
+                        activation=activation,
+                        clean_refs=[],
+                        expected_texts=[],
+                        text_free=True,
+                        enable_critic=req.enable_critic,
+                        shadow_taste=True,
+                        enable_compare=req.enable_v0_v1_compare,
+                        max_refinements=req.max_refinements,
+                        timings=timings,
+                        budget=ed_budget,
+                        is_primary=False,
+                        edit_v0_enabled_providers=req.edit_v0_enabled_providers,
+                    )
+                    return raw_aid, safe_aid, vis_path
+                except Exception as exc:
+                    try:
+                        (job_dir / f"visual_{safe_aid}_error.txt").write_text(
+                            f"{type(exc).__name__}: {exc}\n", encoding="utf-8"
+                        )
+                    except OSError:
+                        pass
+                    return raw_aid, safe_aid, None
+
+        gathered = await _gather_cancel_on_fatal(
+            [_gen_cover(), *(_gen_asset(i, a) for i, a in enumerate(filtered_assets))]
+        )
+        cover_bg, cover_ver, cover_critic, cover_cmp, cover_is_fallback, cover_notice = gathered[0]
+        slide_visuals: dict[str, Path] = {}
+        for raw_aid, safe_aid, vis_path in gathered[1:]:
+            if vis_path is not None:
                 slide_visuals[safe_aid] = vis_path
                 if raw_aid and raw_aid != safe_aid:
                     slide_visuals[raw_aid] = vis_path
-            except Exception as exc:
-                try:
-                    (job_dir / f"visual_{safe_aid}_error.txt").write_text(
-                        f"{type(exc).__name__}: {exc}\n", encoding="utf-8"
-                    )
-                except OSError:
-                    pass
 
         fname = _safe_filename(str(plan_data.get("deck_title") or "可编辑演示文稿"), ".pptx")
         pptx_path = job_dir / fname
@@ -1287,9 +1673,11 @@ class ImageHarnessEngine:
             palette_roles=palette_roles,
             layout_params=layout_params,
             slide_visuals=slide_visuals,
+            cover_is_fallback=cover_is_fallback,
         )
 
-        return HarnessResult(
+        wall_s = round(time.perf_counter() - job_t0, 2)
+        res = HarnessResult(
             job_id=job_id, job_dir=job_dir, final_image_path=cover_bg,
             final_pptx_path=pptx_path, final_pptx_name=fname,
             status="PPT_DONE", category="ppt", render_track="editable_pptx",
@@ -1299,8 +1687,28 @@ class ImageHarnessEngine:
             layout_engine="python-pptx",
             color_rule_mode=activation.get("color_policy", ""),
             color_palette_id=",".join(p["palette_id"] for p in (activation.get("selected_palettes") or [])) or profile_id,
-            total_elapsed_sec=round(sum(timings.values()), 2), step_timings=timings,
+            total_elapsed_sec=wall_s, step_timings=timings, user_notice=cover_notice,
         )
+        write_resume_manifest(job_dir, {
+            "job_id": job_id, "render_track": "editable_pptx", "domain": "ppt",
+            "aspect_ratio": "16:9", "resolution": req.resolution, "image_channel": req.image_channel,
+            "style_profile_id": profile_id, "color_policy": activation.get("color_policy", ""),
+            "original_prompt": clean_prompt, "is_cover_fallback": cover_is_fallback,
+            "request": {
+                "kind": "ppt", "mode": "ppt", "category_hint": "ppt", "ppt_mode": "editable_pptx",
+                "ppt_pages": req.ppt_pages, "aspect_ratio": "16:9", "resolution": req.resolution,
+                "style_hint": req.style_hint, "image_channel": req.image_channel,
+            },
+            "spec": plan_data, "palette_roles": palette_roles, "layout_params": layout_params,
+            "files": {"cover_file": cover_bg.name, "asset_files": {k: v.name for k, v in slide_visuals.items()}},
+        })
+        await self._emit_metrics({
+            "mode": "ppt_editable", "domain": "ppt", "style_profile_id": profile_id,
+            "color_policy": activation.get("color_policy", ""),
+            "degraded_flags": ["cover_gradient_fallback"] if cover_is_fallback else [],
+            "wall_elapsed_sec": wall_s, "step_timings": timings, "status": res.status,
+        })
+        return res
 
     async def _run_gif_job(
         self,
@@ -1513,7 +1921,10 @@ class ImageHarnessEngine:
         )
 
     async def run(self, req: HarnessRequest) -> HarnessResult:
-        await asyncio.to_thread(_prune_old_jobs, self.jobs_root)
+        job_t0 = time.perf_counter()
+        await asyncio.to_thread(
+            _prune_old_jobs, self.jobs_root, min_protect_sec=max(3600, self.followup_ttl_sec)
+        )
         job_id = req.job_id or f"job_{int(time.time())}_{uuid.uuid4().hex[:6]}"
         job_dir = self.jobs_root / job_id
         job_dir.mkdir(parents=True, exist_ok=True)
@@ -1544,7 +1955,11 @@ class ImageHarnessEngine:
                 enable_v0_v1_compare=req.enable_v0_v1_compare,
                 max_refinements=req.max_refinements,
                 style_hint=effective_style_hint,
+                image_channel=req.image_channel,
                 job_id=job_id,
+                deadline_ts=req.deadline_ts,
+                edit_v0_enabled_providers=req.edit_v0_enabled_providers,
+                visual_ppt_max_deck_retries=req.visual_ppt_max_deck_retries,
             )
             return await self._run_ppt_job(
                 req=req_ppt, clean_prompt=clean_prompt, job_id=job_id, job_dir=job_dir, timings=timings
@@ -1558,7 +1973,7 @@ class ImageHarnessEngine:
 
         has_refs = bool(clean_refs)
         if req.output_gif and not req.editable_poster:
-            return await self._run_gif_job(
+            gif_res = await self._run_gif_job(
                 req=req,
                 clean_prompt=clean_prompt,
                 clean_refs=clean_refs,
@@ -1566,9 +1981,24 @@ class ImageHarnessEngine:
                 job_dir=job_dir,
                 timings=timings,
             )
+            if gif_res.status != "SAFETY_BLOCKED" and gif_res.final_image_path is not None:
+                write_resume_manifest(job_dir, {
+                    "job_id": job_id, "render_track": "gif", "domain": "gif",
+                    "aspect_ratio": gif_res.aspect_ratio, "resolution": req.resolution,
+                    "image_channel": req.image_channel, "original_prompt": clean_prompt,
+                    "request": {
+                        "kind": "edit" if has_refs else "generate", "mode": req.mode,
+                        "category_hint": req.category_hint, "editable_poster": False, "output_gif": True,
+                        "aspect_ratio": gif_res.aspect_ratio, "resolution": req.resolution,
+                        "style_hint": effective_style_hint, "image_channel": req.image_channel,
+                    },
+                    "files": {"final_image_file": gif_res.final_image_path.name, "ref_files": [p.name for p in clean_refs]},
+                })
+            return gif_res
 
         t_act = time.perf_counter()
-        domain_override = req.category_hint if req.category_hint in ("poster", "anime", "ppt", "general") else None
+        non_ppt_allowed = {"general", "poster", "anime"}
+        domain_override = req.category_hint if req.category_hint in non_ppt_allowed else None
         if req.editable_poster and domain_override is None:
             domain_override = "poster"
         activation = self.kb_router.match_and_activate(
@@ -1576,6 +2006,7 @@ class ImageHarnessEngine:
             has_reference_image=has_refs,
             domain_override=domain_override,
             style_hint=effective_style_hint,
+            allowed_domains=non_ppt_allowed,
         )
         timings["activate"] = round(time.perf_counter() - t_act, 4)
         (job_dir / "activation.json").write_text(
@@ -1599,7 +2030,51 @@ class ImageHarnessEngine:
             temperature=0.2,
         )
         timings["plan"] = plan_res.elapsed_sec
-        plan_data = plan_res.data
+        plan_data = _normalize_plan_dict(plan_res.data)
+        # S1 路由否决闭环（硬上限 1 次，超时/异常无缝回退已过安全校验的首轮结果）
+        veto_info = plan_data.get("route") if isinstance(plan_data.get("route"), dict) else {}
+        veto_domain = str(veto_info.get("veto_domain") or "").strip().lower()
+        if (
+            veto_domain
+            and veto_domain in non_ppt_allowed
+            and veto_domain != domain
+            and not has_refs
+            and not req.editable_poster
+            and not plan_data.get("safety_blocked")
+        ):
+            try:
+                re_act = self.kb_router.match_and_activate(
+                    clean_prompt,
+                    has_reference_image=has_refs,
+                    domain_override=veto_domain,
+                    style_hint=effective_style_hint,
+                    allowed_domains=non_ppt_allowed,
+                )
+                re_ar = self._infer_aspect_ratio(req, veto_domain)
+                re_res = await self.client.generate_json(
+                    system_prompt=self._build_image_planner_sys(
+                        re_act,
+                        has_refs=has_refs,
+                        editable_poster=req.editable_poster,
+                        enable_color_rules=req.enable_color_rules,
+                    ),
+                    user_prompt=f"用户原始需求：{clean_prompt}\n目标画幅比例：{re_ar}",
+                    images=clean_refs or None,
+                    temperature=0.2,
+                    allow_retry=False,
+                )
+                timings["plan_veto_replan"] = re_res.elapsed_sec
+                re_data = _normalize_plan_dict(re_res.data)
+                if re_data.get("safety_blocked") or str(re_data.get("final_image_prompt") or "").strip():
+                    activation = re_act
+                    domain = activation["domain"]
+                    profile = activation.get("style_profile") or {}
+                    profile_id = str(profile.get("profile_id") or "")
+                    aspect_ratio = re_ar
+                    plan_data = re_data
+            except Exception:
+                # 重规划异常时无缝回退首轮已过安全校验的结果
+                pass
         (job_dir / "plan.json").write_text(
             json.dumps(plan_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
@@ -1621,12 +2096,20 @@ class ImageHarnessEngine:
         )
         effective_img_model = resolved_img_model or str(getattr(getattr(self.client, "config", None), "image_model", "") or "")
 
+        single_min_to = self.client.min_image_timeout_sec() if hasattr(self.client, "min_image_timeout_sec") else 120.0
+        single_budget = JobBudget(
+            paid_retries_left=1 if req.max_refinements >= 1 else 0,
+            reserved_primary_retries=1 if req.max_refinements >= 1 else 0,
+            deadline_ts=req.deadline_ts,
+            min_image_timeout_sec=single_min_to,
+        )
+
         if req.editable_poster:
             bg_prompt = str(plan_data.get("bg_image_prompt") or clean_prompt).strip()
             bg_prompt = self._apply_handedness_precheck(
                 activation=activation, plan_data=plan_data, base_prompt=bg_prompt, job_dir=job_dir, timings=timings
             )
-            poster_spec = plan_data.get("poster_spec") or {"title": clean_prompt[:20]}
+            poster_spec = _normalize_poster_spec(plan_data.get("poster_spec"), clean_prompt[:20])
             bg_path, sel_ver, verdict, cmp_report = await self._generate_and_single_check_image(
                 job_dir=job_dir, tag="poster_bg", prompt=bg_prompt, user_prompt=clean_prompt,
                 aspect_ratio=aspect_ratio, resolution=req.resolution,
@@ -1635,6 +2118,8 @@ class ImageHarnessEngine:
                 enable_compare=req.enable_v0_v1_compare,
                 max_refinements=req.max_refinements, timings=timings,
                 image_model=resolved_img_model,
+                budget=single_budget, is_primary=True,
+                edit_v0_enabled_providers=req.edit_v0_enabled_providers,
             )
             palette_roles = resolve_palette_roles(
                 activation.get("selected_palettes"),
@@ -1650,8 +2135,10 @@ class ImageHarnessEngine:
                 aspect_ratio=aspect_ratio,
                 palette_roles=palette_roles,
                 layout_params=profile.get("pptx_layout_params") or None,
+                color_policy=activation.get("color_policy", ""),
             )
-            return HarnessResult(
+            wall_s = round(time.perf_counter() - job_t0, 2)
+            res = HarnessResult(
                 job_id=job_id, job_dir=job_dir, final_image_path=bg_path,
                 final_pptx_path=pptx_path, final_pptx_name=fname,
                 status="PASS_AFTER_EDIT" if sel_ver == "v1" else "PASS",
@@ -1663,8 +2150,30 @@ class ImageHarnessEngine:
                 layout_engine="python-pptx",
                 color_rule_mode=activation.get("color_policy", ""),
                 color_palette_id=",".join(p["palette_id"] for p in (activation.get("selected_palettes") or [])) or profile_id,
-                total_elapsed_sec=round(sum(timings.values()), 2), step_timings=timings,
+                total_elapsed_sec=wall_s, step_timings=timings,
             )
+            write_resume_manifest(job_dir, {
+                "job_id": job_id, "render_track": "editable_poster_pptx", "domain": "poster",
+                "aspect_ratio": aspect_ratio, "resolution": req.resolution, "image_channel": req.image_channel,
+                "image_model_used": effective_img_model, "style_profile_id": profile_id,
+                "color_policy": activation.get("color_policy", ""), "original_prompt": clean_prompt,
+                "request": {
+                    "kind": "edit" if req.mode == "edit" else "generate", "mode": req.mode,
+                    "category_hint": req.category_hint, "editable_poster": True, "output_gif": False,
+                    "aspect_ratio": aspect_ratio, "resolution": req.resolution, "style_hint": effective_style_hint,
+                    "image_channel": req.image_channel,
+                },
+                "spec": poster_spec, "palette_roles": palette_roles,
+                "layout_params": profile.get("pptx_layout_params") or {},
+                "files": {"bg_file": bg_path.name, "ref_files": [p.name for p in clean_refs]},
+            })
+            await self._emit_metrics({
+                "mode": "editable_poster", "domain": "poster", "style_profile_id": profile_id,
+                "color_policy": activation.get("color_policy", ""),
+                "compare_winner": (cmp_report or {}).get("winner", ""),
+                "wall_elapsed_sec": wall_s, "step_timings": timings, "status": res.status,
+            })
+            return res
 
         final_prompt = str(plan_data.get("final_image_prompt") or clean_prompt).strip()
         final_prompt = self._apply_handedness_precheck(
@@ -1679,12 +2188,15 @@ class ImageHarnessEngine:
             enable_compare=req.enable_v0_v1_compare,
             max_refinements=req.max_refinements, timings=timings,
             image_model=resolved_img_model,
+            budget=single_budget, is_primary=True,
+            edit_v0_enabled_providers=req.edit_v0_enabled_providers,
         )
         final_path = job_dir / "final.png"
         shutil.copy2(img_path, final_path)
 
         matched_tpls = [t["id"] for t in (activation.get("domain_payload") or {}).get("matched_templates") or []]
-        return HarnessResult(
+        wall_s = round(time.perf_counter() - job_t0, 2)
+        res = HarnessResult(
             job_id=job_id, job_dir=job_dir, final_image_path=final_path,
             status="PASS_AFTER_EDIT" if sel_ver == "v1" else "PASS",
             category=domain, render_track=activation.get("prompt_reinforcement_mode", ""),
@@ -1694,5 +2206,247 @@ class ImageHarnessEngine:
             selected_version=sel_ver, image_model_used=effective_img_model, style_profile_id=profile_id,
             color_rule_mode=activation.get("color_policy", ""),
             color_palette_id=",".join(p["palette_id"] for p in (activation.get("selected_palettes") or [])) or profile_id,
-            total_elapsed_sec=round(sum(timings.values()), 2), step_timings=timings,
+            total_elapsed_sec=wall_s, step_timings=timings,
+        )
+        write_resume_manifest(job_dir, {
+            "job_id": job_id, "render_track": "image_only", "domain": domain,
+            "aspect_ratio": aspect_ratio, "resolution": req.resolution, "image_channel": req.image_channel,
+            "image_model_used": effective_img_model, "style_profile_id": profile_id,
+            "color_policy": activation.get("color_policy", ""), "original_prompt": clean_prompt,
+            "request": {
+                "kind": "edit" if req.mode == "edit" else "generate", "mode": req.mode,
+                "category_hint": req.category_hint, "editable_poster": False, "output_gif": False,
+                "aspect_ratio": aspect_ratio, "resolution": req.resolution, "style_hint": effective_style_hint,
+                "image_channel": req.image_channel,
+            },
+            "files": {"final_image_file": final_path.name, "ref_files": [p.name for p in clean_refs]},
+        })
+        await self._emit_metrics({
+            "mode": req.mode, "domain": domain, "style_profile_id": profile_id,
+            "color_policy": activation.get("color_policy", ""),
+            "compare_winner": (cmp_report or {}).get("winner", ""),
+            "wall_elapsed_sec": wall_s, "step_timings": timings, "status": res.status,
+        })
+        return res
+
+    async def run_followup_edit_text(
+        self,
+        *,
+        job_dir_name: str,
+        instruction: str,
+        is_admin: bool = False,
+    ) -> HarnessResult:
+        """A1 续改改字（0 生图调用）：非管理员统一走纯文本安全复核（fail-closed），新副本落盘至新 job_dir。"""
+        job_t0 = time.perf_counter()
+        loaded = load_resume_manifest(self.jobs_root, job_dir_name)
+        if loaded is None:
+            raise FileNotFoundError("上一作品已过期清理，请重新生成。")
+        old_dir, manifest = loaded
+        render_track = str(manifest.get("render_track") or "")
+        if render_track not in ("editable_poster_pptx", "editable_pptx"):
+            raise ValueError("纯改字不重画仅支持可编辑海报/PPT，如需改图请发「改图 ...」或「再来一张」。")
+
+        spec = manifest.get("spec") if isinstance(manifest.get("spec"), dict) else {}
+        det_patch = parse_deterministic_text_edits(instruction, render_track)
+        if det_patch is not None and is_admin:
+            patch = det_patch
+        else:
+            sys_p, usr_p = build_followup_safety_and_patch_prompt(
+                render_track, spec, instruction, deterministic_only=(det_patch is not None)
+            )
+            res = await self.client.generate_json(
+                system_prompt=sys_p,
+                user_prompt=usr_p,
+                temperature=0.1,
+                thinking_level="low",
+                timeout_sec=30.0,
+                allow_retry=False,
+            )
+            data = res.data if isinstance(res.data, dict) else {}
+            # fail-closed：必须显式返回 safety_blocked is False
+            if data.get("safety_blocked") is not False:
+                return HarnessResult(
+                    job_id=f"job_{int(time.time())}_{uuid.uuid4().hex[:6]}",
+                    job_dir=old_dir,
+                    final_image_path=None,
+                    status="SAFETY_BLOCKED",
+                    category="poster" if render_track == "editable_poster_pptx" else "ppt",
+                    render_track=render_track,
+                    template_id=str(manifest.get("style_profile_id") or render_track),
+                    aspect_ratio=str(manifest.get("aspect_ratio") or "3:4"),
+                    resolution=str(manifest.get("resolution") or "1K"),
+                    spec=spec,
+                    total_elapsed_sec=round(time.perf_counter() - job_t0, 2),
+                    user_notice=str(data.get("safety_reason") or "修改内容未通过安全复核，已拦截未生成。"),
+                )
+            raw_patch = data.get("patch")
+            patch = det_patch if det_patch is not None else raw_patch
+
+        if not has_effective_text_patch(patch, render_track, spec):
+            raise ValueError(
+                "未能从指令中解析出有效的文字修改字段（示例：改字 标题=新标题 副标题=新副标题；多页PPT可写 改字 P2 标题=新标题）。"
+            )
+        new_spec = apply_text_patch(spec, render_track, patch)
+        return await self._repack_followup_pptx(
+            old_dir=old_dir,
+            manifest=manifest,
+            new_spec=new_spec,
+            new_palette_roles=manifest.get("palette_roles") or resolve_palette_roles(None),
+            color_policy=str(manifest.get("color_policy") or ""),
+            notice="",
+            job_t0=job_t0,
+        )
+
+    async def run_followup_recolor(
+        self,
+        *,
+        job_dir_name: str,
+        color_query: str,
+    ) -> HarnessResult:
+        """A1 续改换色（0 生图调用）：纯本地映射新配色并置用户显式色策略，底图不变。"""
+        job_t0 = time.perf_counter()
+        loaded = load_resume_manifest(self.jobs_root, job_dir_name)
+        if loaded is None:
+            raise FileNotFoundError("上一作品已过期清理，请重新生成。")
+        old_dir, manifest = loaded
+        render_track = str(manifest.get("render_track") or "")
+        if render_track not in ("editable_poster_pptx", "editable_pptx"):
+            raise ValueError("纯换色不重画仅支持可编辑海报/PPT。")
+
+        matched, label = self.kb_router.resolve_palette_by_name(color_query)
+        if not matched:
+            raise ValueError(f"未找到与「{color_query}」匹配的色系或色板（可尝试：暖金/黑金/深蓝/青绿/莫兰迪/活力橙/吉卜力/和田三造）。")
+        if "title_hex" in matched and "accent_hex" in matched:
+            new_roles = resolve_palette_roles(None, style_profile_roles=matched)
+        else:
+            new_roles = resolve_palette_roles([matched])
+
+        return await self._repack_followup_pptx(
+            old_dir=old_dir,
+            manifest=manifest,
+            new_spec=manifest.get("spec") if isinstance(manifest.get("spec"), dict) else {},
+            new_palette_roles=new_roles,
+            color_policy="user_explicit_color_or_lighting_wins",
+            notice=f"已切换为「{label}」配色（底图不变，只换文字和色块的颜色）。",
+            job_t0=job_t0,
+        )
+
+    async def _repack_followup_pptx(
+        self,
+        *,
+        old_dir: Path,
+        manifest: dict[str, Any],
+        new_spec: dict[str, Any],
+        new_palette_roles: dict[str, str],
+        color_policy: str,
+        notice: str,
+        job_t0: float,
+    ) -> HarnessResult:
+        new_job_id = f"job_{int(time.time())}_{uuid.uuid4().hex[:6]}"
+        new_dir = self.jobs_root / new_job_id
+        new_dir.mkdir(parents=True, exist_ok=True)
+        render_track = str(manifest.get("render_track") or "")
+        aspect_ratio = str(manifest.get("aspect_ratio") or ("16:9" if render_track == "editable_pptx" else "3:4"))
+        layout_params = manifest.get("layout_params") if isinstance(manifest.get("layout_params"), dict) else {}
+
+        # P2-6：延续并复制原参考图，防止“带参考图生成可编辑海报 -> 改字 -> 再来一张”静默退化为纯文生图
+        old_files = manifest.get("files") if isinstance(manifest.get("files"), dict) else {}
+        new_ref_files: list[str] = []
+        raw_old_refs = old_files.get("ref_files")
+        if isinstance(raw_old_refs, list):
+            for r_name in raw_old_refs:
+                r_str = str(r_name or "").strip()
+                if not r_str:
+                    continue
+                p_ref = resolve_manifest_file(old_dir, {"files": {"r": r_str}}, "r")
+                if p_ref is not None:
+                    shutil.copy2(p_ref, new_dir / p_ref.name)
+                    new_ref_files.append(p_ref.name)
+                else:
+                    new_ref_files.append(r_str)
+
+        if render_track == "editable_poster_pptx":
+            old_bg = resolve_manifest_file(old_dir, manifest, "bg_file")
+            if old_bg is None:
+                raise FileNotFoundError("上一作品底图已过期清理，请重新生成。")
+            new_bg = new_dir / old_bg.name
+            shutil.copy2(old_bg, new_bg)
+            fname = _safe_filename(f"{new_spec.get('title') or '海报'}-可编辑海报", ".pptx")
+            pptx_path = new_dir / fname
+            await asyncio.to_thread(
+                build_editable_poster_pptx,
+                pptx_path,
+                bg_image_path=new_bg,
+                spec=new_spec,
+                aspect_ratio=aspect_ratio,
+                palette_roles=new_palette_roles,
+                layout_params=layout_params or None,
+                color_policy=color_policy,
+            )
+            new_files: dict[str, Any] = {"bg_file": new_bg.name}
+            if new_ref_files:
+                new_files["ref_files"] = new_ref_files
+            new_manifest = dict(manifest)
+            new_manifest.update({
+                "job_id": new_job_id, "spec": new_spec, "palette_roles": new_palette_roles,
+                "color_policy": color_policy, "files": new_files,
+            })
+            write_resume_manifest(new_dir, new_manifest)
+            return HarnessResult(
+                job_id=new_job_id, job_dir=new_dir, final_image_path=new_bg,
+                final_pptx_path=pptx_path, final_pptx_name=fname,
+                status="PASS", category="poster", render_track=render_track,
+                template_id=str(manifest.get("style_profile_id") or render_track),
+                aspect_ratio=aspect_ratio, resolution=str(manifest.get("resolution") or "1K"),
+                spec=new_spec, selected_version="followup",
+                total_elapsed_sec=round(time.perf_counter() - job_t0, 2),
+                user_notice=notice,
+            )
+
+        # editable_pptx
+        old_cov = resolve_manifest_file(old_dir, manifest, "cover_file")
+        if old_cov is None:
+            raise FileNotFoundError("上一作品封面图已过期清理，请重新生成。")
+        new_cov = new_dir / old_cov.name
+        shutil.copy2(old_cov, new_cov)
+        slide_visuals: dict[str, Path] = {}
+        new_asset_files: dict[str, str] = {}
+        old_files = manifest.get("files") if isinstance(manifest.get("files"), dict) else {}
+        for aid, rel_n in (old_files.get("asset_files") or {}).items():
+            p_a = resolve_manifest_file(old_dir, {"files": {"a": rel_n}}, "a")
+            if p_a is not None:
+                dst_a = new_dir / p_a.name
+                shutil.copy2(p_a, dst_a)
+                slide_visuals[str(aid)] = dst_a
+                new_asset_files[str(aid)] = dst_a.name
+        fname = _safe_filename(str(new_spec.get("deck_title") or "可编辑演示文稿"), ".pptx")
+        pptx_path = new_dir / fname
+        await asyncio.to_thread(
+            build_editable_deck_pptx,
+            pptx_path,
+            cover_bg_path=new_cov,
+            deck_spec=new_spec,
+            palette_roles=new_palette_roles,
+            layout_params=layout_params or None,
+            slide_visuals=slide_visuals,
+            cover_is_fallback=bool(manifest.get("is_cover_fallback", False)),
+        )
+        new_deck_files: dict[str, Any] = {"cover_file": new_cov.name, "asset_files": new_asset_files}
+        if new_ref_files:
+            new_deck_files["ref_files"] = new_ref_files
+        new_manifest = dict(manifest)
+        new_manifest.update({
+            "job_id": new_job_id, "spec": new_spec, "palette_roles": new_palette_roles,
+            "color_policy": color_policy, "files": new_deck_files,
+        })
+        write_resume_manifest(new_dir, new_manifest)
+        return HarnessResult(
+            job_id=new_job_id, job_dir=new_dir, final_image_path=new_cov,
+            final_pptx_path=pptx_path, final_pptx_name=fname,
+            status="PPT_DONE", category="ppt", render_track=render_track,
+            template_id=str(manifest.get("style_profile_id") or render_track),
+            aspect_ratio="16:9", resolution=str(manifest.get("resolution") or "1K"),
+            spec=new_spec, selected_version="followup",
+            total_elapsed_sec=round(time.perf_counter() - job_t0, 2),
+            user_notice=notice,
         )

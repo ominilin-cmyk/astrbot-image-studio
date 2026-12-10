@@ -1,4 +1,4 @@
-"""AstrBot Image Studio（精画工坊 v2.4.1）插件主入口。
+"""AstrBot Image Studio（精画工坊 v3.0.0）插件主入口。
 
 特点：
 - 轻量免本地模型：不依赖本地显卡、Docker 或 ComfyUI，零侵入现有聊天、人格或其他生图插件；
@@ -17,6 +17,7 @@ import asyncio
 import re
 import shutil
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -35,8 +36,15 @@ from .delivery import (
     send_final_image,
     send_text,
 )
-from .harness import HarnessRequest, ImageHarnessEngine
-from .intent import ParsedIntent, parse_intent, parse_ppt_command_rest
+from .followup import (
+    load_resume_manifest,
+    parse_deterministic_text_edits,
+    rebuild_parsed_intent_from_manifest,
+    resolve_manifest_ref_files,
+)
+from .harness import HarnessRequest, ImageHarnessEngine, _clamp_visual_ppt_deck_retries
+from .intent import ParsedIntent, parse_followup_intent, parse_intent, parse_ppt_command_rest
+from .metrics import MetricsLogger
 from .policy import PolicyConfig, PolicyDenied, SharedPolicyStore
 from .providers import (
     ProviderAPIError,
@@ -276,6 +284,8 @@ class ImageHarnessFilter(filter.CustomFilter):
 
         parsed = parse_intent(event.get_message_str())
         if parsed is None:
+            parsed = parse_followup_intent(event.get_message_str())
+        if parsed is None:
             return False
 
         event.set_extra("image_harness_intent", parsed)
@@ -286,7 +296,7 @@ class ImageHarnessFilter(filter.CustomFilter):
     PLUGIN_NAME,
     "ominilin-cmyk",
     "面向不想部署本地模型用户的轻量 AstrBot 云端视觉插件（10 仓视觉知识库、按需空间光学核对与手性硬算、局部放大复检、可编辑海报/PPTX、OpenRouter 2.5/2.6 双通道与双引擎 GIF、多厂商 API 自由混搭）",
-    "2.4.1",
+    "3.0.0",
     PLUGIN_REPO,
 )
 class ImageHarnessPlugin(Star):
@@ -304,6 +314,13 @@ class ImageHarnessPlugin(Star):
     def _allowed_platforms(self) -> set[str]:
         raw = self.cfg.get("allowed_platforms") or []
         return {str(x).strip() for x in raw if str(x).strip()}
+
+    @staticmethod
+    def _safe_int(val: Any, default: int) -> int:
+        try:
+            return int(val)
+        except (TypeError, ValueError):
+            return default
 
     def _str_list(self, key: str) -> tuple[str, ...]:
         raw = self.cfg.get(key)
@@ -341,7 +358,7 @@ class ImageHarnessPlugin(Star):
             "image_provider", "image_api_base", "image_api_key", "image_env_file_path",
             "image_model", "image_model_25", "image_model_26", "image_quality", "image_proxy", "codex_path", "codex_home",
             "gif_provider", "gif_api_base", "gif_api_key", "gif_env_file_path", "gif_model", "gif_proxy",
-            "api_key", "api_base", "env_file_path", "proxy",
+            "api_key", "api_base", "env_file_path", "proxy", "enable_metrics_log", "followup_ttl_sec",
         )
         return (*(str(self.cfg.get(k) or "").strip() for k in keys), str(self._resolve_jobs_root()))
 
@@ -356,6 +373,11 @@ class ImageHarnessPlugin(Star):
             self._engine = ImageHarnessEngine(
                 client=client,
                 jobs_root=self._resolve_jobs_root(),
+                metrics_logger=MetricsLogger(
+                    self._data_dir,
+                    enabled=bool(self.cfg.get("enable_metrics_log", True)),
+                ),
+                followup_ttl_sec=int(self.cfg.get("followup_ttl_sec", 1800)),
             )
             self._engine_sig = sig
         return self._engine
@@ -373,12 +395,30 @@ class ImageHarnessPlugin(Star):
         if parsed is None:
             return
 
-        event.stop_event()
         user_id = str(event.get_sender_id() or "")
         group_id = str(event.get_group_id() or "")
         is_admin = bool(getattr(event, "is_admin", lambda: False)())
         policy_cfg = self._policy_config()
         effective_admin = is_admin or bool(user_id and user_id in policy_cfg.admin_user_ids)
+        scope_key = f"{platform}:{group_id or 'dm'}:{user_id}"
+
+        # P1-A：对续改类口令在 stop_event() 之前先做无副作用权限与上一单预检；无权限/无记录/已过期直接放行给日常聊天
+        followup_last_job: dict[str, Any] | None = None
+        if parsed.kind == "followup":
+            try:
+                self.policy_store.check_permission(
+                    policy_cfg,
+                    is_admin=effective_admin,
+                    user_id=user_id,
+                    group_id=group_id,
+                )
+            except PolicyDenied:
+                return
+            followup_last_job = await asyncio.to_thread(self.policy_store.get_last_job, scope_key)
+            if followup_last_job is None:
+                return
+
+        event.stop_event()
 
         try:
             self.policy_store.check_permission(
@@ -390,6 +430,101 @@ class ImageHarnessPlugin(Star):
         except PolicyDenied as exc:
             await send_text(event, str(exc))
             return
+
+        # A1 续改分支处理
+        followup_staged_refs: list[Path] = []
+        if parsed.kind == "followup":
+            assert followup_last_job is not None
+            action = parsed.followup_action or ""
+            if action in ("edit_text", "recolor"):
+                lock_tok: str | None = None
+                text_quota_day: str | None = None
+                f_res = None
+                try:
+                    await asyncio.to_thread(
+                        self.policy_store.check_and_touch_followup_cooldown,
+                        platform=platform, user_id=user_id, is_admin=effective_admin,
+                    )
+                    lock_tok = self.policy_store.acquire_followup_lock(scope_key)
+                    engine = self._get_engine()
+                    if action == "edit_text":
+                        needs_vlm = (not effective_admin) or (
+                            parse_deterministic_text_edits(parsed.prompt, followup_last_job.get("render_track", "")) is None
+                        )
+                        if needs_vlm and not effective_admin:
+                            text_quota_day = await asyncio.to_thread(
+                                self.policy_store.reserve_followup_text_quota,
+                                platform=platform, user_id=user_id, is_admin=effective_admin,
+                            )
+                        f_res = await engine.run_followup_edit_text(
+                            job_dir_name=followup_last_job["job_dir_name"],
+                            instruction=parsed.prompt,
+                            is_admin=effective_admin,
+                        )
+                    else:
+                        f_res = await engine.run_followup_recolor(
+                            job_dir_name=followup_last_job["job_dir_name"],
+                            color_query=parsed.prompt,
+                        )
+                    if f_res.status == "SAFETY_BLOCKED" or f_res.final_pptx_path is None:
+                        await send_text(event, f_res.user_notice or "续改内容未通过安全复核，已拦截。")
+                        return
+                    await send_final_file(
+                        event, f_res.final_pptx_path, platform=platform,
+                        file_name=f_res.final_pptx_name or f_res.final_pptx_path.name,
+                    )
+                    if f_res.user_notice:
+                        await send_text(event, f_res.user_notice)
+                    await asyncio.to_thread(
+                        self.policy_store.record_last_job,
+                        scope_key=scope_key, job_id=f_res.job_id, job_dir_name=f_res.job_dir.name,
+                        render_track=f_res.render_track,
+                        ttl_sec=self._safe_int(self.cfg.get("followup_ttl_sec", 1800), 1800),
+                    )
+                except DeliveryUnconfirmedError as exc:
+                    logger.warning("[精画工坊] 续改成品投递未确认，禁止退费并推进指针：%s", exc)
+                    if f_res is not None:
+                        try:
+                            await asyncio.to_thread(
+                                self.policy_store.record_last_job,
+                                scope_key=scope_key, job_id=f_res.job_id, job_dir_name=f_res.job_dir.name,
+                                render_track=f_res.render_track,
+                                ttl_sec=self._safe_int(self.cfg.get("followup_ttl_sec", 1800), 1800),
+                            )
+                        except Exception:
+                            pass
+                except (PolicyDenied, FileNotFoundError, ValueError) as exc:
+                    if text_quota_day:
+                        await asyncio.to_thread(
+                            self.policy_store.refund_followup_text_quota,
+                            platform=platform, user_id=user_id, day=text_quota_day,
+                        )
+                    await send_text(event, str(exc))
+                except Exception as exc:
+                    if text_quota_day:
+                        await asyncio.to_thread(
+                            self.policy_store.refund_followup_text_quota,
+                            platform=platform, user_id=user_id, day=text_quota_day,
+                        )
+                    logger.warning("[精画工坊] 续改异常：%s", type(exc).__name__, exc_info=True)
+                    await send_text(event, "续改处理失败，本次未扣除生图次数，请稍后再试。")
+                finally:
+                    if lock_tok:
+                        self.policy_store.release_followup_lock(scope_key, lock_tok)
+                return
+
+            # regen（再来一张 / 续改 重画）：从 manifest 重建 ParsedIntent 走同一主路径
+            loaded_mf = load_resume_manifest(self._resolve_jobs_root(), followup_last_job["job_dir_name"])
+            if loaded_mf is None:
+                await send_text(event, "上一作品已过期清理，无法直接再来一张，请重新发送完整生图指令。")
+                return
+            old_jdir, manifest = loaded_mf
+            old_refs, missing_refs = resolve_manifest_ref_files(old_jdir, manifest)
+            if missing_refs:
+                await send_text(event, "上一作品的原参考图已过期缺失，为避免退化为纯文生图已取消重画，请重新发图改图。")
+                return
+            followup_staged_refs = old_refs
+            parsed = rebuild_parsed_intent_from_manifest(manifest, tweak=parsed.prompt)
 
         if parsed.kind == "help":
             custom_help = str(self.cfg.get("help_text") or "").strip()
@@ -411,6 +546,7 @@ class ImageHarnessPlugin(Star):
 
         staging_dir = Path(tempfile.mkdtemp(prefix="image_studio_stage_"))
         lease_id: str | None = None
+        last_result: Any = None
         try:
             chain = event.get_messages()
             is_wechat = platform in {"wechat_native", "weixin_oc"}
@@ -423,7 +559,28 @@ class ImageHarnessPlugin(Star):
                 await send_text(event, notice)
                 return
 
-            refs = await extract_reference_images(chain, work_dir=staging_dir) if parsed.kind in {"generate", "edit"} else []
+            if parsed.kind in {"generate", "edit"}:
+                try:
+                    await asyncio.to_thread(
+                        self.policy_store.preflight_check,
+                        policy_cfg,
+                        platform=platform,
+                        user_id=user_id,
+                        group_id=group_id,
+                        is_admin=effective_admin,
+                    )
+                except PolicyDenied as exc:
+                    await send_text(event, str(exc))
+                    return
+
+            if followup_staged_refs:
+                refs = []
+                for idx_r, src_r in enumerate(followup_staged_refs):
+                    dst_r = staging_dir / f"followup_ref_{idx_r + 1}{src_r.suffix or '.png'}"
+                    shutil.copy2(src_r, dst_r)
+                    refs.append(dst_r)
+            else:
+                refs = await extract_reference_images(chain, work_dir=staging_dir) if parsed.kind in {"generate", "edit"} else []
             if parsed.kind == "edit" and not refs:
                 notice = (
                     "改图需要参考原图：微信请先发出图片（或找到聊天里已有的图），再长按/右键「引用」那张图片并回复「改图 ...」（群聊记得 @机器人）。"
@@ -466,6 +623,7 @@ class ImageHarnessPlugin(Star):
             else:
                 await send_ack(event, self._str_list("ack_lines"))
 
+            run_timeout = max(dynamic_ttl - 30, 60)
             req = HarnessRequest(
                 prompt=parsed.prompt,
                 mode="ppt" if parsed.kind == "ppt" else ("edit" if parsed.kind == "edit" else "generate"),
@@ -483,9 +641,14 @@ class ImageHarnessPlugin(Star):
                 max_refinements=int(self.cfg.get("max_refinements", 1)),
                 style_hint=parsed.style_hint,
                 image_channel=parsed.image_channel,
+                deadline_ts=time.monotonic() + run_timeout,
+                edit_v0_enabled_providers=self._str_list("edit_v0_enabled_providers"),
+                visual_ppt_max_deck_retries=_clamp_visual_ppt_deck_retries(
+                    self.cfg.get("visual_ppt_max_deck_retries", 2)
+                ),
             )
-            run_timeout = max(dynamic_ttl - 30, 60)
             result = await asyncio.wait_for(engine.run(req), timeout=run_timeout)
+            last_result = result
 
             if result.status == "SAFETY_BLOCKED" or (result.final_image_path is None and result.final_pptx_path is None):
                 await asyncio.to_thread(
@@ -527,6 +690,14 @@ class ImageHarnessPlugin(Star):
                 cfg=policy_cfg,
             )
             lease_id = None
+            await asyncio.to_thread(
+                self.policy_store.record_last_job,
+                scope_key=scope_key,
+                job_id=result.job_id,
+                job_dir_name=result.job_dir.name,
+                render_track=result.render_track,
+                ttl_sec=int(self.cfg.get("followup_ttl_sec", 1800)),
+            )
             logger.info(
                 "[精画工坊] 完成 job=%s platform=%s status=%s selected=%s model=%s profile=%s color=%s(%s) elapsed=%.2fs",
                 result.job_id,
@@ -553,6 +724,15 @@ class ImageHarnessPlugin(Star):
                     cfg=policy_cfg,
                 )
                 lease_id = None
+            if last_result is not None and getattr(last_result, "job_dir", None) is not None:
+                await asyncio.to_thread(
+                    self.policy_store.record_last_job,
+                    scope_key=scope_key,
+                    job_id=last_result.job_id,
+                    job_dir_name=last_result.job_dir.name,
+                    render_track=last_result.render_track,
+                    ttl_sec=self._safe_int(self.cfg.get("followup_ttl_sec", 1800), 1800),
+                )
         except asyncio.TimeoutError:
             logger.warning("[精画工坊] 任务执行超过总时限，已中断并释放并发锁")
             if lease_id:
@@ -563,7 +743,7 @@ class ImageHarnessPlugin(Star):
                     platform=platform,
                     user_id=user_id,
                     group_id=group_id,
-                    api_failed=True,
+                    api_failed=False,
                     cfg=policy_cfg,
                 )
                 lease_id = None

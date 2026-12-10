@@ -536,9 +536,11 @@ def _build_editable_poster_pptx_once(
     layout_params: dict[str, Any] | None = None,
     image_max_side: int = 1920,
     image_jpeg_quality: int = 88,
+    color_policy: str = "",
+    enable_layout_probe: bool = True,
 ) -> Path:
-    """生成单页原生可编辑海报 .pptx（主/副标题绝不截断，支持字号缩档与动态增高）。"""
-    roles = palette_roles or resolve_palette_roles(None)
+    """生成单页原生可编辑海报 .pptx（支持 S3 裁切后版面感知探测 + 三档跨端兼容罩层，异常自动回退原固定版式）。"""
+    roles = dict(palette_roles or resolve_palette_roles(None))
     lp = layout_params or {}
     w_in, h_in = POSTER_INCHES.get(aspect_ratio or "3:4", (9.0, 12.0))
 
@@ -550,6 +552,33 @@ def _build_editable_poster_pptx_once(
     fit_bg = _fit_image_to_aspect(bg_image_path, w_in, h_in, max_side=image_max_side, jpeg_quality=image_jpeg_quality)
     slide.shapes.add_picture(str(fit_bg), Inches(0), Inches(0), width=Inches(w_in), height=Inches(h_in))
 
+    # S3：在裁切后的最终底图 fit_bg 上执行 512px 版面感知探测（异常全量回退 v2.4.1 固定顶部卡片）
+    overlay_tier = "card"
+    chosen_preset = "top_header_bottom_footer"
+    probe_title_hex = ""
+    probe_body_hex = ""
+    scrim_rgb = (15, 23, 42)
+    dom_rgb = (128, 128, 128)
+    zone_luma_mean = 128.0
+    if enable_layout_probe:
+        try:
+            from .layout_probe import pick_adaptive_accent, select_poster_preset
+
+            probe_res = select_poster_preset(fit_bg, aspect_ratio or "3:4")
+            chosen_preset = str(probe_res.get("preset") or "top_header_bottom_footer")
+            ov = probe_res.get("overlay") or {}
+            overlay_tier = str(ov.get("tier") or "card")
+            probe_title_hex = str(ov.get("title_hex") or "")
+            probe_body_hex = str(ov.get("body_hex") or "")
+            scrim_rgb = tuple(ov.get("scrim_rgb") or (15, 23, 42))
+            p_zone = str(probe_res.get("primary_zone") or "top")
+            zm = (probe_res.get("metrics") or {}).get(p_zone) or {}
+            dom_rgb = tuple(zm.get("dominant_rgb") or (128, 128, 128))
+            zone_luma_mean = float(zm.get("luma_mean", 128.0))
+        except Exception:
+            overlay_tier = "card"
+            chosen_preset = "top_header_bottom_footer"
+
     margin = float(lp.get("margin_in", 0.65))
     card_alpha = int(lp.get("card_alpha_pct", 89))
     border_w = float(lp.get("border_width_pt", 0.75))
@@ -557,59 +586,122 @@ def _build_editable_poster_pptx_once(
     inner_w = w_in - margin * 2
     txt_w = inner_w - 0.50
 
+    # P1-5：严格隔离实体卡片强调色与底图自适应强调色，防止暗底图把浅色写到白卡上导致对比度退化
+    card_accent_hex = roles["accent_hex"]
+    try:
+        from .layout_probe import hex_to_rgb, wcag_contrast_ratio
+
+        c_bg_rgb = hex_to_rgb(card_bg)
+        c_ac_rgb = hex_to_rgb(card_accent_hex)
+        if c_bg_rgb and c_ac_rgb and wcag_contrast_ratio(c_ac_rgb, c_bg_rgb) < 3.0:
+            card_accent_hex = roles["title_hex"]
+    except Exception:
+        pass
+
+    header_accent_hex = card_accent_hex
+    if enable_layout_probe and overlay_tier in ("direct", "gradient"):
+        try:
+            from .layout_probe import pick_adaptive_accent
+
+            header_accent_hex = pick_adaptive_accent(
+                dom_rgb,
+                zone_luma_mean,
+                roles["accent_hex"],
+                color_policy,
+                bg_rgb_override=scrim_rgb if overlay_tier == "gradient" else None,
+            )
+        except Exception:
+            header_accent_hex = card_accent_hex
+
+    # P2-8：先确定版式盒宽 box_w，再按实际有效文本宽度 eff_txt_w 计算标题/副标题高度，防左/右栏长标题溢出
+    box_x = margin
+    box_w = inner_w
+    box_y = margin
+    scrim_dir = "top"
+    if chosen_preset == "left_panel":
+        box_w = max(4.0, w_in * 0.44 - margin)
+        scrim_dir = "left"
+    elif chosen_preset == "right_panel":
+        box_w = max(4.0, w_in * 0.44 - margin)
+        box_x = w_in - margin - box_w
+        scrim_dir = "right"
+    eff_txt_w = max(2.5, box_w - 0.50)
+
     eyebrow = str(spec.get("eyebrow") or "").strip()
     title = str(spec.get("title") or "海报主标题").strip()
     subtitle = str(spec.get("subtitle") or "").strip()
 
+    is_side_panel = chosen_preset in ("left_panel", "right_panel")
     title_base_pt = 36 if len(title) <= 12 else (30 if len(title) <= 20 else 26)
     title_h = 1.25
-    t_pt, t_over = fit_font_size(title, txt_w, title_h, base_pt=title_base_pt, min_pt=22)
+    t_pt, t_over = fit_font_size(title, eff_txt_w, title_h, base_pt=title_base_pt, min_pt=22)
     if t_over:
-        need_title_h = _estimated_height_pt(title, txt_w, t_pt) / 72.0 + 0.22
-        title_h = min(max(title_h, need_title_h), h_in * 0.22)
+        need_title_h = _estimated_height_pt(title, eff_txt_w, t_pt) / 72.0 + 0.22
+        title_h = min(max(title_h, need_title_h), h_in * (0.30 if is_side_panel else 0.22))
 
     sub_h = 0.72 if subtitle else 0.0
     if subtitle:
-        s_pt, s_over = fit_font_size(subtitle, txt_w, sub_h, base_pt=16, min_pt=12)
+        s_pt, s_over = fit_font_size(subtitle, eff_txt_w, sub_h, base_pt=16, min_pt=12)
         if s_over:
-            need_sub_h = _estimated_height_pt(subtitle, txt_w, s_pt) / 72.0 + 0.16
-            sub_h = min(max(sub_h, need_sub_h), h_in * 0.12)
+            need_sub_h = _estimated_height_pt(subtitle, eff_txt_w, s_pt) / 72.0 + 0.16
+            sub_h = min(max(sub_h, need_sub_h), h_in * (0.16 if is_side_panel else 0.12))
 
     eyebrow_h = 0.44 if eyebrow else 0.0
-    top_box_h = min(max(2.3, 0.42 + eyebrow_h + title_h + sub_h + 0.20), h_in * 0.40)
+    top_box_h = min(max(2.3, 0.42 + eyebrow_h + title_h + sub_h + 0.20), h_in * (0.52 if is_side_panel else 0.40))
 
-    _add_round_rect(
-        slide, margin, margin, inner_w, top_box_h,
-        fill_hex=card_bg, alpha_pct=card_alpha, border_hex=roles["border_hex"], border_pt=border_w, radius=0.04,
-    )
-    accent_bar_w = min(1.8, inner_w * 0.24)
+    if chosen_preset == "bottom_hero_header":
+        cand_y = h_in - margin - 1.95 - top_box_h - 0.20
+        if cand_y > margin:
+            box_y = cand_y
+            scrim_dir = "bottom"
+
+    if overlay_tier == "gradient":
+        try:
+            from .layout_probe import bake_gradient_scrim_png
+
+            scrim_path = out_path.parent / f".scrim_{out_path.stem}_{scrim_dir}.png"
+            bake_gradient_scrim_png(scrim_path, size=(900, 360), base_rgb=scrim_rgb, direction=scrim_dir, max_alpha=195)
+            slide.shapes.add_picture(str(scrim_path), Inches(box_x), Inches(box_y), width=Inches(box_w), height=Inches(top_box_h))
+        except Exception:
+            _add_round_rect(
+                slide, box_x, box_y, box_w, top_box_h,
+                fill_hex=card_bg, alpha_pct=card_alpha, border_hex=roles["border_hex"], border_pt=border_w, radius=0.04,
+            )
+    elif overlay_tier == "card":
+        _add_round_rect(
+            slide, box_x, box_y, box_w, top_box_h,
+            fill_hex=card_bg, alpha_pct=card_alpha, border_hex=roles["border_hex"], border_pt=border_w, radius=0.04,
+        )
+    eff_title_hex = probe_title_hex if (overlay_tier in ("direct", "gradient") and probe_title_hex) else roles["title_hex"]
+    eff_body_hex = probe_body_hex if (overlay_tier in ("direct", "gradient") and probe_body_hex) else roles["body_hex"]
+    accent_bar_w = min(1.8, box_w * 0.24)
     _add_rect(
-        slide, margin + (inner_w - accent_bar_w) / 2, margin + 0.12, accent_bar_w, 0.06,
-        fill_hex=roles["accent_hex"],
+        slide, box_x + (box_w - accent_bar_w) / 2, box_y + 0.12, accent_bar_w, 0.06,
+        fill_hex=header_accent_hex,
     )
 
     warnings: list[str] = []
     notes_overflow: list[str] = []
-    y_cur = margin + 0.24
+    y_cur = box_y + 0.24
     if eyebrow:
         _add_textbox(
-            slide, margin + 0.25, y_cur, txt_w, 0.40, eyebrow,
-            font_size=14, min_font_size=11, bold=True, color_hex=roles["accent_hex"],
+            slide, box_x + 0.25, y_cur, eff_txt_w, 0.40, eyebrow,
+            font_size=14, min_font_size=11, bold=True, color_hex=header_accent_hex,
             align=PP_ALIGN.CENTER, field_label="poster_eyebrow", overflow_warnings=warnings,
         )
         y_cur += eyebrow_h
 
     _add_textbox(
-        slide, margin + 0.25, y_cur, txt_w, title_h, title,
+        slide, box_x + 0.25, y_cur, eff_txt_w, title_h, title,
         font_size=title_base_pt, min_font_size=22, allow_truncate=False, bold=True,
-        color_hex=roles["title_hex"], align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE,
+        color_hex=eff_title_hex, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE,
         field_label="poster_title", overflow_warnings=warnings,
     )
     if subtitle:
         _add_textbox(
-            slide, margin + 0.25, y_cur + title_h + 0.04, txt_w, sub_h, subtitle,
+            slide, box_x + 0.25, y_cur + title_h + 0.04, eff_txt_w, sub_h, subtitle,
             font_size=16, min_font_size=12, allow_truncate=False, bold=False,
-            color_hex=roles["body_hex"], align=PP_ALIGN.CENTER,
+            color_hex=eff_body_hex, align=PP_ALIGN.CENTER,
             field_label="poster_subtitle", overflow_warnings=warnings,
         )
 
@@ -628,7 +720,7 @@ def _build_editable_poster_pptx_once(
         _add_textbox(
             slide, margin + 0.25, cur_y, txt_w, 0.52, " · ".join(highlights),
             font_size=14, min_font_size=11, allow_truncate=True, bold=True,
-            color_hex=roles["accent_hex"], align=PP_ALIGN.CENTER,
+            color_hex=card_accent_hex, align=PP_ALIGN.CENTER,
             field_label="poster_highlights", overflow_notes=notes_overflow,
         )
         cur_y += 0.54
@@ -658,6 +750,8 @@ def build_editable_poster_pptx(
     aspect_ratio: str = "3:4",
     palette_roles: dict[str, str] | None = None,
     layout_params: dict[str, Any] | None = None,
+    color_policy: str = "",
+    enable_layout_probe: bool = True,
 ) -> Path:
     """生成单页原生可编辑海报 .pptx（超 19.5MB 时自动降档重打包）。"""
     for max_side, quality in _PPTX_IMAGE_TIERS:
@@ -670,6 +764,8 @@ def build_editable_poster_pptx(
             layout_params=layout_params,
             image_max_side=max_side,
             image_jpeg_quality=quality,
+            color_policy=color_policy,
+            enable_layout_probe=enable_layout_probe,
         )
         if out_path.stat().st_size <= PPTX_TARGET_MAX_BYTES:
             return out_path
@@ -921,6 +1017,51 @@ def _render_closing_slide(
         )
 
 
+def generate_gradient_fallback_cover(
+    out_path: Path,
+    palette_roles: dict[str, str] | None = None,
+    *,
+    size: tuple[int, int] = (1600, 900),
+) -> Path:
+    """纯 Pillow 生成与配色角色协调的线性渐变 + 极简几何饰线兜底封面（仅用于非安全/非配置类异常）。"""
+    roles = palette_roles or resolve_palette_roles(None)
+    w, h = size
+    c_start = _hex_to_rgb(roles.get("cover_panel_hex") or "#1E293B")
+    c_end = _hex_to_rgb(roles.get("accent_hex") or "#C9A227")
+    # 混入深色调压稳渐变终点，避免过亮刺眼
+    c_mid = (
+        int(c_start[0] * 0.72 + c_end[0] * 0.28),
+        int(c_start[1] * 0.72 + c_end[1] * 0.28),
+        int(c_start[2] * 0.72 + c_end[2] * 0.28),
+    )
+    img = Image.new("RGB", (w, h), c_start)
+    # 构造 1D 水平渐变条再 resize，耗时 < 2ms
+    strip = Image.new("RGB", (w, 1))
+    strip_px = [
+        (
+            int(c_start[0] + (c_mid[0] - c_start[0]) * (x / max(w - 1, 1))),
+            int(c_start[1] + (c_mid[1] - c_start[1]) * (x / max(w - 1, 1))),
+            int(c_start[2] + (c_mid[2] - c_start[2]) * (x / max(w - 1, 1))),
+        )
+        for x in range(w)
+    ]
+    strip.putdata(strip_px)
+    img = strip.resize((w, h), Image.Resampling.BILINEAR)
+
+    from PIL import ImageDraw
+
+    draw = ImageDraw.Draw(img, "RGBA")
+    acc_rgb = _hex_to_rgb(roles.get("accent_hex") or "#C9A227")
+    sec_rgb = _hex_to_rgb(roles.get("secondary_accent_hex") or "#2D5A3D")
+    draw.ellipse((int(w * 0.58), int(-h * 0.18), int(w * 1.08), int(h * 0.78)), fill=(*acc_rgb, 42))
+    draw.ellipse((int(w * 0.68), int(h * 0.42), int(w * 1.12), int(h * 1.18)), fill=(*sec_rgb, 36))
+    draw.rectangle((int(w * 0.56), int(h * 0.16), int(w * 0.92), int(h * 0.165)), fill=(*acc_rgb, 110))
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(out_path, format="PNG")
+    return out_path
+
+
 def _render_slide_by_layout(
     slide: Any,
     sdata: dict[str, Any],
@@ -933,6 +1074,7 @@ def _render_slide_by_layout(
     layout_params: dict[str, Any] | None = None,
     image_max_side: int = 1920,
     image_jpeg_quality: int = 88,
+    cover_is_fallback: bool = False,
 ) -> tuple[list[str], list[str]]:
     lp = layout_params or {}
     margin_x = float(lp.get("margin_in", 0.68))
@@ -942,6 +1084,8 @@ def _render_slide_by_layout(
     use_dark_hero = bool(lp.get("use_dark_hero_card", True))
 
     layout = str(sdata.get("layout") or "bento_grid").strip()
+    if layout == "split_image_text" and cover_is_fallback and not (feature_image_path and feature_image_path.is_file()):
+        layout = "two_column_split" if len(list(sdata.get("items") or [])) <= 2 else "bento_grid"
     title = str(sdata.get("title") or f"第 {slide_idx + 1} 页").strip()
     subtitle = str(sdata.get("subtitle") or "").strip()
     section_tag = str(sdata.get("section_tag") or "").strip()
@@ -1372,6 +1516,7 @@ def _build_editable_deck_pptx_once(
     slide_visuals: dict[str, Path] | None = None,
     image_max_side: int = 1920,
     image_jpeg_quality: int = 88,
+    cover_is_fallback: bool = False,
 ) -> Path:
     """生成多页原生可编辑 PPTX（支持封面大片 + 内页真实配图 + 全内页 footer + 溢出原文进备注）。"""
     _ = content_bg_path  # 保留参数签名向后兼容；v2.2.0 内页改用实体杂志浅底避免白罩糊图
@@ -1405,6 +1550,7 @@ def _build_editable_deck_pptx_once(
             layout_params=layout_params,
             image_max_side=image_max_side,
             image_jpeg_quality=image_jpeg_quality,
+            cover_is_fallback=cover_is_fallback,
         )
         notes_parts: list[str] = []
         raw_notes = str(sdata.get("speaker_notes") or "").strip()
@@ -1430,6 +1576,7 @@ def build_editable_deck_pptx(
     palette_roles: dict[str, str] | None = None,
     layout_params: dict[str, Any] | None = None,
     slide_visuals: dict[str, Path] | None = None,
+    cover_is_fallback: bool = False,
 ) -> Path:
     """生成多页原生可编辑 PPTX（超 19.5MB 时自动降档重打包）。"""
     for max_side, quality in _PPTX_IMAGE_TIERS:
@@ -1443,6 +1590,7 @@ def build_editable_deck_pptx(
             slide_visuals=slide_visuals,
             image_max_side=max_side,
             image_jpeg_quality=quality,
+            cover_is_fallback=cover_is_fallback,
         )
         if out_path.stat().st_size <= PPTX_TARGET_MAX_BYTES:
             return out_path

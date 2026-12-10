@@ -1,4 +1,4 @@
-"""AstrBot Image Studio（精画工坊 v2.4.1）多平台插件回放单测（纯虚构通用样本）。"""
+"""AstrBot Image Studio（精画工坊 v3.0.0）多平台插件回放单测（纯虚构通用样本）。"""
 
 from __future__ import annotations
 
@@ -219,7 +219,7 @@ class TestStudioPluginReplay(unittest.TestCase):
                 self.assertTrue(flt.filter(ev_help, {}))
                 await plugin.handle_image_harness(ev_help)
                 self.assertTrue(ev_help.stopped)
-                self.assertIn("AstrBot Image Studio v2.4", str(ev_help.sent[0].chain[0].text))
+                self.assertIn("AstrBot Image Studio v3.0", str(ev_help.sent[0].chain[0].text))
 
                 plugin_strict = ImageHarnessPlugin(
                     SimpleNamespace(),
@@ -235,7 +235,7 @@ class TestStudioPluginReplay(unittest.TestCase):
                 ev_denied = FakeEvent(platform="qq_official", text="生图帮助", sender_id="stranger", is_admin=False)
                 self.assertTrue(flt.filter(ev_denied, {}))
                 await plugin_strict.handle_image_harness(ev_denied)
-                self.assertNotIn("AstrBot Image Studio v2.4", str(ev_denied.sent[0].chain[0].text))
+                self.assertNotIn("AstrBot Image Studio v3.0", str(ev_denied.sent[0].chain[0].text))
 
                 ev_cfg_err = FakeEvent(platform="qq_official", text="生图 咖啡海报", sender_id="owner_1", is_admin=True)
                 self.assertTrue(flt.filter(ev_cfg_err, {}))
@@ -264,6 +264,64 @@ class TestStudioPluginReplay(unittest.TestCase):
                 file_d = ev_ppt.sent[1].chain[0]
                 self.assertIsInstance(file_d, AstrFile)
                 self.assertEqual(len(Presentation(file_d.file).slides), 4)
+
+                # 3. P2-9：非法字符串 visual_ppt_max_deck_retries 不抛 ValueError
+                plugin.cfg["visual_ppt_max_deck_retries"] = "not-a-number"
+                ev_bad_cfg = FakeEvent(platform="qq_official", text="生图 星海艺术馆特展海报 可编辑", sender_id="extra_admin", is_admin=False)
+                self.assertTrue(flt.filter(ev_bad_cfg, {}))
+                await plugin.handle_image_harness(ev_bad_cfg)
+                self.assertIsInstance(ev_bad_cfg.sent[1].chain[0], AstrFile)
+
+                # 4. P1-6：续改投递触发 DeliveryUnconfirmedError 时不退文本配额、不发失败文案、仍推进 last_job 指针
+                plugin_u = type(plugin)(
+                    context=plugin.context,
+                    config={
+                        "owner_only": False,
+                        "allowed_groups": ["g_u"],
+                        "daily_limit_per_user": 5,
+                        "user_cooldown_sec": 0,
+                        "shared_state_db": str(tmp_path / "u_state.db"),
+                        "jobs_root": str(tmp_path / "u_jobs"),
+                    },
+                )
+                plugin_u._engine = ImageHarnessEngine(client=FakeStudioClient(), jobs_root=tmp_path / "u_jobs")
+                ev_u0 = FakeEvent(platform="qq_official", text="生图 星海艺术馆特展海报 可编辑", sender_id="u_norm", group_id="g_u", is_admin=False)
+                self.assertTrue(flt.filter(ev_u0, {}))
+                await plugin_u.handle_image_harness(ev_u0)
+                scope_u = "qq_official:g_u:u_norm"
+                first_job = plugin_u.policy_store.get_last_job(scope_u)
+                self.assertIsNotNone(first_job)
+                assert first_job is not None
+
+                from astrbot_plugin_image_studio.delivery import DeliveryUnconfirmedError
+                import astrbot_plugin_image_studio.main as main_mod
+
+                orig_send_file = main_mod.send_final_file
+
+                async def _boom_send_file(*a, **kw):
+                    raise DeliveryUnconfirmedError("文件回执超时")
+
+                main_mod.send_final_file = _boom_send_file
+                try:
+                    ev_u_rc = FakeEvent(platform="qq_official", text="换色 暖金", sender_id="u_norm", group_id="g_u", is_admin=False)
+                    self.assertTrue(flt.filter(ev_u_rc, {}))
+                    await plugin_u.handle_image_harness(ev_u_rc)
+                finally:
+                    main_mod.send_final_file = orig_send_file
+
+                # 不应发送“续改处理失败”文案，且指针已推进到新 job_dir
+                sent_texts = [str(m.chain[0].text) for m in ev_u_rc.sent if hasattr(m.chain[0], "text")]
+                self.assertFalse(any("续改处理失败" in t for t in sent_texts))
+                second_job = plugin_u.policy_store.get_last_job(scope_u)
+                self.assertIsNotNone(second_job)
+                assert second_job is not None
+                self.assertNotEqual(second_job["job_dir_name"], first_job["job_dir_name"])
+
+                # 5. 再来一张走主路径正常扣日预算
+                ev_u_regen = FakeEvent(platform="qq_official", text="再来一张", sender_id="u_norm", group_id="g_u", is_admin=False)
+                self.assertTrue(flt.filter(ev_u_regen, {}))
+                await plugin_u.handle_image_harness(ev_u_regen)
+                self.assertTrue(len(ev_u_regen.sent) >= 2)
 
         asyncio.run(_run())
 

@@ -56,7 +56,7 @@ EDITABLE_KEYWORDS = ("可编辑", "能编辑")
 
 @dataclass(frozen=True, slots=True)
 class ParsedIntent:
-    kind: str                       # "help" | "generate" | "edit" | "ppt" | "ppt_help"
+    kind: str                       # "help" | "generate" | "edit" | "ppt" | "ppt_help" | "followup"
     prompt: str = ""
     category_hint: str | None = None
     editable_poster: bool = False
@@ -67,6 +67,7 @@ class ParsedIntent:
     style_hint: str | None = None
     output_gif: bool = False
     image_channel: str | None = None
+    followup_action: str | None = None  # "edit_text" | "recolor" | "regen"
 
 
 def parse_intent(raw_text: str) -> ParsedIntent | None:
@@ -210,3 +211,30 @@ def parse_ppt_command_rest(rest_text: str) -> ParsedIntent | None:
         aspect_ratio="16:9",
         style_hint=style_hint,
     )
+
+
+_FOLLOWUP_REGEN_EXACT_RE = re.compile(r"^/?再来一张$")
+_FOLLOWUP_REGEN_TWEAK_RE = re.compile(r"^/?续改[\s:：]+重画(?=$|[\s:：])(.*)$", re.DOTALL)
+_FOLLOWUP_EDIT_TEXT_RE = re.compile(r"^/?(?:改字|续改)[\s:：]+(.+)$", re.DOTALL)
+_FOLLOWUP_RECOLOR_RE = re.compile(r"^/?换色[\s:：]+(.+)$", re.DOTALL)
+
+
+def parse_followup_intent(raw_text: str) -> ParsedIntent | None:
+    """解析 A1 续改口令（裸发无后续内容直接放行；「再来一张」全句锚定）。"""
+    text = (raw_text or "").strip()
+    if not text:
+        return None
+    if _FOLLOWUP_REGEN_EXACT_RE.fullmatch(text):
+        return ParsedIntent(kind="followup", followup_action="regen", prompt="")
+    m_rt = _FOLLOWUP_REGEN_TWEAK_RE.match(text)
+    if m_rt:
+        return ParsedIntent(kind="followup", followup_action="regen", prompt=m_rt.group(1).strip())
+    m_rc = _FOLLOWUP_RECOLOR_RE.match(text)
+    if m_rc:
+        body = m_rc.group(1).strip()
+        return ParsedIntent(kind="followup", followup_action="recolor", prompt=body) if body else None
+    m_et = _FOLLOWUP_EDIT_TEXT_RE.match(text)
+    if m_et:
+        body = m_et.group(1).strip()
+        return ParsedIntent(kind="followup", followup_action="edit_text", prompt=body) if body else None
+    return None

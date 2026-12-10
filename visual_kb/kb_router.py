@@ -20,16 +20,24 @@ from typing import Any
 
 KB_ROOT = Path(__file__).resolve().parent
 
+POSTER_STRONG_TRIGGERS: tuple[str, ...] = (
+    "海报", "招商", "促销", "封面", "小红书", "信息图", "长图",
+    "banner", "poster", "infographic", "brand",
+    "公告", "邀请函", "招新", "招募", "传单", "宣传单", "展板", "易拉宝",
+    "主视觉", "kv", "菜单", "价目表", "名片", "logo", "包装设计",
+    "电商主图", "详情页", "横幅", "头图", "手账", "知识卡片", "科普图", "flyer", "brochure",
+)
+POSTER_WEAK_TRIGGERS: tuple[str, ...] = (
+    "活动", "宣传", "品牌", "广告", "发布会", "交流会",
+)
+DESIGN_ACTION_VERBS: tuple[str, ...] = (
+    "做一张", "制作一张", "设计", "排版",
+)
+
 DOMAIN_TRIGGERS: dict[str, tuple[str, ...]] = {
     "ppt": ("pptx", "ppt", "幻灯片", "演示文稿", "路演", "deck", "slides", "汇报", "方案书", "演讲"),
     "anime": ("二次元", "动漫", "动画", "漫画", "日系", "立绘", "番剧", "赛璐璐", "厚涂", "anime", "manga", "comic", "chibi"),
-    "poster": (
-        "海报", "招商", "促销", "活动", "宣传", "封面", "小红书", "信息图", "长图",
-        "banner", "poster", "infographic", "brand",
-        "公告", "邀请函", "招新", "招募", "发布会", "交流会", "传单", "展板", "易拉宝",
-        "主视觉", "kv", "广告", "菜单", "价目表", "名片", "logo", "品牌", "包装设计",
-        "电商主图", "详情页", "横幅", "头图", "手账", "知识卡片", "科普图", "flyer", "brochure",
-    ),
+    "poster": POSTER_STRONG_TRIGGERS + POSTER_WEAK_TRIGGERS,
 }
 
 INFOGRAPHIC_MARKERS: tuple[str, ...] = (
@@ -207,22 +215,6 @@ def _select_style_profile(
     if explicit_matched is not None:
         return explicit_matched, {explicit_matched["profile_id"]: 99}, f"explicit_style_hint:{explicit_hint}"
 
-    if domain == "general":
-        return {
-            "activated_modules": [],
-            "matched_templates": [],
-            "qa_checklist": [
-                "主体角色/物体与用户原话一致，造型比例、表情神态与互动关系自然完整",
-                "画面纯视觉呈现：未擅自添加用户未要求的海报标题、副标题、落款、边框或伪文字水印",
-                "构图饱满协调、光影色彩自然贴合题材，无明显肢体/结构/手指/数量穿帮",
-            ],
-            "single_retry_fix_directions": [
-                "若出现用户未要求的海报排版或多余文字：移除所有标题/落款/大面积空白排版区，恢复完整纯视觉画面",
-                "若主体特征、数量或肢体结构有穿帮：明确各主体位置、比例与关键部位数量并保持独立清晰轮廓",
-                "若画面偏素或脱离原意：还原题材本身应有的自然色彩、环境氛围与材质光影",
-            ],
-        }
-
     if domain == "poster":
         submode = "infographic" if is_infographic else "poster"
         pool = [p for p in all_profiles if p["domain"] == "poster" and p.get("submode") == submode]
@@ -258,18 +250,24 @@ def _select_style_profile(
     return chosen, scores, f"keyword_scored({chosen['profile_id']}={max_score})"
 
 
-def _classify_domain(prompt_lower: str) -> str:
-    scores = {
-        d: sum(1 for kw in kws if _match_token(kw, prompt_lower))
-        for d, kws in DOMAIN_TRIGGERS.items()
-    }
-    if scores["ppt"] > 0 and scores["ppt"] >= scores["anime"]:
+def _classify_domain(prompt_lower: str, allowed_domains: set[str] | None = None) -> str:
+    allowed = allowed_domains if allowed_domains is not None else {"ppt", "anime", "poster", "general"}
+    ppt_score = sum(1 for kw in DOMAIN_TRIGGERS["ppt"] if _match_token(kw, prompt_lower))
+    anime_score = sum(1 for kw in DOMAIN_TRIGGERS["anime"] if _match_token(kw, prompt_lower))
+    poster_score = (
+        sum(3 for kw in POSTER_STRONG_TRIGGERS if _match_token(kw, prompt_lower))
+        + sum(1 for kw in POSTER_WEAK_TRIGGERS if _match_token(kw, prompt_lower))
+        + (2 if any(_match_token(v, prompt_lower) for v in DESIGN_ACTION_VERBS) else 0)
+    )
+    if "ppt" in allowed and ppt_score > 0 and ppt_score >= anime_score:
         return "ppt"
-    if scores["anime"] > 0:
+    if "anime" in allowed and anime_score > 0:
         return "anime"
-    if scores["poster"] > 0 or _is_infographic_prompt(prompt_lower):
+    if "poster" in allowed and (poster_score >= 3 or _is_infographic_prompt(prompt_lower)):
         return "poster"
-    return "general"
+    if "general" in allowed:
+        return "general"
+    return next(iter(sorted(allowed)), "general")
 
 
 def _detect_pptx_submode(prompt_lower: str, pptx_mode: str) -> str:
@@ -777,19 +775,21 @@ def match_and_activate(
     pptx_mode: str = "auto",
     domain_override: str | None = None,
     style_hint: str | None = None,
+    allowed_domains: set[str] | None = None,
 ) -> dict[str, Any]:
     """根据用户提示词按需激活对应赛道、风格档案、色板与单次回检闭环契约。"""
     inline_hint, prompt_no_style = extract_explicit_style_hint(prompt)
     effective_hint = (style_hint or "").strip() or inline_hint
     prompt_clean = (prompt_no_style or prompt).strip()
     prompt_lower = prompt_clean.lower()
+    allowed = set(allowed_domains) if allowed_domains is not None else {"poster", "anime", "ppt", "general"}
 
     hint_is_infographic = False
-    if domain_override in ("poster", "anime", "ppt", "general"):
+    if domain_override in ("poster", "anime", "ppt", "general") and domain_override in allowed:
         domain = domain_override
     else:
-        domain = _classify_domain(prompt_lower)
-        if domain == "general" and effective_hint:
+        domain = _classify_domain(prompt_lower, allowed_domains=allowed)
+        if domain == "general" and effective_hint and "poster" in allowed:
             cfg_path = KB_ROOT / "core/style_profiles.json"
             if cfg_path.is_file():
                 cfg = _load_json_cached("core/style_profiles.json")
@@ -841,8 +841,35 @@ def match_and_activate(
     else:
         reinforcement_mode = "structured_brief_enhancement"
 
+    route_confidence = (
+        "explicit"
+        if (domain_override is not None or bool(effective_hint))
+        else ("strong" if domain in ("ppt", "anime", "poster") else "weak")
+    )
+    candidates: dict[str, list[dict[str, Any]]] = {"style_profiles": [], "infographic_layouts": []}
+    if domain == "poster":
+        cfg_p = KB_ROOT / "core/style_profiles.json"
+        if cfg_p.is_file():
+            all_p = (_load_json_cached("core/style_profiles.json").get("profiles") or [])
+            submode = "infographic" if is_infographic else "poster"
+            candidates["style_profiles"] = [
+                {"profile_id": p["profile_id"], "display_name": p.get("display_name", "")}
+                for p in all_p
+                if p.get("domain") == "poster" and p.get("submode") == submode
+            ][:3]
+        if is_infographic:
+            comp_mod = _load_json_cached("domains/poster/compositions_and_qa.json")
+            layouts_raw = comp_mod.get("baoyu_infographic_layouts_21") or []
+            candidates["infographic_layouts"] = [
+                {"id": x.get("id", ""), "summary": str(x.get("summary") or "")[:40]}
+                for x in layouts_raw[:3]
+                if isinstance(x, dict) and x.get("id")
+            ]
+
     return {
         "domain": domain,
+        "route_confidence": route_confidence,
+        "candidates": candidates,
         "has_reference_image": has_reference_image,
         "prompt_reinforcement_mode": reinforcement_mode,
         "color_policy": color_policy,
@@ -865,3 +892,81 @@ def match_and_activate(
             "on_retry_exhausted": qa_core["closed_loop_contract"]["on_retry_exhausted"],
         },
     }
+
+
+_NAMED_COLOR_PRESETS: dict[str, dict[str, str]] = {
+    "暖金": {"bg_hex": "#FAFAFA", "card_hex": "#FFFFFF", "title_hex": "#1A1A1A", "body_hex": "#4A5568", "accent_hex": "#C9A227", "secondary_accent_hex": "#2D5A3D", "border_hex": "#E5E7EB", "cover_panel_hex": "#1C1917", "watermark_hex": "#F3F4F6"},
+    "黑金": {"bg_hex": "#141418", "card_hex": "#1E1E24", "title_hex": "#F8FAFC", "body_hex": "#CBD5E1", "accent_hex": "#D4AF37", "secondary_accent_hex": "#94A3B8", "border_hex": "#334155", "cover_panel_hex": "#0F172A", "watermark_hex": "#1E293B"},
+    "深蓝": {"bg_hex": "#F8FAFC", "card_hex": "#FFFFFF", "title_hex": "#0F172A", "body_hex": "#475569", "accent_hex": "#1D4ED8", "secondary_accent_hex": "#0EA5E9", "border_hex": "#E2E8F0", "cover_panel_hex": "#0F172A", "watermark_hex": "#E2E8F0"},
+    "青绿": {"bg_hex": "#F4FAF7", "card_hex": "#FFFFFF", "title_hex": "#0F2922", "body_hex": "#3B5950", "accent_hex": "#0D9488", "secondary_accent_hex": "#D97706", "border_hex": "#D1FAE5", "cover_panel_hex": "#134E4A", "watermark_hex": "#CCFBF1"},
+    "莫兰迪": {"bg_hex": "#F5F2EE", "card_hex": "#FCFBF9", "title_hex": "#2D2A26", "body_hex": "#5C564E", "accent_hex": "#8C7A6B", "secondary_accent_hex": "#6B7F8C", "border_hex": "#E5DFD7", "cover_panel_hex": "#3B3530", "watermark_hex": "#EBE5DD"},
+    "活力橙": {"bg_hex": "#FFFBF5", "card_hex": "#FFFFFF", "title_hex": "#1C1917", "body_hex": "#57534E", "accent_hex": "#EA580C", "secondary_accent_hex": "#0D9488", "border_hex": "#FED7AA", "cover_panel_hex": "#292524", "watermark_hex": "#FFEDD5"},
+}
+
+
+_PALETTE_QUERY_ALIASES: dict[str, str] = {
+    "吉卜力": "ghibli",
+    "宫崎骏": "ghibli",
+    "和田三造": "sanzo",
+    "复古印刷": "sanzo",
+    "韦斯安德森": "wesanderson",
+    "韦斯·安德森": "wesanderson",
+    "布达佩斯大饭店": "budapest",
+    "大都会": "metbrewer",
+    "莫奈": "monet",
+    "浮世绘": "hokusai",
+    "赛博": "neon",
+    "暗黑": "dark",
+    "冷色": "cool",
+    "暖色": "warm",
+    "极简": "minimal",
+}
+
+
+def resolve_palette_by_name(query: str) -> tuple[dict[str, Any] | None, str]:
+    """公开色板/色系查询接口（供续改换色调用）：返回 `(palette_roles_or_palette_dict, matched_label)`。"""
+    q = (query or "").strip()
+    if not q:
+        return None, ""
+    ql = q.lower()
+    for name, roles in _NAMED_COLOR_PRESETS.items():
+        if name in q:
+            return dict(roles), name
+
+    alias_terms = [en for zh, en in _PALETTE_QUERY_ALIASES.items() if zh in q]
+    if len(ql) < 2 and not alias_terms:
+        return None, ""
+
+    search_terms = list(dict.fromkeys([*alias_terms, *([ql] if len(ql) >= 2 else [])]))
+    # 回退检索内置 palette_index（真实键为 entries）
+    try:
+        idx = _load_json_cached("palettes/palette_index.json")
+        entries = idx.get("entries") if isinstance(idx, dict) else (idx if isinstance(idx, list) else [])
+        if not isinstance(entries, list):
+            return None, ""
+        # 优先精确/短名匹配，再子串匹配
+        best_item: dict[str, Any] | None = None
+        for item in entries:
+            if not isinstance(item, dict):
+                continue
+            pid = str(item.get("palette_id") or "").lower()
+            nm = str(item.get("name") or "").lower()
+            if any(t == pid or t == nm for t in search_terms):
+                best_item = item
+                break
+        if best_item is None:
+            for item in entries:
+                if not isinstance(item, dict):
+                    continue
+                kws = " ".join(str(k) for k in (item.get("keywords") or []))
+                blob = f"{item.get('name', '')} {item.get('source_repo', '')} {item.get('palette_id', '')} {kws}".lower()
+                if any(t in blob for t in search_terms):
+                    best_item = item
+                    break
+        if best_item is not None:
+            mat = _materialize_palette(best_item)
+            if mat:
+                return mat, str(best_item.get("name") or q)
+    except Exception:
+        pass
+    return None, ""

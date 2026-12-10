@@ -109,7 +109,7 @@ class _OpticsStubClient:
         if "双图硬错对比裁判" in sys_p:
             self.compare_sys.append(sys_p)
             img_names = [Path(x).name for x in imgs]
-            if self.compare_prefers_v1 and len(img_names) == 2:
+            if self.compare_prefers_v1 and len(img_names) >= 2:
                 a_err = ["镜中手背拧反"] if "v0" in img_names[0] else []
                 b_err = ["镜中手背拧反"] if "v0" in img_names[1] else []
             else:
@@ -347,7 +347,8 @@ class TestOpticsHarnessIntegration(unittest.TestCase):
                 self.assertTrue(pre_file.is_file())
                 pre_data = json.loads(pre_file.read_text(encoding="utf-8"))
                 self.assertEqual(pre_data["mirrored_hand_geometry"], "右手")
-                self.assertIn("经几何硬算校验", client.image_prompts[0])
+                self.assertIn("经几何硬算校验", pre_data["prompt_constraint_zh"])
+                self.assertIn("手部与倒影视觉细节", client.image_prompts[0])
                 self.assertIn("光滑手背朝向镜头", client.image_prompts[0])
                 for ip in client.image_prompts:
                     self.assertIsNone(HEX_RE.search(ip))

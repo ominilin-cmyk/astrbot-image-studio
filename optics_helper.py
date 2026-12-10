@@ -217,6 +217,12 @@ def compute_mirror_handedness(raw_spec: Any) -> dict[str, Any] | None:
         f"语义上映照现实{real_hand_zh}，三维几何形态为{mir_hand_zh}"
         f"（{mir_vis}，大拇指朝{_dir_zh(t_mir)}，指尖朝{_dir_zh(f_mir)}）。"
     )
+    painter_constraint_zh = (
+        f"手部与倒影视觉细节：现实中位于{screen_side_zh}、{obj_phrase}手表现为"
+        f"{real_vis}，大拇指朝{_dir_zh(t_vec)}，指尖朝{_dir_zh(f_vec)}；"
+        f"{pose_label}中对应的一只手保持在{screen_side_zh}同侧，"
+        f"表现为{mir_vis}，大拇指朝{_dir_zh(t_mir)}，指尖朝{_dir_zh(f_mir)}。"
+    )
 
     return {
         "surface": surf_key,
@@ -233,6 +239,7 @@ def compute_mirror_handedness(raw_spec: Any) -> dict[str, Any] | None:
         "mirrored_thumb_dir_zh": _dir_zh(t_mir),
         "mirrored_visible_side_zh": mir_vis,
         "prompt_constraint_zh": constraint_zh,
+        "painter_constraint_zh": painter_constraint_zh,
     }
 
 
