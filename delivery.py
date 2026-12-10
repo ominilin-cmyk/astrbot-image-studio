@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import random
 import re
 from pathlib import Path
@@ -28,6 +29,10 @@ except ImportError:
 
 QQ_MAX_IMAGE_BYTES = int(9.5 * 1024 * 1024)
 MAX_PPTX_BYTES = 20 * 1024 * 1024
+
+
+class DeliveryUnconfirmedError(RuntimeError):
+    """成图或文件已进入发送阶段但回执未确认，禁止自动重发或退还额度。"""
 
 ACK_LINES = (
     "收到，正在按视觉规范局部激活、绘制并回检成图，请稍候。",
@@ -157,16 +162,21 @@ async def send_text(event, text: str) -> None:
 
 
 async def send_final_image(event, image_path: Path, *, platform: str, caption: str = "") -> Path:
-    ready_path = prepare_image_for_platform(image_path, platform)
+    ready_path = await asyncio.to_thread(prepare_image_for_platform, image_path, platform)
     components = []
     if caption and Plain is not None:
         components.append(Plain(caption))
     if AstrImage is not None:
         components.append(AstrImage.fromFileSystem(str(ready_path)))
-    if MessageChain is not None and components:
-        await event.send(MessageChain(components))
-    else:
-        await event.send(str(ready_path))
+    try:
+        if MessageChain is not None and components:
+            await event.send(MessageChain(components))
+        else:
+            await event.send(str(ready_path))
+    except DeliveryUnconfirmedError:
+        raise
+    except Exception as exc:
+        raise DeliveryUnconfirmedError(f"图片投递未确认: {type(exc).__name__}") from exc
     return ready_path
 
 
@@ -175,15 +185,20 @@ async def send_final_file(event, file_path: Path, *, platform: str, file_name: s
     del platform
     if not file_path.is_file():
         raise FileNotFoundError(f"待发送文件不存在：{file_path}")
-    data = file_path.read_bytes()
+    data = await asyncio.to_thread(file_path.read_bytes)
     if not (0 < len(data) <= MAX_PPTX_BYTES):
         raise ValueError("PPTX 文件体积超出 20MB 发送限制")
     if not data.startswith(b"PK\x03\x04"):
         raise ValueError("无效的 PPTX 文件格式")
 
     safe_name = _sanitize_file_name(file_name or file_path.name)
-    if AstrFile is not None and MessageChain is not None:
-        await event.send(MessageChain([AstrFile(name=safe_name, file=str(file_path))]))
-    else:
-        await event.send(str(file_path))
+    try:
+        if AstrFile is not None and MessageChain is not None:
+            await event.send(MessageChain([AstrFile(name=safe_name, file=str(file_path))]))
+        else:
+            await event.send(str(file_path))
+    except DeliveryUnconfirmedError:
+        raise
+    except Exception as exc:
+        raise DeliveryUnconfirmedError(f"文件投递未确认: {type(exc).__name__}") from exc
     return file_path

@@ -8,16 +8,22 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
+import binascii
 import io
+import ipaddress
 import os
+import socket
 import tempfile
 from pathlib import Path
 from typing import Iterable
-from urllib.parse import unquote, urlparse
+from urllib.parse import unquote, urljoin, urlparse, urlsplit
 
 import aiohttp
 from PIL import Image as PILImage
+
+PILImage.MAX_IMAGE_PIXELS = 40_000_000
 
 try:
     from astrbot.api.message_components import Image as AstrImage
@@ -90,20 +96,82 @@ def _decode_bytes_to_file(raw: bytes, dst: Path) -> Path:
     return dst
 
 
+def _is_blocked_ip(ip_text: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(ip_text)
+    except ValueError:
+        return True
+    return bool(
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+    )
+
+
+async def _validate_public_http_url(url: str) -> None:
+    parts = urlsplit((url or "").strip())
+    scheme = parts.scheme.lower()
+    if scheme not in {"http", "https"} or parts.username or parts.password:
+        raise ReferenceLoadError("参考图链接格式不受支持或包含非法凭据。")
+    host = (parts.hostname or "").rstrip(".").lower()
+    if not host or host in {"localhost", "localhost.localdomain"} or host.endswith(".localhost"):
+        raise ReferenceLoadError("不允许下载内网或受限地址的参考图。")
+    try:
+        port = parts.port or (443 if scheme == "https" else 80)
+    except ValueError as exc:
+        raise ReferenceLoadError("参考图链接端口非法。") from exc
+
+    try:
+        ipaddress.ip_address(host)
+        is_literal_ip = True
+    except ValueError:
+        is_literal_ip = False
+
+    if is_literal_ip:
+        if _is_blocked_ip(host):
+            raise ReferenceLoadError("不允许下载内网或受限地址的参考图。")
+        return
+
+    loop = asyncio.get_running_loop()
+    try:
+        infos = await loop.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise ReferenceLoadError("无法解析参考图链接主机地址。") from exc
+    if not infos:
+        raise ReferenceLoadError("无法解析参考图链接主机地址。")
+    for info in infos:
+        sockaddr = info[4]
+        if sockaddr and _is_blocked_ip(str(sockaddr[0])):
+            raise ReferenceLoadError("不允许下载内网或受限地址的参考图。")
+
+
 async def _download_http_image(url: str, dst: Path) -> Path:
+    current_url = url
     timeout = aiohttp.ClientTimeout(total=15.0)
     async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
-        async with session.get(url) as resp:
-            if resp.status >= 400:
-                raise ReferenceLoadError(f"下载参考图失败（HTTP {resp.status}）。")
-            chunks: list[bytes] = []
-            total = 0
-            async for chunk in resp.content.iter_chunked(65536):
-                total += len(chunk)
-                if total > MAX_DOWNLOAD_BYTES:
-                    raise ReferenceLoadError("参考图体积超过 15MB 限制。")
-                chunks.append(chunk)
-    return _decode_bytes_to_file(b"".join(chunks), dst)
+        for _ in range(4):
+            await _validate_public_http_url(current_url)
+            async with session.get(current_url, allow_redirects=False) as resp:
+                if 300 <= resp.status < 400:
+                    loc = resp.headers.get("Location")
+                    if not loc:
+                        raise ReferenceLoadError(f"下载参考图失败（HTTP {resp.status}）。")
+                    current_url = urljoin(current_url, loc)
+                    continue
+                if resp.status >= 400:
+                    raise ReferenceLoadError(f"下载参考图失败（HTTP {resp.status}）。")
+                chunks: list[bytes] = []
+                total = 0
+                async for chunk in resp.content.iter_chunked(65536):
+                    total += len(chunk)
+                    if total > MAX_DOWNLOAD_BYTES:
+                        raise ReferenceLoadError("参考图体积超过 15MB 限制。")
+                    chunks.append(chunk)
+                return await asyncio.to_thread(_decode_bytes_to_file, b"".join(chunks), dst)
+    raise ReferenceLoadError("参考图链接重定向次数过多。")
 
 
 async def extract_reference_images(chain: Iterable, work_dir: Path | None = None) -> list[Path]:
@@ -128,16 +196,25 @@ async def extract_reference_images(chain: Iterable, work_dir: Path | None = None
 
         if raw_val.startswith("base64://"):
             b64 = raw_val[len("base64://") :].strip()
-            saved.append(_decode_bytes_to_file(base64.b64decode(b64), dst))
+            try:
+                raw_bytes = base64.b64decode(b64, validate=True)
+            except (ValueError, binascii.Error) as exc:
+                raise ReferenceLoadError("参考图 Base64 数据损坏或无效。") from exc
+            saved.append(await asyncio.to_thread(_decode_bytes_to_file, raw_bytes, dst))
             continue
         if raw_val.startswith("data:image/") and ";base64," in raw_val:
             _, _, b64 = raw_val.partition(";base64,")
-            saved.append(_decode_bytes_to_file(base64.b64decode(b64.strip()), dst))
+            try:
+                raw_bytes = base64.b64decode(b64.strip(), validate=True)
+            except (ValueError, binascii.Error) as exc:
+                raise ReferenceLoadError("参考图 Base64 数据损坏或无效。") from exc
+            saved.append(await asyncio.to_thread(_decode_bytes_to_file, raw_bytes, dst))
             continue
 
         local_path = _file_uri_to_path(raw_val)
         if local_path is not None and local_path.is_file():
-            saved.append(_decode_bytes_to_file(local_path.read_bytes(), dst))
+            raw_local = await asyncio.to_thread(local_path.read_bytes)
+            saved.append(await asyncio.to_thread(_decode_bytes_to_file, raw_local, dst))
             continue
 
         if raw_val.startswith(("http://", "https://")):
@@ -150,7 +227,8 @@ async def extract_reference_images(chain: Iterable, work_dir: Path | None = None
                 converted = await converter()
                 conv_path = _file_uri_to_path(str(converted or "").strip())
                 if conv_path is not None and conv_path.is_file():
-                    saved.append(_decode_bytes_to_file(conv_path.read_bytes(), dst))
+                    raw_conv = await asyncio.to_thread(conv_path.read_bytes)
+                    saved.append(await asyncio.to_thread(_decode_bytes_to_file, raw_conv, dst))
                     continue
             except Exception:
                 pass

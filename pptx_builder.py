@@ -23,6 +23,10 @@ from typing import Any
 
 from PIL import Image
 from pptx import Presentation
+
+Image.MAX_IMAGE_PIXELS = 40_000_000
+PPTX_TARGET_MAX_BYTES = int(19.5 * 1024 * 1024)
+_PPTX_IMAGE_TIERS: tuple[tuple[int, int], ...] = ((1920, 88), (1440, 80), (1200, 72))
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
@@ -468,27 +472,44 @@ def _format_item_body(it: Any, *, bullet_prefix: str = "▪ ") -> tuple[str, str
     return tag, desc
 
 
-def _fit_image_to_aspect(src_path: Path, target_w: float, target_h: float) -> Path:
-    """将底图/配图按目标画幅居中 Cover 等比裁切，防止在 PPTX 中直接拉伸变形。"""
+def _fit_image_to_aspect(
+    src_path: Path,
+    target_w: float,
+    target_h: float,
+    *,
+    max_side: int = 1920,
+    jpeg_quality: int = 88,
+) -> Path:
+    """将底图/配图按目标画幅居中 Cover 等比裁切并转存为高清 JPEG，防拉伸且控制 PPTX 体积。"""
     dst_ratio = max(target_w, 0.01) / max(target_h, 0.01)
-    out_path = src_path.with_name(f"{src_path.stem}_fit_{int(round(dst_ratio * 100))}.png")
+    out_path = src_path.with_name(f"{src_path.stem}_fit_{int(round(dst_ratio * 100))}_{max_side}_q{jpeg_quality}.jpg")
     if out_path.is_file():
         return out_path
     with Image.open(src_path) as img:
         iw, ih = img.size
         src_ratio = iw / max(ih, 1)
         if abs(src_ratio - dst_ratio) / dst_ratio <= 0.02:
-            return src_path
-        if src_ratio > dst_ratio:
+            cropped = img.copy()
+        elif src_ratio > dst_ratio:
             new_w = max(1, int(round(ih * dst_ratio)))
             left = max(0, (iw - new_w) // 2)
-            box = (left, 0, left + new_w, ih)
+            cropped = img.crop((left, 0, left + new_w, ih))
         else:
             new_h = max(1, int(round(iw / dst_ratio)))
             top = max(0, (ih - new_h) // 2)
-            box = (0, top, iw, top + new_h)
-        cropped = img.crop(box)
-        cropped.save(out_path, format="PNG")
+            cropped = img.crop((0, top, iw, top + new_h))
+        if max(cropped.size) > max_side:
+            cropped.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+        if cropped.mode in ("RGBA", "LA") or (cropped.mode == "P" and "transparency" in cropped.info):
+            rgba = cropped.convert("RGBA")
+            bg = Image.new("RGB", rgba.size, (255, 255, 255))
+            bg.paste(rgba, mask=rgba.split()[-1])
+            out_img = bg
+        elif cropped.mode != "RGB":
+            out_img = cropped.convert("RGB")
+        else:
+            out_img = cropped
+        out_img.save(out_path, format="JPEG", quality=jpeg_quality, optimize=True)
     return out_path
 
 
@@ -505,7 +526,7 @@ def _extract_chapter_num(section_tag: str, slide_idx: int) -> str:
     return f"{slide_idx:02d}"
 
 
-def build_editable_poster_pptx(
+def _build_editable_poster_pptx_once(
     out_path: Path,
     *,
     bg_image_path: Path,
@@ -513,6 +534,8 @@ def build_editable_poster_pptx(
     aspect_ratio: str = "3:4",
     palette_roles: dict[str, str] | None = None,
     layout_params: dict[str, Any] | None = None,
+    image_max_side: int = 1920,
+    image_jpeg_quality: int = 88,
 ) -> Path:
     """生成单页原生可编辑海报 .pptx（主/副标题绝不截断，支持字号缩档与动态增高）。"""
     roles = palette_roles or resolve_palette_roles(None)
@@ -524,7 +547,7 @@ def build_editable_poster_pptx(
     prs.slide_height = Inches(h_in)
     slide = prs.slides.add_slide(prs.slide_layouts[6])
 
-    fit_bg = _fit_image_to_aspect(bg_image_path, w_in, h_in)
+    fit_bg = _fit_image_to_aspect(bg_image_path, w_in, h_in, max_side=image_max_side, jpeg_quality=image_jpeg_quality)
     slide.shapes.add_picture(str(fit_bg), Inches(0), Inches(0), width=Inches(w_in), height=Inches(h_in))
 
     margin = float(lp.get("margin_in", 0.65))
@@ -624,6 +647,32 @@ def build_editable_poster_pptx(
     out_path.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(out_path))
     _verify_pptx_readable(out_path, expected_slides=1)
+    return out_path
+
+
+def build_editable_poster_pptx(
+    out_path: Path,
+    *,
+    bg_image_path: Path,
+    spec: dict[str, Any],
+    aspect_ratio: str = "3:4",
+    palette_roles: dict[str, str] | None = None,
+    layout_params: dict[str, Any] | None = None,
+) -> Path:
+    """生成单页原生可编辑海报 .pptx（超 19.5MB 时自动降档重打包）。"""
+    for max_side, quality in _PPTX_IMAGE_TIERS:
+        _build_editable_poster_pptx_once(
+            out_path,
+            bg_image_path=bg_image_path,
+            spec=spec,
+            aspect_ratio=aspect_ratio,
+            palette_roles=palette_roles,
+            layout_params=layout_params,
+            image_max_side=max_side,
+            image_jpeg_quality=quality,
+        )
+        if out_path.stat().st_size <= PPTX_TARGET_MAX_BYTES:
+            return out_path
     return out_path
 
 
@@ -882,6 +931,8 @@ def _render_slide_by_layout(
     slide_idx: int,
     total_slides: int,
     layout_params: dict[str, Any] | None = None,
+    image_max_side: int = 1920,
+    image_jpeg_quality: int = 88,
 ) -> tuple[list[str], list[str]]:
     lp = layout_params or {}
     margin_x = float(lp.get("margin_in", 0.68))
@@ -934,7 +985,9 @@ def _render_slide_by_layout(
 
         # 画册装帧式衬底与高清裁切配图
         _add_rect(slide, img_x + 0.10, body_top + 0.10, img_w, body_h - 0.10, fill_hex=roles["watermark_hex"], alpha_pct=85)
-        fit_vis = _fit_image_to_aspect(img_src, img_w, body_h - 0.10)
+        fit_vis = _fit_image_to_aspect(
+            img_src, img_w, body_h - 0.10, max_side=image_max_side, jpeg_quality=image_jpeg_quality
+        )
         slide.shapes.add_picture(str(fit_vis), Inches(img_x), Inches(body_top), width=Inches(img_w), height=Inches(body_h - 0.10))
         _add_rect(slide, img_x, body_top, img_w, 0.065, fill_hex=roles["accent_hex"])
         caption = str(sdata.get("image_caption") or "").strip()
@@ -1308,7 +1361,7 @@ def _render_slide_by_layout(
     return warnings, overflow_notes
 
 
-def build_editable_deck_pptx(
+def _build_editable_deck_pptx_once(
     out_path: Path,
     *,
     cover_bg_path: Path,
@@ -1317,6 +1370,8 @@ def build_editable_deck_pptx(
     palette_roles: dict[str, str] | None = None,
     layout_params: dict[str, Any] | None = None,
     slide_visuals: dict[str, Path] | None = None,
+    image_max_side: int = 1920,
+    image_jpeg_quality: int = 88,
 ) -> Path:
     """生成多页原生可编辑 PPTX（支持封面大片 + 内页真实配图 + 全内页 footer + 溢出原文进备注）。"""
     _ = content_bg_path  # 保留参数签名向后兼容；v2.2.0 内页改用实体杂志浅底避免白罩糊图
@@ -1331,7 +1386,9 @@ def build_editable_deck_pptx(
     total = len(slides_data)
     visuals_map = slide_visuals or {}
 
-    fit_cover_bg = _fit_image_to_aspect(cover_bg_path, 13.333, 7.5)
+    fit_cover_bg = _fit_image_to_aspect(
+        cover_bg_path, 13.333, 7.5, max_side=image_max_side, jpeg_quality=image_jpeg_quality
+    )
 
     for idx, sdata in enumerate(slides_data):
         slide = prs.slides.add_slide(prs.slide_layouts[6])
@@ -1346,6 +1403,8 @@ def build_editable_deck_pptx(
             slide_idx=idx,
             total_slides=total,
             layout_params=layout_params,
+            image_max_side=image_max_side,
+            image_jpeg_quality=image_jpeg_quality,
         )
         notes_parts: list[str] = []
         raw_notes = str(sdata.get("speaker_notes") or "").strip()
@@ -1362,27 +1421,58 @@ def build_editable_deck_pptx(
     return out_path
 
 
+def build_editable_deck_pptx(
+    out_path: Path,
+    *,
+    cover_bg_path: Path,
+    content_bg_path: Path | None = None,
+    deck_spec: dict[str, Any],
+    palette_roles: dict[str, str] | None = None,
+    layout_params: dict[str, Any] | None = None,
+    slide_visuals: dict[str, Path] | None = None,
+) -> Path:
+    """生成多页原生可编辑 PPTX（超 19.5MB 时自动降档重打包）。"""
+    for max_side, quality in _PPTX_IMAGE_TIERS:
+        _build_editable_deck_pptx_once(
+            out_path,
+            cover_bg_path=cover_bg_path,
+            content_bg_path=content_bg_path,
+            deck_spec=deck_spec,
+            palette_roles=palette_roles,
+            layout_params=layout_params,
+            slide_visuals=slide_visuals,
+            image_max_side=max_side,
+            image_jpeg_quality=quality,
+        )
+        if out_path.stat().st_size <= PPTX_TARGET_MAX_BYTES:
+            return out_path
+    return out_path
+
+
 def build_visual_fullbleed_deck_pptx(
     out_path: Path,
     *,
     slide_images: list[Path],
     speaker_notes: list[str] | None = None,
 ) -> Path:
-    """整页视觉大片模式：将每张 16:9 高清图铺满一页打包为 .pptx。"""
+    """整页视觉大片模式：将每张 16:9 高清图铺满一页打包为 .pptx（超 19.5MB 时自动降档重打包）。"""
     if not slide_images:
         raise ValueError("slide_images 不能为空")
-    prs = Presentation()
-    prs.slide_width = Inches(13.333)
-    prs.slide_height = Inches(7.5)
-    for idx, img_path in enumerate(slide_images):
-        slide = prs.slides.add_slide(prs.slide_layouts[6])
-        fit_slide = _fit_image_to_aspect(img_path, 13.333, 7.5)
-        slide.shapes.add_picture(str(fit_slide), Inches(0), Inches(0), width=Inches(13.333), height=Inches(7.5))
-        if speaker_notes and idx < len(speaker_notes) and speaker_notes[idx]:
-            slide.notes_slide.notes_text_frame.text = speaker_notes[idx]
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    prs.save(str(out_path))
-    _verify_pptx_readable(out_path, expected_slides=len(slide_images), require_text=False)
+    for max_side, quality in _PPTX_IMAGE_TIERS:
+        prs = Presentation()
+        prs.slide_width = Inches(13.333)
+        prs.slide_height = Inches(7.5)
+        for idx, img_path in enumerate(slide_images):
+            slide = prs.slides.add_slide(prs.slide_layouts[6])
+            fit_slide = _fit_image_to_aspect(img_path, 13.333, 7.5, max_side=max_side, jpeg_quality=quality)
+            slide.shapes.add_picture(str(fit_slide), Inches(0), Inches(0), width=Inches(13.333), height=Inches(7.5))
+            if speaker_notes and idx < len(speaker_notes) and speaker_notes[idx]:
+                slide.notes_slide.notes_text_frame.text = speaker_notes[idx]
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        prs.save(str(out_path))
+        _verify_pptx_readable(out_path, expected_slides=len(slide_images), require_text=False)
+        if out_path.stat().st_size <= PPTX_TARGET_MAX_BYTES:
+            return out_path
     return out_path
 
 

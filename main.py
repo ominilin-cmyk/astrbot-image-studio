@@ -1,4 +1,4 @@
-"""AstrBot Image Studio（精画工坊 v2.4.0）插件主入口。
+"""AstrBot Image Studio（精画工坊 v2.4.1）插件主入口。
 
 特点：
 - 轻量免本地模型：不依赖本地显卡、Docker 或 ComfyUI，零侵入现有聊天、人格或其他生图插件；
@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 import shutil
 import tempfile
@@ -24,7 +25,16 @@ from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.message_components import At, AtAll, Image as AstrImage, Plain, Reply
 from astrbot.api.star import Context, Star, StarTools, register
 
-from .delivery import GIF_ACK_LINES, HELP_TEXT, PPT_HELP_TEXT, send_ack, send_final_file, send_final_image, send_text
+from .delivery import (
+    DeliveryUnconfirmedError,
+    GIF_ACK_LINES,
+    HELP_TEXT,
+    PPT_HELP_TEXT,
+    send_ack,
+    send_final_file,
+    send_final_image,
+    send_text,
+)
 from .harness import HarnessRequest, ImageHarnessEngine
 from .intent import ParsedIntent, parse_intent, parse_ppt_command_rest
 from .policy import PolicyConfig, PolicyDenied, SharedPolicyStore
@@ -69,6 +79,26 @@ def _resolve_default_data_dir() -> Path:
     return fallback
 
 
+def _will_use_codex_gif_backend(cfg: dict[str, Any]) -> bool:
+    """轻量判断当前配置下的 GIF 任务是否会路由到 Codex 本地沙箱后端。"""
+    gif_p = str(cfg.get("gif_provider") or "auto").strip().lower() or "auto"
+    if gif_p == "codex_subscription":
+        return True
+    if gif_p in {"openrouter_images_26", "openai_images_26"}:
+        return False
+    gif_model = str(cfg.get("gif_model") or "").strip().lower()
+    explicit_native = bool(
+        str(cfg.get("gif_api_base") or "").strip()
+        or str(cfg.get("gif_api_key") or "").strip()
+        or str(cfg.get("gif_env_file_path") or "").strip()
+        or gif_model.startswith(("gpt-image-2.6", "openai/gpt-image-2.6"))
+    )
+    if explicit_native:
+        return False
+    img_p = str(cfg.get("image_provider") or "gemini_native").strip().lower()
+    return img_p == "codex_subscription"
+
+
 def _extract_strict_ppt_body(event: AstrMessageEvent) -> str | None:
     """严格门禁：仅接受「@bot（空格）生成PPT」（大小写均可），其他一律返回 None。"""
     platform = str(event.get_platform_name() or "")
@@ -100,28 +130,38 @@ def _extract_strict_ppt_body(event: AstrMessageEvent) -> str | None:
         return m.group("rest").strip() if m else None
 
     if platform == "qq_official" and is_group:
-        m_prefix = _AT_PPT_PREFIX_RE.match(text)
-        if m_prefix:
-            return m_prefix.group("rest").strip()
         has_real_bot_at = any(
             isinstance(part, At) and str(part.qq) in {self_id, "qq_official"}
             for part in chain
         )
         if has_real_bot_at:
+            m_prefix = _AT_PPT_PREFIX_RE.match(text)
+            if m_prefix:
+                return m_prefix.group("rest").strip()
             m_head = _PPT_HEAD_RE.match(text)
             return m_head.group("rest").strip() if m_head else None
+        if getattr(event, "is_at_or_wake_command", False):
+            m_prefix = _AT_PPT_PREFIX_RE.match(text)
+            return m_prefix.group("rest").strip() if m_prefix else None
         return None
 
-    if is_group and getattr(event, "is_at_or_wake_command", False):
-        m_prefix = _AT_PPT_PREFIX_RE.match(text)
-        if m_prefix:
-            return m_prefix.group("rest").strip()
-        if any(isinstance(part, At) and str(part.qq) == self_id and self_id not in _VIRTUAL_SELF_IDS for part in chain):
+    if is_group:
+        has_real_bot_at = any(
+            isinstance(part, At) and str(part.qq) == self_id and self_id not in _VIRTUAL_SELF_IDS
+            for part in chain
+        )
+        if has_real_bot_at:
+            m_prefix = _AT_PPT_PREFIX_RE.match(text)
+            if m_prefix:
+                return m_prefix.group("rest").strip()
             m_head = _PPT_HEAD_RE.match(text)
             return m_head.group("rest").strip() if m_head else None
+        if getattr(event, "is_at_or_wake_command", False):
+            m_prefix = _AT_PPT_PREFIX_RE.match(text)
+            return m_prefix.group("rest").strip() if m_prefix else None
         return None
 
-    # 私聊及其他平台：必须显式手打「@bot 空格 生成PPT」
+    # 私聊：必须显式手打「@bot 空格 生成PPT」
     m_dm = _AT_PPT_PREFIX_RE.match(text)
     return m_dm.group("rest").strip() if m_dm else None
 
@@ -171,13 +211,14 @@ def _extract_help_intent(event: AstrMessageEvent) -> ParsedIntent | None:
             return ParsedIntent(kind="help") if _AT_HELP_PREFIX_RE.match(raw_body.strip()) else None
         return ParsedIntent(kind="help") if _BARE_HELP_RE.match(text) else None
 
-    if _AT_HELP_PREFIX_RE.match(text):
-        return ParsedIntent(kind="help")
+    allowed_at_ids = {self_id, "qq_official"} if platform == "qq_official" else ({self_id} - _VIRTUAL_SELF_IDS)
     has_group_bot_at = any(
-        isinstance(part, At) and str(part.qq) in {self_id, "qq_official"}
+        isinstance(part, At) and str(part.qq) in allowed_at_ids
         for part in chain
     )
-    if has_group_bot_at and _BARE_HELP_RE.match(text):
+    if has_group_bot_at and (_BARE_HELP_RE.match(text) or _AT_HELP_PREFIX_RE.match(text)):
+        return ParsedIntent(kind="help")
+    if getattr(event, "is_at_or_wake_command", False) and _AT_HELP_PREFIX_RE.match(text):
         return ParsedIntent(kind="help")
     return None
 
@@ -245,7 +286,7 @@ class ImageHarnessFilter(filter.CustomFilter):
     PLUGIN_NAME,
     "ominilin-cmyk",
     "面向不想部署本地模型用户的轻量 AstrBot 云端视觉插件（10 仓视觉知识库、按需空间光学核对与手性硬算、局部放大复检、可编辑海报/PPTX、OpenRouter 2.5/2.6 双通道与双引擎 GIF、多厂商 API 自由混搭）",
-    "2.4.0",
+    "2.4.1",
     PLUGIN_REPO,
 )
 class ImageHarnessPlugin(Star):
@@ -359,9 +400,14 @@ class ImageHarnessPlugin(Star):
             await send_text(event, PPT_HELP_TEXT)
             return
 
-        if parsed.output_gif and not parsed.editable_poster and bool(self.cfg.get("gif_admin_only", True)) and not effective_admin:
-            await send_text(event, "GIF 动图模式当前仅对管理员开放。")
-            return
+        is_codex_gif = parsed.output_gif and not parsed.editable_poster and _will_use_codex_gif_backend(self.cfg)
+        if parsed.output_gif and not parsed.editable_poster and not effective_admin:
+            if is_codex_gif:
+                await send_text(event, "当前 GIF 后端为本地 Codex 沙箱，出于安全考虑强制仅限管理员使用；去掉 gif 可正常生成静态图。")
+                return
+            if bool(self.cfg.get("gif_admin_only", True)):
+                await send_text(event, "GIF 动图模式当前仅对管理员开放。")
+                return
 
         staging_dir = Path(tempfile.mkdtemp(prefix="image_studio_stage_"))
         lease_id: str | None = None
@@ -390,10 +436,15 @@ class ImageHarnessPlugin(Star):
             dynamic_ttl = (
                 1500
                 if parsed.kind == "ppt" and parsed.ppt_mode == "visual_slide_pptx"
-                else (900 if (parsed.kind == "ppt" or (parsed.output_gif and not parsed.editable_poster)) else 600)
+                else (
+                    1080
+                    if is_codex_gif
+                    else (900 if (parsed.kind == "ppt" or (parsed.output_gif and not parsed.editable_poster)) else 600)
+                )
             )
             try:
-                lease_id = self.policy_store.reserve(
+                lease_id = await asyncio.to_thread(
+                    self.policy_store.reserve,
                     policy_cfg,
                     platform=platform,
                     user_id=user_id,
@@ -433,10 +484,12 @@ class ImageHarnessPlugin(Star):
                 style_hint=parsed.style_hint,
                 image_channel=parsed.image_channel,
             )
-            result = await engine.run(req)
+            run_timeout = max(dynamic_ttl - 30, 60)
+            result = await asyncio.wait_for(engine.run(req), timeout=run_timeout)
 
             if result.status == "SAFETY_BLOCKED" or (result.final_image_path is None and result.final_pptx_path is None):
-                self.policy_store.release(
+                await asyncio.to_thread(
+                    self.policy_store.release,
                     lease_id,
                     refund=False,
                     platform=platform,
@@ -463,7 +516,8 @@ class ImageHarnessPlugin(Star):
                 assert result.final_image_path is not None
                 await send_final_image(event, result.final_image_path, platform=platform)
 
-            self.policy_store.release(
+            await asyncio.to_thread(
+                self.policy_store.release,
                 lease_id,
                 refund=False,
                 platform=platform,
@@ -485,12 +539,42 @@ class ImageHarnessPlugin(Star):
                 result.color_palette_id or "-",
                 result.total_elapsed_sec,
             )
+        except DeliveryUnconfirmedError as exc:
+            logger.warning("[精画工坊] 成品投递未确认，禁止自动重发或退费：%s", exc)
+            if lease_id:
+                await asyncio.to_thread(
+                    self.policy_store.release,
+                    lease_id,
+                    refund=False,
+                    platform=platform,
+                    user_id=user_id,
+                    group_id=group_id,
+                    api_failed=False,
+                    cfg=policy_cfg,
+                )
+                lease_id = None
+        except asyncio.TimeoutError:
+            logger.warning("[精画工坊] 任务执行超过总时限，已中断并释放并发锁")
+            if lease_id:
+                await asyncio.to_thread(
+                    self.policy_store.release,
+                    lease_id,
+                    refund=True,
+                    platform=platform,
+                    user_id=user_id,
+                    group_id=group_id,
+                    api_failed=True,
+                    cfg=policy_cfg,
+                )
+                lease_id = None
+            await send_text(event, "本次生成耗时超过上限已自动取消，本次不扣除次数，请稍后再试。")
         except ReferenceLoadError as exc:
             await send_text(event, str(exc))
         except ProviderConfigError as exc:
             logger.warning("[精画工坊] 配置异常：%s", getattr(exc, "log_detail", None) or exc)
             if lease_id:
-                self.policy_store.release(
+                await asyncio.to_thread(
+                    self.policy_store.release,
                     lease_id,
                     refund=True,
                     platform=platform,
@@ -508,23 +592,42 @@ class ImageHarnessPlugin(Star):
                     "生图服务当前配置异常，本次不扣除次数，请联系管理员检查插件设置与后台日志。",
                 )
         except ProviderAPIError as exc:
-            logger.warning("[精画工坊] 上游接口失败：%s", exc)
-            if lease_id:
-                self.policy_store.release(
-                    lease_id,
-                    refund=True,
-                    platform=platform,
-                    user_id=user_id,
-                    group_id=group_id,
-                    api_failed=True,
-                    cfg=policy_cfg,
-                )
-                lease_id = None
-            await send_text(event, "上游生图接口暂时不可用，本次不扣除次数，请稍后再试。")
+            if getattr(exc, "safety_blocked", False):
+                logger.info("[精画工坊] 上游内容安全拦截：%s", exc)
+                if lease_id:
+                    await asyncio.to_thread(
+                        self.policy_store.release,
+                        lease_id,
+                        refund=False,
+                        platform=platform,
+                        user_id=user_id,
+                        group_id=group_id,
+                        api_failed=False,
+                        cfg=policy_cfg,
+                    )
+                    lease_id = None
+                await send_text(event, "本次请求或成图未通过上游内容安全审核，已拦截未发送。")
+            else:
+                logger.warning("[精画工坊] 上游接口失败：%s", exc)
+                counts_circuit = bool(getattr(exc, "counts_for_circuit", True))
+                if lease_id:
+                    await asyncio.to_thread(
+                        self.policy_store.release,
+                        lease_id,
+                        refund=True,
+                        platform=platform,
+                        user_id=user_id,
+                        group_id=group_id,
+                        api_failed=counts_circuit,
+                        cfg=policy_cfg,
+                    )
+                    lease_id = None
+                await send_text(event, "上游生图接口暂时不可用，本次不扣除次数，请稍后再试。")
         except Exception as exc:
             logger.warning("[精画工坊] 内部异常：%s", type(exc).__name__, exc_info=True)
             if lease_id:
-                self.policy_store.release(
+                await asyncio.to_thread(
+                    self.policy_store.release,
                     lease_id,
                     refund=True,
                     platform=platform,
@@ -537,7 +640,8 @@ class ImageHarnessPlugin(Star):
             await send_text(event, "生图流程发生内部异常，本次不扣除次数，请稍后再试。")
         finally:
             if lease_id:
-                self.policy_store.release(
+                await asyncio.to_thread(
+                    self.policy_store.release,
                     lease_id,
                     refund=True,
                     platform=platform,

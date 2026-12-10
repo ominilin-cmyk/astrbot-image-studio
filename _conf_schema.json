@@ -30,7 +30,7 @@
     "default": []
   },
   "allowed_platforms": {
-    "description": "限定生效的平台名称列表（留空表示兼容所有 AstrBot 平台，例如 [\"qq_official\", \"wechat_native\"]）",
+    "description": "限定生效的平台名称列表（留空表示兼容所有 AstrBot 平台，例如 [\"qq_official\", \"weixin_oc\"]）",
     "type": "list",
     "default": []
   },
@@ -103,7 +103,7 @@
     "default": ""
   },
   "gif_provider": {
-    "description": "GIF 动图生成后端：auto（自动：画师为 openrouter_images 时走 OpenRouter 2.6 原生 GIF；配了 openai_images_26 时走 OpenAI 原生 GIF；否则沿用 codex_subscription）/ openrouter_images_26 / openai_images_26 / codex_subscription（⚠️ 个人订阅 CLI 可能触发严厉账户风控，打算使用者后果自负）",
+    "description": "GIF 动图生成后端：auto（自动：画师为 openrouter_images 时走 OpenRouter 2.6 原生 GIF；画师为 openai_images 且模型为 2.6 或已配置 gif_* 时走 OpenAI 原生 GIF；画师本身为 codex_subscription 时沿用 Codex 沙箱；其他画师需显式选择）/ openrouter_images_26 / openai_images_26 / codex_subscription（⚠️ 个人订阅 CLI 可能触发严厉账户风控且强制仅管理员可用，打算使用者后果自负）",
     "type": "string",
     "default": "auto",
     "options": ["auto", "openrouter_images_26", "openai_images_26", "codex_subscription"]

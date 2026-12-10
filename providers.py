@@ -19,17 +19,21 @@ from __future__ import annotations
 import asyncio
 import base64
 import io
+import ipaddress
 import json
 import os
 import re
+import socket
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 import aiohttp
 from PIL import Image
+
+Image.MAX_IMAGE_PIXELS = 40_000_000
 
 from .gemini_client import (
     DEFAULT_API_BASE as GEMINI_DEFAULT_API_BASE,
@@ -277,6 +281,7 @@ def _resolve_api_key(
     provider: str,
     api_base: str,
     fallback_key: str = "",
+    env_file_explicit: bool = False,
 ) -> str:
     if explicit_key and explicit_key.strip():
         return explicit_key.strip()
@@ -284,14 +289,9 @@ def _resolve_api_key(
     official_vars = _official_env_vars(provider, api_base)
     parsed = _parse_key_file(env_file)
 
-    # 仅官方受信任端点才允许从宿主机环境变量自动读取对应厂商的密钥，防止把已有密钥误发给自定义第三方网关
-    for var_name in official_vars:
-        val = os.environ.get(var_name, "").strip()
-        if val:
-            return val
-
-    # 若用户显式指定了该端点的专属密钥文件（env_file），可从该文件内读取对应键
-    if parsed:
+    def _read_from_file() -> str:
+        if not parsed:
+            return ""
         file_keys = (*official_vars, "api_key", "API_KEY") if official_vars else (
             "api_key", "API_KEY", "OPENROUTER_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "DASHSCOPE_API_KEY", "QWEN_API_KEY",
         )
@@ -299,6 +299,24 @@ def _resolve_api_key(
             val = parsed.get(var_name, "").strip()
             if val:
                 return val
+        return ""
+
+    # 若用户显式指定了该端点的专属密钥文件，优先于宿主机环境变量
+    if env_file_explicit:
+        file_val = _read_from_file()
+        if file_val:
+            return file_val
+
+    # 仅官方受信任端点才允许从宿主机环境变量自动读取对应厂商的密钥，防止把已有密钥误发给自定义第三方网关
+    for var_name in official_vars:
+        val = os.environ.get(var_name, "").strip()
+        if val:
+            return val
+
+    if not env_file_explicit:
+        file_val = _read_from_file()
+        if file_val:
+            return file_val
 
     if fallback_key and fallback_key.strip():
         return fallback_key.strip()
@@ -402,7 +420,8 @@ def build_unified_config_from_plugin_cfg(
         raise ProviderConfigError(f"不支持的生图协议 image_provider={image_provider}")
 
     shared_proxy = str(cfg.get("proxy") or "").strip() or None
-    legacy_env_file = str(cfg.get("env_file_path") or "").strip()
+    user_legacy_env_file = str(cfg.get("env_file_path") or "").strip()
+    legacy_env_file = user_legacy_env_file
     if not legacy_env_file and vlm_provider == "gemini_native" and image_provider == "gemini_native":
         legacy_env_file = default_env_path
     legacy_api_key = str(cfg.get("api_key") or "").strip()
@@ -444,6 +463,10 @@ def build_unified_config_from_plugin_cfg(
         env_file=vlm_env_file,
         provider=vlm_provider,
         api_base=vlm_base,
+        env_file_explicit=bool(
+            vlm_explicit_env_file
+            or (vlm_provider == "gemini_native" and user_legacy_env_file and vlm_env_file == user_legacy_env_file)
+        ),
     )
     if not vlm_key:
         if not vlm_is_official:
@@ -509,6 +532,10 @@ def build_unified_config_from_plugin_cfg(
             provider=image_provider,
             api_base=img_base,
             fallback_key=reuse_vlm_key,
+            env_file_explicit=bool(
+                img_explicit_env_file
+                or (image_provider == "gemini_native" and user_legacy_env_file and img_env_file == user_legacy_env_file)
+            ),
         )
         if not img_key:
             if not img_is_official:
@@ -598,6 +625,7 @@ def build_unified_config_from_plugin_cfg(
         provider=gif_protocol_key,
         api_base=gif_base,
         fallback_key=reuse_gif_key,
+        env_file_explicit=bool(gif_explicit_env_file),
     )
     gif_parsed = _parse_key_file(gif_env_file) if gif_env_file else {}
     if not gif_explicit_model and is_openrouter_gif:
@@ -747,8 +775,23 @@ class UnifiedModelClient:
                             raise last_err
                         if resp.status >= 400:
                             err_msg = _redact(raw[:400], secret)
+                            low_raw = raw[:1200].lower()
+                            is_safety = any(
+                                k in low_raw
+                                for k in (
+                                    "content_policy_violation",
+                                    "moderation_blocked",
+                                    "safety_system",
+                                    "datainspectionfailed",
+                                    "prohibited_content",
+                                )
+                            )
                             raise ProviderAPIError(
-                                f"HTTP {resp.status}: {err_msg}", status=resp.status, retryable=False
+                                f"HTTP {resp.status}: {err_msg}",
+                                status=resp.status,
+                                retryable=False,
+                                counts_for_circuit=False,
+                                safety_blocked=is_safety,
                             )
                         return json.loads(raw)
                 except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
@@ -763,15 +806,98 @@ class UnifiedModelClient:
                     raise last_err from exc
         raise last_err or ProviderAPIError("上游接口调用失败")
 
-    async def _download_bytes(self, url: str, *, proxy: str | None, timeout_sec: float = 60.0) -> tuple[bytes, str]:
+    @staticmethod
+    def _is_blocked_ip(ip_text: str) -> bool:
+        try:
+            ip = ipaddress.ip_address(ip_text)
+        except ValueError:
+            return True
+        return bool(
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_multicast
+            or ip.is_reserved
+            or ip.is_unspecified
+        )
+
+    async def _validate_download_url(
+        self,
+        url: str,
+        *,
+        allowed_origin: tuple[str, str, int] | None = None,
+    ) -> tuple[str, str, int]:
+        origin = _parse_origin(url)
+        if origin is None:
+            raise ProviderAPIError("下载图片链接格式非法或包含凭据", counts_for_circuit=False)
+        if allowed_origin is not None and origin == allowed_origin:
+            return origin
+        _, host, port = origin
+        if host in {"localhost", "localhost.localdomain"} or host.endswith(".localhost"):
+            raise ProviderAPIError("拒绝下载内网或受限地址的图片", counts_for_circuit=False)
+        try:
+            ipaddress.ip_address(host)
+            is_literal = True
+        except ValueError:
+            is_literal = False
+        if is_literal:
+            if self._is_blocked_ip(host):
+                raise ProviderAPIError("拒绝下载内网或受限地址的图片", counts_for_circuit=False)
+            return origin
+        loop = asyncio.get_running_loop()
+        try:
+            infos = await loop.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        except OSError as exc:
+            raise ProviderAPIError("无法解析图片下载主机地址", retryable=True) from exc
+        if not infos:
+            raise ProviderAPIError("无法解析图片下载主机地址", retryable=True)
+        for info in infos:
+            sockaddr = info[4]
+            if sockaddr and self._is_blocked_ip(str(sockaddr[0])):
+                raise ProviderAPIError("拒绝下载内网或受限地址的图片", counts_for_circuit=False)
+        return origin
+
+    async def _download_bytes(
+        self,
+        url: str,
+        *,
+        proxy: str | None,
+        timeout_sec: float = 60.0,
+        max_bytes: int = 30 * 1024 * 1024,
+        allowed_origin: tuple[str, str, int] | None = None,
+    ) -> tuple[bytes, str]:
+        current_url = url
+        initial_origin = await self._validate_download_url(current_url, allowed_origin=allowed_origin)
         timeout = aiohttp.ClientTimeout(total=timeout_sec)
-        async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
-            async with session.get(url, proxy=proxy) as resp:
-                if resp.status >= 400:
-                    raise ProviderAPIError(f"下载生成图片失败（HTTP {resp.status}）", status=resp.status)
-                raw = await resp.read()
-                ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip()
-                return raw, _guess_mime_from_bytes(raw, ctype or "image/png")
+        async with aiohttp.ClientSession(timeout=timeout, trust_env=not _is_loopback_url(current_url)) as session:
+            for _ in range(3):
+                origin = await self._validate_download_url(current_url, allowed_origin=allowed_origin)
+                if origin[1] != initial_origin[1]:
+                    raise ProviderAPIError("拒绝跟随跨主机图片下载重定向", counts_for_circuit=False)
+                async with session.get(current_url, proxy=proxy, allow_redirects=False) as resp:
+                    if 300 <= resp.status < 400:
+                        loc = resp.headers.get("Location")
+                        if not loc:
+                            raise ProviderAPIError(f"下载生成图片失败（HTTP {resp.status}）", status=resp.status)
+                        next_url = urljoin(current_url, loc)
+                        next_origin = _parse_origin(next_url)
+                        if next_origin is None or next_origin[1] != initial_origin[1]:
+                            raise ProviderAPIError("拒绝跟随跨主机图片下载重定向", counts_for_circuit=False)
+                        current_url = next_url
+                        continue
+                    if resp.status >= 400:
+                        raise ProviderAPIError(f"下载生成图片失败（HTTP {resp.status}）", status=resp.status)
+                    chunks: list[bytes] = []
+                    total = 0
+                    async for chunk in resp.content.iter_chunked(65536):
+                        total += len(chunk)
+                        if total > max_bytes:
+                            raise ProviderAPIError("下载生成图片体积超出限制", counts_for_circuit=False)
+                        chunks.append(chunk)
+                    raw = b"".join(chunks)
+                    ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip()
+                    return raw, _guess_mime_from_bytes(raw, ctype or "image/png")
+        raise ProviderAPIError("下载生成图片重定向次数过多", counts_for_circuit=False)
 
     async def generate_json(
         self,
@@ -784,6 +910,7 @@ class UnifiedModelClient:
         max_output_tokens: int = 8192,
         thinking_level: str | None = "auto",
         timeout_sec: float = 60.0,
+        allow_retry: bool = True,
     ) -> JsonGenResult:
         prov = self.config.vlm.provider
         if prov == "gemini_native":
@@ -797,6 +924,7 @@ class UnifiedModelClient:
                 max_output_tokens=max_output_tokens,
                 thinking_level=thinking_level,
                 timeout_sec=timeout_sec,
+                allow_retry=allow_retry,
             )
         if prov == "openai_compat":
             return await self._generate_json_openai_compat(
@@ -807,7 +935,8 @@ class UnifiedModelClient:
                 temperature=temperature,
                 max_output_tokens=max_output_tokens,
                 thinking_level=thinking_level,
-                timeout_sec=max(timeout_sec, 90.0),
+                timeout_sec=max(timeout_sec, 90.0) if allow_retry else timeout_sec,
+                allow_retry=allow_retry,
             )
         if prov == "openai_responses":
             return await self._generate_json_openai_responses(
@@ -816,7 +945,8 @@ class UnifiedModelClient:
                 images=images,
                 model=model or self.config.vlm.model,
                 thinking_level=thinking_level,
-                timeout_sec=max(timeout_sec, 120.0),
+                timeout_sec=max(timeout_sec, 120.0) if allow_retry else timeout_sec,
+                allow_retry=allow_retry,
             )
         raise ProviderConfigError(f"未知规划/质检协议：{prov}")
 
@@ -831,6 +961,7 @@ class UnifiedModelClient:
         max_output_tokens: int,
         thinking_level: str | None = "auto",
         timeout_sec: float,
+        allow_retry: bool = True,
     ) -> JsonGenResult:
         base = _normalize_openai_v1_base(self.config.vlm.api_base)
         url = f"{base}/chat/completions"
@@ -897,6 +1028,7 @@ class UnifiedModelClient:
                     secret=self.config.vlm.api_key,
                     proxy=self.config.vlm.proxy,
                     timeout_sec=timeout_sec,
+                    allow_retry=allow_retry,
                 )
             except ProviderAPIError as exc:
                 if (use_json_mode or use_reasoning) and exc.status == 400 and idx + 1 < len(attempts):
@@ -907,7 +1039,7 @@ class UnifiedModelClient:
             choices = resp.get("choices") or []
             if not choices:
                 last_err = ProviderAPIError("OpenAI 兼容接口未返回 choices", retryable=True)
-                if idx + 1 < len(attempts):
+                if allow_retry and idx + 1 < len(attempts):
                     continue
                 raise last_err
 
@@ -923,7 +1055,7 @@ class UnifiedModelClient:
             if not raw_text:
                 finish = choices[0].get("finish_reason")
                 last_err = ProviderAPIError(f"模型返回空内容（finish_reason={finish}）", retryable=True)
-                if idx + 1 < len(attempts):
+                if allow_retry and idx + 1 < len(attempts):
                     continue
                 raise last_err
             try:
@@ -936,7 +1068,7 @@ class UnifiedModelClient:
                 )
             except ProviderAPIError as exc:
                 last_err = exc
-                if idx + 1 < len(attempts):
+                if allow_retry and idx + 1 < len(attempts):
                     continue
                 raise
         raise last_err or ProviderAPIError("OpenAI 兼容接口未能输出合法 JSON")
@@ -950,6 +1082,7 @@ class UnifiedModelClient:
         model: str,
         thinking_level: str | None,
         timeout_sec: float,
+        allow_retry: bool = True,
     ) -> JsonGenResult:
         base = _normalize_openai_v1_base(self.config.vlm.api_base)
         url = f"{base}/responses"
@@ -991,6 +1124,7 @@ class UnifiedModelClient:
             secret=self.config.vlm.api_key,
             proxy=self.config.vlm.proxy,
             timeout_sec=timeout_sec,
+            allow_retry=allow_retry,
         )
 
         text_chunks: list[str] = []

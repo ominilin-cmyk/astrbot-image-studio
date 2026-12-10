@@ -4,19 +4,20 @@
 
 # AstrBot Image Studio
 
-AstrBot Image Studio (`v2.4.0`) is a **lightweight, zero-GPU cloud visual plugin** for [AstrBot](https://github.com/AstrBotDevs/AstrBot) v4 (`>=4.0.0, <5`) — built for users who **do not want to run local models, GPUs, Docker containers, or ComfyUI/WebUI node graphs**.
+AstrBot Image Studio (`v2.4.1`) is a **lightweight, zero-GPU cloud visual plugin** for [AstrBot](https://github.com/AstrBotDevs/AstrBot) v4 (`>=4.0.0, <5`) — built for users who **do not want to run local models, GPUs, Docker containers, or ComfyUI/WebUI node graphs**.
 
 Instead of forwarding a raw one-line prompt straight to a model, it wraps your cloud APIs with a thin Python harness to handle four everyday outputs in QQ and WeChat: **static images & posters (`.png`)**, **reference-guided edits (up to 4 images)**, **editable PowerPoint drafts (`.pptx`)**, and **looping GIFs (`.gif`)**. Across typical day-to-day prompts, it aims to cover roughly **~60%–70% of routine local-workflow utility** (an empirical estimate without a formal benchmark; actual ceilings depend heavily on the chosen cloud model).
 
 > [!WARNING]
 > **Use at Your Own Risk (Personal Subscription / Bridge Routes)**: Legacy support for personal ChatGPT subscription routes (`codex_subscription` via Codex CLI and local `openai_responses` subscription bridges) is retained solely for backward compatibility and is **no longer recommended**. Driving a personal subscription through an automated bot or third-party bridge may be treated by the provider as non-compliant usage and can result in severe, unpredictable account enforcement — ranging from rate limits and feature restrictions to sudden suspension, deactivation, or permanent loss of the account and remaining subscription value — with no guarantee of notice or recovery, even for private `owner_only: true` use. **Standard official or aggregator API keys (OpenRouter, DeepSeek, Google Gemini, Alibaba DashScope, OpenAI API, etc.) are strongly recommended.** If you still intend to use any personal subscription or bridge route, **you do so entirely at your own risk and bear sole responsibility for all consequences**; never use a primary or irreplaceable account.
 
+- **New in `v2.4.1` — Security, reliability & boundary hardening (covered by 50 offline unit tests)**: tightens group `@bot` gates against plain-text `@other` triggers, unifies `DeliveryUnconfirmedError` across image/file sends to prevent false refunds, keeps upstream safety blocks and 4xx errors out of the circuit breaker, enforces job-level timeouts & fast fail-open review (`allow_retry=False`, 45s), sanitizes LLM asset IDs, caps PPTX output under 20 MB via adaptive JPEG re-packing, adds SSRF / pixel-limit download guards, enforces admin-only Codex sandbox GIFs, and offloads blocking SQLite/PIL/PPTX work to `asyncio.to_thread`.
 - **New in `v2.4.0` — Live-verified OpenRouter API route & dual-channel `2.5` / `2.6` switching**: adds native `openrouter_images` and `openrouter_images_26` support (`POST https://openrouter.ai/api/v1/images`) for `openai/gpt-image-2.5-sunburst`, `openai/gpt-image-2.6-sunburst`, and `openai/gpt-image-2.6-flare` (native text-to-GIF), prefix channel switching (`生图 2.5 ...` / `改图 2.6 ...` with `image_model_25` / `image_model_26`), and automatic `reasoning_effort` passthrough for official OpenRouter, OpenAI, and DeepSeek endpoints (with HTTP 400 fallback).
 - **10-repo permissive visual knowledge base (`visual_kb/`)**: 686 upstream palettes (`MIT` / `Apache-2.0` / `CC0-1.0`), 7 MIT style profiles, 21 dynamic infographic layouts, a freeform `general` track, and three-tier color priority that defers to explicit user mood/lighting.
 - **On-demand spatial & optics pre/post-processing**: zero overhead on ordinary prompts. On mirror, water-reflection, hand-grip, cushion-contact, or miniature/papercraft prompts, it activates concise physics checklists, computes **3D reflection-matrix handedness locally** (`<1 ms`, zero extra API calls), runs an optional **1:1 zoomed ROI Critic re-check** (only when initial full-image review passes with valid ROIs; fail-open on timeout/error), and passes optical hard checks into `v0`/`v1` blind comparison.
-- **Bounded single-retry loop & strict safety guards**: `activate -> generate v0 -> shadow-graded review -> at most 1 targeted fix v1`; ships completely blank with `owner_only: true`, `gif_admin_only: true`, `allow_retry=False` on billable image requests, and strict custom-gateway key isolation.
+- **Bounded single-retry loop & strict safety guards**: `activate -> generate v0 -> shadow-graded review -> at most 1 targeted fix v1`; ships completely blank with `owner_only: true`, `gif_admin_only: true` (and Codex sandbox GIF is hard-enforced admin-only regardless of config), `allow_retry=False` on billable image requests, and strict custom-gateway key isolation.
 
-**当前版本 2.4.0** · **中文译名：AstrBot 精画工坊** · [开源协议 MIT](LICENSE) · [第三方归属与致谢](THIRD_PARTY_NOTICES.md) · [一眼看懂功能](#overview) · [定位与能力边界](#positioning) · [核心机制与光学增强](#architecture) · [API 通道与风险警告](#providers) · [口令速查](#usage) · [手动安装](#manual-install) · [配置项总表](#config)
+**当前版本 2.4.1** · **中文译名：AstrBot 精画工坊** · [开源协议 MIT](LICENSE) · [第三方归属与致谢](THIRD_PARTY_NOTICES.md) · [一眼看懂功能](#overview) · [定位与能力边界](#positioning) · [核心机制与光学增强](#architecture) · [API 通道与风险警告](#providers) · [口令速查](#usage) · [手动安装](#manual-install) · [配置项总表](#config)
 
 <a id="install-with-ai"></a>
 
@@ -29,7 +30,7 @@ Give either prompt to an AI assistant that can run commands on your computer.
 **English**
 
 ```text
-Help me install (or upgrade) AstrBot Image Studio (plugin v2.4.0) on this computer: https://github.com/ominilin-cmyk/astrbot-image-studio
+Help me install (or upgrade) AstrBot Image Studio (plugin v2.4.1) on this computer: https://github.com/ominilin-cmyk/astrbot-image-studio
 1. Read the README first, verify my existing AstrBot is v4 (>=4.0.0, <5), and locate AstrBot's data/plugins directory and Python environment.
 2. Clone or update the repo into the exact folder name data/plugins/astrbot_plugin_image_studio (matching metadata.yaml) without modifying other plugins, persona configs, or my existing WebUI plugin config if upgrading.
 3. Install requirements.txt (aiohttp, Pillow, python-pptx) into AstrBot's Python environment. No GPU, Docker, Blender, or extra packages are needed (spatial optics uses stdlib + Pillow only and activates automatically on demand).
@@ -51,7 +52,7 @@ Help me install (or upgrade) AstrBot Image Studio (plugin v2.4.0) on this comput
 **中文**
 
 ```text
-请帮我在这台电脑上安装（或升级）AstrBot Image Studio（精画工坊插件 v2.4.0）：https://github.com/ominilin-cmyk/astrbot-image-studio
+请帮我在这台电脑上安装（或升级）AstrBot Image Studio（精画工坊插件 v2.4.1）：https://github.com/ominilin-cmyk/astrbot-image-studio
 1. 请先读 README，确认我本机的 AstrBot 版本为 v4（>=4.0.0, <5），并定位 AstrBot 的 data/plugins 目录与运行所用的 Python 环境。
 2. 将仓库安装或更新到标准目录名 data/plugins/astrbot_plugin_image_studio（与 metadata.yaml 一致）；不要改动其他插件或人格配置，若是升级不要覆盖我已有的 WebUI 插件配置。
 3. 在 AstrBot 对应的 Python 环境中安装 requirements.txt（aiohttp、Pillow、python-pptx）。无需显卡、Docker、Blender 或其他额外包（空间光学前后处理仅用标准库 + Pillow，默认按需自动触发）。

@@ -21,6 +21,8 @@ from urllib.parse import urlsplit
 import aiohttp
 from PIL import Image
 
+Image.MAX_IMAGE_PIXELS = 40_000_000
+
 DEFAULT_API_BASE = "https://generativelanguage.googleapis.com"
 DEFAULT_VLM_MODEL = "gemini-4-neon"
 DEFAULT_VLM_THINKING_LEVEL = "medium"
@@ -52,10 +54,40 @@ def _safe_host_for_log(url: str) -> str:
     return f"{host}:{port}" if port else host
 
 
+_GEMINI_SAFETY_FINISH_REASONS = frozenset(
+    {
+        "SAFETY",
+        "PROHIBITED_CONTENT",
+        "RECITATION",
+        "BLOCKLIST",
+        "SPII",
+        "IMAGE_SAFETY",
+        "IMAGE_PROHIBITED_CONTENT",
+    }
+)
+
+
 class GeminiAPIError(RuntimeError):
-    def __init__(self, message: str, *, status: int | None = None, retryable: bool = False):
+    def __init__(
+        self,
+        message: str,
+        *,
+        status: int | None = None,
+        retryable: bool = False,
+        counts_for_circuit: bool | None = None,
+        safety_blocked: bool = False,
+    ):
         self.status = status
         self.retryable = retryable
+        self.safety_blocked = bool(safety_blocked)
+        if counts_for_circuit is not None:
+            self.counts_for_circuit = bool(counts_for_circuit)
+        elif self.safety_blocked:
+            self.counts_for_circuit = False
+        elif status is not None and 400 <= status < 500 and status != 429:
+            self.counts_for_circuit = False
+        else:
+            self.counts_for_circuit = True
         super().__init__(message)
 
 
@@ -320,6 +352,7 @@ class GeminiClient:
         max_output_tokens: int = 8192,
         thinking_level: str | None = "auto",
         timeout_sec: float = 60.0,
+        allow_retry: bool = True,
     ) -> JsonGenResult:
         target_model = model or self.config.vlm_model
         parts: list[dict[str, Any]] = []
@@ -355,6 +388,8 @@ class GeminiClient:
             attempts.append((max(effective_max_tokens, 16384), "low"))
         else:
             attempts.append((max(effective_max_tokens, 8192), None))
+        if not allow_retry:
+            attempts = attempts[:1]
 
         t0 = time.perf_counter()
         last_err: Exception | None = None
@@ -372,12 +407,23 @@ class GeminiClient:
                 "contents": [{"role": "user", "parts": parts}],
                 "generationConfig": gen_cfg,
             }
-            resp = await self._post_generate_content(target_model, payload, timeout_sec=timeout_sec)
+            if allow_retry:
+                resp = await self._post_generate_content(target_model, payload, timeout_sec=timeout_sec)
+            else:
+                resp = await self._post_generate_content(
+                    target_model, payload, timeout_sec=timeout_sec, allow_retry=False
+                )
 
             candidates = resp.get("candidates") or []
             if not candidates:
                 block_reason = (resp.get("promptFeedback") or {}).get("blockReason")
-                raise GeminiAPIError(f"模型未返回候选结果（blockReason={block_reason}）")
+                is_safety = bool(block_reason)
+                raise GeminiAPIError(
+                    f"模型未返回候选结果（blockReason={block_reason}）",
+                    retryable=False,
+                    counts_for_circuit=False,
+                    safety_blocked=is_safety,
+                )
 
             finish = candidates[0].get("finishReason")
             cand_parts = (candidates[0].get("content") or {}).get("parts") or []
@@ -447,7 +493,13 @@ class GeminiClient:
         candidates = resp.get("candidates") or []
         if not candidates:
             block_reason = (resp.get("promptFeedback") or {}).get("blockReason")
-            raise GeminiAPIError(f"生图被拦截或无候选结果（blockReason={block_reason}）")
+            is_safety = bool(block_reason)
+            raise GeminiAPIError(
+                f"生图被拦截或无候选结果（blockReason={block_reason}）",
+                retryable=False,
+                counts_for_circuit=False,
+                safety_blocked=is_safety,
+            )
 
         cand_parts = (candidates[0].get("content") or {}).get("parts") or []
         for part in cand_parts:
@@ -467,4 +519,10 @@ class GeminiClient:
         text_fallback = " ".join(
             p.get("text", "") for p in cand_parts if isinstance(p, dict) and isinstance(p.get("text"), str)
         )[:200]
-        raise GeminiAPIError(f"模型未返回图像数据（finishReason={finish}，reply={text_fallback}）")
+        is_safety = str(finish or "").upper() in _GEMINI_SAFETY_FINISH_REASONS
+        raise GeminiAPIError(
+            f"模型未返回图像数据（finishReason={finish}，reply={text_fallback}）",
+            retryable=False,
+            counts_for_circuit=False,
+            safety_blocked=is_safety,
+        )

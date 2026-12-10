@@ -29,6 +29,7 @@ v2.1.0 增强：
 
 from __future__ import annotations
 
+import asyncio
 import importlib.util
 import json
 import random
@@ -41,6 +42,8 @@ from pathlib import Path
 from typing import Any
 
 from PIL import Image
+
+Image.MAX_IMAGE_PIXELS = 40_000_000
 
 from .optics_helper import compute_mirror_handedness, crop_inspect_rois
 from .pptx_builder import (
@@ -108,6 +111,12 @@ def _safe_filename(stem: str, suffix: str = ".pptx") -> str:
     if not cleaned:
         cleaned = "视觉成品"
     return f"{cleaned[:42]}{suffix}"
+
+
+def _sanitize_path_token(raw: Any, fallback: str = "img") -> str:
+    """将模型输出或动态标签清洗为仅含安全文件名的白名单字符，防止路径穿越或非法字符崩溃。"""
+    cleaned = re.sub(r"[^A-Za-z0-9_-]", "", str(raw or "").strip())[:24]
+    return cleaned or fallback
 
 
 def _is_verdict_passed(verdict: dict[str, Any]) -> bool:
@@ -774,6 +783,8 @@ class ImageHarnessEngine:
                 user_prompt=usr_p,
                 images=imgs,
                 temperature=0.1,
+                timeout_sec=45.0,
+                allow_retry=False,
             )
             timings[f"compare_{tag}"] = res.elapsed_sec
             data = res.data if isinstance(res.data, dict) else {}
@@ -832,6 +843,7 @@ class ImageHarnessEngine:
         image_model: str | None = None,
     ) -> tuple[Path, str, dict[str, Any] | None, dict[str, Any] | None]:
         """核心单图闭环：生图 v0 -> 检查 1 次（异常降级放行 v0）-> 仅硬错触发最多 1 次 v1 -> 可选 v0/v1 硬错二选一。"""
+        tag = _sanitize_path_token(tag, "img")
         clean_gen_prompt = _strip_hex_codes(prompt)
         gen_kwargs_v0: dict[str, Any] = {
             "prompt": clean_gen_prompt,
@@ -865,6 +877,8 @@ class ImageHarnessEngine:
                 ),
                 images=critic_images,
                 temperature=0.1,
+                timeout_sec=45.0,
+                allow_retry=False,
             )
             timings[f"critic_{tag}_v0"] = critic_res.elapsed_sec
             verdict = dict(critic_res.data or {})
@@ -896,7 +910,7 @@ class ImageHarnessEngine:
         ):
             try:
                 t_crop = time.perf_counter()
-                zoom_crops = crop_inspect_rois(v0_path, raw_rois, job_dir, tag=tag, max_rois=2)
+                zoom_crops = await asyncio.to_thread(crop_inspect_rois, v0_path, raw_rois, job_dir, tag=tag, max_rois=2)
                 if zoom_crops:
                     timings[f"crop_{tag}_v0"] = round(time.perf_counter() - t_crop, 4)
                     crop_desc = "；".join(
@@ -922,6 +936,8 @@ class ImageHarnessEngine:
                         ),
                         images=[c["path"] for c in zoom_crops],
                         temperature=0.1,
+                        timeout_sec=45.0,
+                        allow_retry=False,
                     )
                     timings[f"critic_{tag}_v0_zoom"] = zoom_res.elapsed_sec
                     zdata = dict(zoom_res.data or {})
@@ -1111,7 +1127,12 @@ class ImageHarnessEngine:
                 notes_list.append(str(sl.get("speaker_notes") or ""))
             fname = _safe_filename(str(plan_data.get("deck_title") or "演示文稿"), ".pptx")
             pptx_path = job_dir / fname
-            build_visual_fullbleed_deck_pptx(pptx_path, slide_images=slide_imgs, speaker_notes=notes_list)
+            await asyncio.to_thread(
+                build_visual_fullbleed_deck_pptx,
+                pptx_path,
+                slide_images=slide_imgs,
+                speaker_notes=notes_list,
+            )
             return HarnessResult(
                 job_id=job_id, job_dir=job_dir, final_image_path=slide_imgs[0],
                 final_pptx_path=pptx_path, final_pptx_name=fname,
@@ -1221,16 +1242,17 @@ class ImageHarnessEngine:
         for idx_a, asset in enumerate(raw_assets[:2]):
             if not isinstance(asset, dict):
                 continue
-            aid = str(asset.get("id") or f"img_{idx_a + 1}").strip()
+            raw_aid = str(asset.get("id") or f"img_{idx_a + 1}").strip()
+            safe_aid = _sanitize_path_token(raw_aid, f"img_{idx_a + 1}")
             aprompt = str(asset.get("prompt") or "").strip()
             if not aprompt:
                 continue
             try:
                 vis_path, _, _, _ = await self._generate_and_single_check_image(
                     job_dir=job_dir,
-                    tag=f"visual_{aid}",
+                    tag=f"visual_{safe_aid}",
                     prompt=aprompt,
-                    user_prompt=f"{clean_prompt}（内页配图 {aid}：{asset.get('caption', '')}，纯视觉无字）",
+                    user_prompt=f"{clean_prompt}（内页配图 {safe_aid}：{asset.get('caption', '')}，纯视觉无字）",
                     aspect_ratio="4:3",
                     resolution=req.resolution,
                     activation=activation,
@@ -1243,13 +1265,21 @@ class ImageHarnessEngine:
                     max_refinements=req.max_refinements,
                     timings=timings,
                 )
-                slide_visuals[aid] = vis_path
+                slide_visuals[safe_aid] = vis_path
+                if raw_aid and raw_aid != safe_aid:
+                    slide_visuals[raw_aid] = vis_path
             except Exception as exc:
-                (job_dir / f"visual_{aid}_error.txt").write_text(f"{type(exc).__name__}: {exc}\n", encoding="utf-8")
+                try:
+                    (job_dir / f"visual_{safe_aid}_error.txt").write_text(
+                        f"{type(exc).__name__}: {exc}\n", encoding="utf-8"
+                    )
+                except OSError:
+                    pass
 
         fname = _safe_filename(str(plan_data.get("deck_title") or "可编辑演示文稿"), ".pptx")
         pptx_path = job_dir / fname
-        build_editable_deck_pptx(
+        await asyncio.to_thread(
+            build_editable_deck_pptx,
             pptx_path,
             cover_bg_path=cover_bg,
             content_bg_path=None,
@@ -1446,8 +1476,8 @@ class ImageHarnessEngine:
             gif_refs = [base_path]
 
         static_hint = str(plan.get("static_regions_hint") or "").strip()
-        motion_plan = str(plan.get("motion_plan") or clean_prompt).strip()
-        motion_prompt = f"用户原始需求：{clean_prompt}\n循环动作要求：{motion_plan}"
+        motion_plan = str(plan.get("motion_plan") or "").strip() or "对主体执行自然温和的无缝循环微动"
+        motion_prompt = f"循环动作要求：{motion_plan}"
         if static_hint:
             motion_prompt += f"\n必须保持静止不变的区域：{static_hint}"
 
@@ -1483,7 +1513,7 @@ class ImageHarnessEngine:
         )
 
     async def run(self, req: HarnessRequest) -> HarnessResult:
-        _prune_old_jobs(self.jobs_root)
+        await asyncio.to_thread(_prune_old_jobs, self.jobs_root)
         job_id = req.job_id or f"job_{int(time.time())}_{uuid.uuid4().hex[:6]}"
         job_dir = self.jobs_root / job_id
         job_dir.mkdir(parents=True, exist_ok=True)
@@ -1524,7 +1554,7 @@ class ImageHarnessEngine:
         for idx, rp in enumerate(req.reference_images[:MAX_REFERENCE_IMAGES]):
             src = Path(rp)
             if src.is_file():
-                clean_refs.append(sanitize_reference_image(src, job_dir / f"ref_{idx + 1}.png"))
+                clean_refs.append(await asyncio.to_thread(sanitize_reference_image, src, job_dir / f"ref_{idx + 1}.png"))
 
         has_refs = bool(clean_refs)
         if req.output_gif and not req.editable_poster:
@@ -1612,7 +1642,8 @@ class ImageHarnessEngine:
             )
             fname = _safe_filename(f"{poster_spec.get('title') or '海报'}-可编辑海报", ".pptx")
             pptx_path = job_dir / fname
-            build_editable_poster_pptx(
+            await asyncio.to_thread(
+                build_editable_poster_pptx,
                 pptx_path,
                 bg_image_path=bg_path,
                 spec=poster_spec,
