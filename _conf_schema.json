@@ -109,12 +109,12 @@
     "options": ["auto", "openrouter_images_26", "openai_images_26", "codex_subscription"]
   },
   "gif_api_base": {
-    "description": "可选：GIF 原生 API 基础地址（适用于 openrouter_images_26 / openai_images_26；留空自动复用同源画师地址或协议默认官方地址，自定义中转站需单独填 gif_api_key）",
+    "description": "可选：GIF 原生 API 基础地址（适用于 openrouter_images_26 / openai_images_26）。显式指定 GIF 协议且此处留空时固定走该协议官方默认地址，不会继承自定义画师中转站；若需走中转站请在此显式填写地址，并单独填 gif_api_key。",
     "type": "string",
     "default": ""
   },
   "gif_api_key": {
-    "description": "可选：GIF 原生 API Key（适用于 openrouter_images_26 / openai_images_26；与画师端或大脑端严格同源时留空自动复用）",
+    "description": "可选：GIF 原生 API Key（适用于 openrouter_images_26 / openai_images_26）。仅与最终 GIF 地址严格同源（协议+主机+端口）时才允许留空复用画师/大脑密钥；若 gif_provider=auto 且画师为自定义网关，单独填写此项时必须同时填清 gif_api_base。",
     "type": "string",
     "default": ""
   },
@@ -246,7 +246,7 @@
     "default": 20
   },
   "global_daily_limit": {
-    "description": "全局每日总预算上限（张数）",
+    "description": "全局每日实际生图/GIF 生成请求上限（QQ/微信共享，管理员同样受限；按每次提交给生成后端的图/GIF 请求计 1，纯排版/改字/换色计 0）",
     "type": "int",
     "default": 50
   },

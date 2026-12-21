@@ -362,6 +362,195 @@ class ControlFlowReplayTests(unittest.TestCase):
 
         asyncio.run(_run())
 
+    def test_r4_inner_page_safety_and_config_abort_all_and_preserve_last_job(self) -> None:
+        """R4：内页安全拦截/配置错误必须终止整单、取消排队与在途任务、0 交付且不推进 last_job。"""
+        from types import SimpleNamespace
+        from astrbot.api.message_components import Plain
+        from astrbot_plugin_image_studio.main import ImageHarnessFilter, ImageHarnessPlugin
+
+        class _FakeEvent:
+            def __init__(self, text: str):
+                self._text = text
+                self.is_at_or_wake_command = True
+                self._messages = [Plain(text)]
+                self.message_obj = SimpleNamespace(raw_message={})
+                self._extras = {}
+                self.stopped = False
+                self.sent = []
+            def get_platform_name(self): return "qq_official"
+            def get_sender_id(self): return "u1"
+            def get_self_id(self): return "bot_1"
+            def get_group_id(self): return ""
+            def is_private_chat(self): return True
+            def is_admin(self): return True
+            def get_messages(self): return self._messages
+            def get_message_str(self): return self._text
+            def set_extra(self, k, v): self._extras[k] = v
+            def get_extra(self, k, default=None): return self._extras.get(k, default)
+            def stop_event(self): self.stopped = True
+            def plain_result(self, t): return t
+            async def send(self, payload): self.sent.append(payload)
+
+        async def _run_case(err_factory, expected_substr: str) -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                tp = Path(tmp)
+                plugin = ImageHarnessPlugin(
+                    SimpleNamespace(),
+                    config={
+                        "enabled": True, "owner_only": False, "allowed_users": ["*"],
+                        "user_cooldown_sec": 0, "global_daily_limit": 20, "max_concurrency": 1,
+                        "shared_state_db": str(tp / "state.db"), "jobs_root": str(tp / "jobs"),
+                    },
+                )
+                plugin.policy_store.record_last_job(
+                    scope_key="qq_official:dm:u1", job_id="job_old", job_dir_name="job_old",
+                    render_track="editable_pptx", ttl_sec=1800,
+                )
+                cover_cancelled = False
+                asset2_called = 0
+                cover_started = asyncio.Event()
+                release_cover = asyncio.Event()
+
+                class _InnerFatalClient:
+                    def min_image_timeout_sec(self) -> float: return 1.0
+                    async def generate_json(self, **kw):
+                        if "视觉成品回检门禁" in str(kw.get("system_prompt") or ""):
+                            return JsonGenResult(data={"passed": True, "hard_fail_items": []}, elapsed_sec=0.01, model="m", usage={})
+                        return JsonGenResult(
+                            data={
+                                "safety_blocked": False,
+                                "deck_title": "R4内页终止",
+                                "cover_bg_prompt": "封面慢任务",
+                                "content_images": [
+                                    {"id": "img_1", "caption": "图1", "prompt": "内页1致命"},
+                                    {"id": "img_2", "caption": "图2", "prompt": "内页2排队"},
+                                ],
+                                "slides": [
+                                    {"layout": "title_cover", "title": "封面"},
+                                    {"layout": "split_image_text", "title": "页2", "image_id": "img_1"},
+                                    {"layout": "metrics_big_numbers", "title": "页3"},
+                                    {"layout": "split_image_text", "title": "页4", "image_id": "img_2"},
+                                    {"layout": "timeline_or_closing", "title": "结语"},
+                                ],
+                            },
+                            elapsed_sec=0.01, model="m", usage={},
+                        )
+
+                    async def generate_image(self, **kw):
+                        nonlocal cover_cancelled, asset2_called
+                        p = str(kw.get("prompt") or "")
+                        if "封面慢任务" in p:
+                            cover_started.set()
+                            try:
+                                await release_cover.wait()
+                            except asyncio.CancelledError:
+                                cover_cancelled = True
+                                raise
+                            return ImageGenResult(image_bytes=_png(), mime_type="image/png", elapsed_sec=0.01, model="img", usage={})
+                        if "内页1致命" in p:
+                            await cover_started.wait()
+                            raise err_factory()
+                        if "内页2排队" in p:
+                            asset2_called += 1
+                        return ImageGenResult(image_bytes=_png(), mime_type="image/png", elapsed_sec=0.01, model="img", usage={})
+
+                plugin._engine = ImageHarnessEngine(client=_InnerFatalClient(), jobs_root=tp / "jobs")
+                ev = _FakeEvent("@bot 生成PPT R4测试 5页")
+                self.assertTrue(ImageHarnessFilter().filter(ev, {}))
+                await plugin.handle_image_harness(ev)
+
+                self.assertTrue(cover_cancelled, "封面慢任务应被取消退出")
+                self.assertEqual(asset2_called, 0, "排队中的第 2 张内页不得发起请求")
+                has_file = any(getattr(c, "file", None) for m in ev.sent for c in (getattr(m, "chain", None) or []))
+                self.assertFalse(has_file, "内页致命错误绝不得发送 PPTX 文件")
+                joined = "\n".join(str(getattr(c, "text", "")) for m in ev.sent for c in (getattr(m, "chain", None) or []))
+                self.assertIn(expected_substr, joined)
+                lj = plugin.policy_store.get_last_job("qq_official:dm:u1")
+                self.assertIsNotNone(lj)
+                assert lj is not None
+                self.assertEqual(lj["job_id"], "job_old")
+                self.assertEqual(plugin.policy_store.get_image_attempt_usage()["reserved"], 0)
+
+        async def _run_visual_and_sublayer() -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                p3_called = 0
+                p1_started = asyncio.Event()
+                p1_cancelled = False
+
+                class _VisualFatalClient:
+                    async def generate_json(self, **kw):
+                        return JsonGenResult(
+                            data={
+                                "safety_blocked": False, "deck_title": "整图R4",
+                                "slides": [
+                                    {"title": "P1", "image_prompt": "V1慢"},
+                                    {"title": "P2", "image_prompt": "V2致命"},
+                                    {"title": "P3", "image_prompt": "V3排队"},
+                                ],
+                            },
+                            elapsed_sec=0.01, model="m", usage={},
+                        )
+                    async def generate_image(self, **kw):
+                        nonlocal p3_called, p1_cancelled
+                        p = str(kw.get("prompt") or "")
+                        if "V1慢" in p:
+                            p1_started.set()
+                            try:
+                                await asyncio.sleep(5)
+                            except asyncio.CancelledError:
+                                p1_cancelled = True
+                                raise
+                        if "V2致命" in p:
+                            await p1_started.wait()
+                            raise ProviderAPIError("safety blocked", safety_blocked=True)
+                        if "V3排队" in p:
+                            p3_called += 1
+                        return ImageGenResult(image_bytes=_png(), mime_type="image/png", elapsed_sec=0.01, model="img", usage={})
+
+                eng_v = ImageHarnessEngine(client=_VisualFatalClient(), jobs_root=Path(tmp) / "jobs_v")
+                with self.assertRaises(ProviderAPIError):
+                    await eng_v.run(HarnessRequest(prompt="整图R4 3页", mode="ppt", ppt_mode="visual_slide_pptx", ppt_pages=3))
+                self.assertTrue(p1_cancelled)
+                self.assertEqual(p3_called, 0)
+
+            for exc_obj in (ProviderAPIError("critic blocked", safety_blocked=True), ProviderConfigError("bad cfg")):
+                with tempfile.TemporaryDirectory() as tmp:
+                    class _CriticFatalClient:
+                        async def generate_json(self, **kw):
+                            if "视觉成品回检门禁" in str(kw.get("system_prompt") or ""):
+                                raise exc_obj
+                            return JsonGenResult(
+                                data={"safety_blocked": False, "final_image_prompt": "画面", "expected_visible_texts": []},
+                                elapsed_sec=0.01, model="m", usage={},
+                            )
+                        async def generate_image(self, **kw):
+                            return ImageGenResult(image_bytes=_png(), mime_type="image/png", elapsed_sec=0.01, model="img", usage={})
+
+                    eng_f = ImageHarnessEngine(client=_CriticFatalClient(), jobs_root=Path(tmp) / "jobs_f")
+                    with self.assertRaises(type(exc_obj)):
+                        await eng_f.run(HarnessRequest(prompt="普通测试"))
+
+            with tempfile.TemporaryDirectory() as tmp:
+                class _CriticTransientClient:
+                    async def generate_json(self, **kw):
+                        if "视觉成品回检门禁" in str(kw.get("system_prompt") or ""):
+                            raise ProviderAPIError("timeout 504", status=504)
+                        return JsonGenResult(
+                            data={"safety_blocked": False, "final_image_prompt": "画面", "expected_visible_texts": []},
+                            elapsed_sec=0.01, model="m", usage={},
+                        )
+                    async def generate_image(self, **kw):
+                        return ImageGenResult(image_bytes=_png(), mime_type="image/png", elapsed_sec=0.01, model="img", usage={})
+
+                eng_ok = ImageHarnessEngine(client=_CriticTransientClient(), jobs_root=Path(tmp) / "jobs_ok")
+                res_ok = await eng_ok.run(HarnessRequest(prompt="普通测试"))
+                self.assertEqual(res_ok.selected_version, "v0")
+                self.assertTrue(res_ok.final_image_path and res_ok.final_image_path.is_file())
+
+        asyncio.run(_run_case(lambda: ProviderAPIError("safety blocked", safety_blocked=True), "安全"))
+        asyncio.run(_run_case(lambda: ProviderConfigError("missing key"), "missing key"))
+        asyncio.run(_run_visual_and_sublayer())
+
 
 if __name__ == "__main__":
     unittest.main()

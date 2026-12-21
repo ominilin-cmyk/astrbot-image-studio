@@ -1,4 +1,4 @@
-"""AstrBot Image Studio（精画工坊 v3.0.0）插件主入口。
+"""AstrBot Image Studio（精画工坊 v3.0.1）插件主入口。
 
 特点：
 - 轻量免本地模型：不依赖本地显卡、Docker 或 ComfyUI，零侵入现有聊天、人格或其他生图插件；
@@ -39,13 +39,14 @@ from .delivery import (
 from .followup import (
     load_resume_manifest,
     parse_deterministic_text_edits,
+    parse_deterministic_text_edits_detailed,
     rebuild_parsed_intent_from_manifest,
     resolve_manifest_ref_files,
 )
 from .harness import HarnessRequest, ImageHarnessEngine, _clamp_visual_ppt_deck_retries
 from .intent import ParsedIntent, parse_followup_intent, parse_intent, parse_ppt_command_rest
 from .metrics import MetricsLogger
-from .policy import PolicyConfig, PolicyDenied, SharedPolicyStore
+from .policy import ImageBudgetContext, PolicyConfig, PolicyDenied, SharedPolicyStore
 from .providers import (
     ProviderAPIError,
     ProviderConfigError,
@@ -296,7 +297,7 @@ class ImageHarnessFilter(filter.CustomFilter):
     PLUGIN_NAME,
     "ominilin-cmyk",
     "面向不想部署本地模型用户的轻量 AstrBot 云端视觉插件（10 仓视觉知识库、按需空间光学核对与手性硬算、局部放大复检、可编辑海报/PPTX、OpenRouter 2.5/2.6 双通道与双引擎 GIF、多厂商 API 自由混搭）",
-    "3.0.0",
+    "3.0.1",
     PLUGIN_REPO,
 )
 class ImageHarnessPlugin(Star):
@@ -448,9 +449,10 @@ class ImageHarnessPlugin(Star):
                     lock_tok = self.policy_store.acquire_followup_lock(scope_key)
                     engine = self._get_engine()
                     if action == "edit_text":
-                        needs_vlm = (not effective_admin) or (
-                            parse_deterministic_text_edits(parsed.prompt, followup_last_job.get("render_track", "")) is None
+                        det_info = parse_deterministic_text_edits_detailed(
+                            parsed.prompt, followup_last_job.get("render_track", "")
                         )
+                        needs_vlm = (not effective_admin) or (det_info is None)
                         if needs_vlm and not effective_admin:
                             text_quota_day = await asyncio.to_thread(
                                 self.policy_store.reserve_followup_text_quota,
@@ -473,14 +475,17 @@ class ImageHarnessPlugin(Star):
                         event, f_res.final_pptx_path, platform=platform,
                         file_name=f_res.final_pptx_name or f_res.final_pptx_path.name,
                     )
-                    if f_res.user_notice:
-                        await send_text(event, f_res.user_notice)
                     await asyncio.to_thread(
                         self.policy_store.record_last_job,
                         scope_key=scope_key, job_id=f_res.job_id, job_dir_name=f_res.job_dir.name,
                         render_track=f_res.render_track,
                         ttl_sec=self._safe_int(self.cfg.get("followup_ttl_sec", 1800), 1800),
                     )
+                    if f_res.user_notice:
+                        try:
+                            await send_text(event, f_res.user_notice)
+                        except Exception as notify_exc:
+                            logger.warning("[精画工坊] 续改提醒发送失败：%s", type(notify_exc).__name__)
                 except DeliveryUnconfirmedError as exc:
                     logger.warning("[精画工坊] 续改成品投递未确认，禁止退费并推进指针：%s", exc)
                     if f_res is not None:
@@ -624,6 +629,12 @@ class ImageHarnessPlugin(Star):
                 await send_ack(event, self._str_list("ack_lines"))
 
             run_timeout = max(dynamic_ttl - 30, 60)
+            budget_ctx = ImageBudgetContext(
+                store=self.policy_store,
+                lease_id=lease_id,
+                global_daily_limit=policy_cfg.global_daily_limit,
+                expires_at=time.time() + dynamic_ttl,
+            )
             req = HarnessRequest(
                 prompt=parsed.prompt,
                 mode="ppt" if parsed.kind == "ppt" else ("edit" if parsed.kind == "edit" else "generate"),
@@ -646,9 +657,28 @@ class ImageHarnessPlugin(Star):
                 visual_ppt_max_deck_retries=_clamp_visual_ppt_deck_retries(
                     self.cfg.get("visual_ppt_max_deck_retries", 2)
                 ),
+                budget_context=budget_ctx,
             )
             result = await asyncio.wait_for(engine.run(req), timeout=run_timeout)
             last_result = result
+
+            if result.status == "PLAN_INCOMPLETE":
+                await asyncio.to_thread(
+                    self.policy_store.release,
+                    lease_id,
+                    refund=True,
+                    platform=platform,
+                    user_id=user_id,
+                    group_id=group_id,
+                    api_failed=False,
+                    cfg=policy_cfg,
+                )
+                lease_id = None
+                await send_text(
+                    event,
+                    result.user_notice or "规划页数不足，已停止生成且未发起生图请求，任务次数已退回。",
+                )
+                return
 
             if result.status == "SAFETY_BLOCKED" or (result.final_image_path is None and result.final_pptx_path is None):
                 await asyncio.to_thread(
@@ -698,6 +728,11 @@ class ImageHarnessPlugin(Star):
                 render_track=result.render_track,
                 ttl_sec=int(self.cfg.get("followup_ttl_sec", 1800)),
             )
+            if result.user_notice:
+                try:
+                    await send_text(event, result.user_notice)
+                except Exception as notify_exc:
+                    logger.warning("[精画工坊] 部分完成/降级提醒发送失败（成品已交付不重发）：%s", type(notify_exc).__name__)
             logger.info(
                 "[精画工坊] 完成 job=%s platform=%s status=%s selected=%s model=%s profile=%s color=%s(%s) elapsed=%.2fs",
                 result.job_id,
@@ -733,9 +768,13 @@ class ImageHarnessPlugin(Star):
                     render_track=last_result.render_track,
                     ttl_sec=self._safe_int(self.cfg.get("followup_ttl_sec", 1800), 1800),
                 )
-        except asyncio.TimeoutError:
-            logger.warning("[精画工坊] 任务执行超过总时限，已中断并释放并发锁")
+        except PolicyDenied as exc:
+            consumed = 0
             if lease_id:
+                try:
+                    consumed = await asyncio.to_thread(self.policy_store.get_lease_image_attempts, lease_id)
+                except Exception:
+                    consumed = 0
                 await asyncio.to_thread(
                     self.policy_store.release,
                     lease_id,
@@ -747,12 +786,46 @@ class ImageHarnessPlugin(Star):
                     cfg=policy_cfg,
                 )
                 lease_id = None
-            await send_text(event, "本次生成耗时超过上限已自动取消，本次不扣除次数，请稍后再试。")
+            msg = str(exc)
+            if consumed > 0:
+                msg = f"{msg}（个人/群任务次数已退回，但已有 {consumed} 次生图请求已提交，可能产生服务商费用，该部分全局日配额不退回。）"
+            await send_text(event, msg)
+        except asyncio.TimeoutError:
+            logger.warning("[精画工坊] 任务执行超过总时限，已中断并释放并发锁")
+            consumed = 0
+            if lease_id:
+                try:
+                    consumed = await asyncio.to_thread(self.policy_store.get_lease_image_attempts, lease_id)
+                except Exception:
+                    consumed = 0
+                await asyncio.to_thread(
+                    self.policy_store.release,
+                    lease_id,
+                    refund=True,
+                    platform=platform,
+                    user_id=user_id,
+                    group_id=group_id,
+                    api_failed=False,
+                    cfg=policy_cfg,
+                )
+                lease_id = None
+            if consumed > 0:
+                await send_text(
+                    event,
+                    f"本次生成耗时超过上限已自动取消：个人任务次数已退回，但已有 {consumed} 次生图请求已提交至生成服务（可能产生服务商费用，全局生图日配额保留该部分）。",
+                )
+            else:
+                await send_text(event, "本次生成耗时超过上限已自动取消，本次不扣除次数，请稍后再试。")
         except ReferenceLoadError as exc:
             await send_text(event, str(exc))
         except ProviderConfigError as exc:
             logger.warning("[精画工坊] 配置异常：%s", getattr(exc, "log_detail", None) or exc)
+            consumed = 0
             if lease_id:
+                try:
+                    consumed = await asyncio.to_thread(self.policy_store.get_lease_image_attempts, lease_id)
+                except Exception:
+                    consumed = 0
                 await asyncio.to_thread(
                     self.policy_store.release,
                     lease_id,
@@ -764,12 +837,21 @@ class ImageHarnessPlugin(Star):
                     cfg=policy_cfg,
                 )
                 lease_id = None
+            suffix = (
+                f"（个人任务次数已退回，但已有 {consumed} 次生图请求已提交，可能产生服务商费用。）"
+                if consumed > 0
+                else ""
+            )
             if effective_admin and not group_id:
-                await send_text(event, str(exc))
+                await send_text(event, str(exc) + suffix)
             else:
                 await send_text(
                     event,
-                    "生图服务当前配置异常，本次不扣除次数，请联系管理员检查插件设置与后台日志。",
+                    (
+                        f"生图服务当前配置异常：个人任务次数已退回，但已有 {consumed} 次生图请求已提交（可能产生费用），请联系管理员检查插件设置与后台日志。"
+                        if consumed > 0
+                        else "生图服务当前配置异常，本次不扣除次数，请联系管理员检查插件设置与后台日志。"
+                    ),
                 )
         except ProviderAPIError as exc:
             if getattr(exc, "safety_blocked", False):
@@ -790,7 +872,12 @@ class ImageHarnessPlugin(Star):
             else:
                 logger.warning("[精画工坊] 上游接口失败：%s", exc)
                 counts_circuit = bool(getattr(exc, "counts_for_circuit", True))
+                consumed = 0
                 if lease_id:
+                    try:
+                        consumed = await asyncio.to_thread(self.policy_store.get_lease_image_attempts, lease_id)
+                    except Exception:
+                        consumed = 0
                     await asyncio.to_thread(
                         self.policy_store.release,
                         lease_id,
@@ -802,10 +889,21 @@ class ImageHarnessPlugin(Star):
                         cfg=policy_cfg,
                     )
                     lease_id = None
-                await send_text(event, "上游生图接口暂时不可用，本次不扣除次数，请稍后再试。")
+                if consumed > 0:
+                    await send_text(
+                        event,
+                        f"上游生图接口暂时不可用：个人任务次数已退回，但已有 {consumed} 次生图请求已提交至生成服务（可能产生服务商费用，全局生图日配额保留该部分）。",
+                    )
+                else:
+                    await send_text(event, "上游生图接口暂时不可用，本次不扣除次数，请稍后再试。")
         except Exception as exc:
             logger.warning("[精画工坊] 内部异常：%s", type(exc).__name__, exc_info=True)
+            consumed = 0
             if lease_id:
+                try:
+                    consumed = await asyncio.to_thread(self.policy_store.get_lease_image_attempts, lease_id)
+                except Exception:
+                    consumed = 0
                 await asyncio.to_thread(
                     self.policy_store.release,
                     lease_id,
@@ -817,7 +915,13 @@ class ImageHarnessPlugin(Star):
                     cfg=policy_cfg,
                 )
                 lease_id = None
-            await send_text(event, "生图流程发生内部异常，本次不扣除次数，请稍后再试。")
+            if consumed > 0:
+                await send_text(
+                    event,
+                    f"生图流程发生内部异常：个人任务次数已退回，但已有 {consumed} 次生图请求已提交至生成服务（可能产生服务商费用，全局生图日配额保留该部分）。",
+                )
+            else:
+                await send_text(event, "生图流程发生内部异常，本次不扣除次数，请稍后再试。")
         finally:
             if lease_id:
                 await asyncio.to_thread(

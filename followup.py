@@ -11,10 +11,25 @@ from .planner_rules import SAFETY_POLICY_CLAUSE
 
 JOB_DIR_NAME_RE = re.compile(r"^job_\w+$")
 _LABEL_ALT = r"(?:主标题|标题|副标题|眉标|亮点|落款|结论)"
-EDIT_KV_RE = re.compile(
-    rf"(?:^|[\s,，;；]+)(?:P(\d{{1,2}})\s*)?({_LABEL_ALT})\s*[=＝:：]\s*"
-    rf"((?:(?!(?:[\s,，;；]+(?:P\d{{1,2}}\s*)?{_LABEL_ALT}\s*[=＝:：])|[,，;；\n]).)+)"
+_FIELD_HEADER_RE = re.compile(
+    rf"(?:^|(?P<sep>[\s,，;；\n]+))(?:[Pp](?P<page>\d{{1,2}})\s*)?(?P<label>{_LABEL_ALT})\s*(?P<op>[=＝:：])"
 )
+EDIT_KV_RE = _FIELD_HEADER_RE
+
+_POSTER_LABELS = {"主标题", "标题", "副标题", "眉标", "亮点", "落款"}
+_PPT_LABELS = {"主标题", "标题", "副标题", "结论"}
+
+_UNKNOWN_HEAD_PAGE_RE = re.compile(r"^\s*[Pp]\d{1,2}\s+[^\s=＝:：]{1,12}\s*[=＝:：]")
+_UNKNOWN_HEAD_EQ_RE = re.compile(r"^\s*[\u4e00-\u9fffA-Za-z0-9_]{1,8}\s*[=＝]\s*\S*")
+_BAD_EMBED_PAGE_HEADER_RE = re.compile(r"(?:^|[\s,，;；\n]+)[Pp]\d{1,2}\s+[^\s=＝:：]{1,10}\s*[=＝:：]")
+_BAD_EMBED_KNOWN_UNKNOWN_RE = re.compile(
+    r"(?:^|[\s,，;；\n]+)(?:正文|要点|备注|页眉|页脚|副标|主标|子标题|未知字段|卡片|配色|字体)\s*[=＝]"
+)
+_DANGLING_PAGE_TAIL_RE = re.compile(r"(?:^|[\s,，;；\n]+)[Pp]\d{1,2}$")
+
+
+class StructuredTextEditError(ValueError):
+    """确定为结构化改字指令但存在语法、字段、页码或空值错误时抛出（拒绝部分写入）。"""
 
 
 def write_resume_manifest(job_dir: Path, payload: dict[str, Any]) -> Path:
@@ -82,45 +97,183 @@ def resolve_manifest_ref_files(job_dir: Path, manifest: dict[str, Any]) -> tuple
     return out, missing
 
 
-def parse_deterministic_text_edits(edit_text: str, render_track: str) -> dict[str, Any] | None:
-    """解析确定性键值改字语法（如 `标题=秋季音乐节 副标题=周六见` 或 `P2 标题=核心指标`）。"""
-    matches = list(EDIT_KV_RE.finditer((edit_text or "").strip()))
-    if not matches:
+def _record_trunc(
+    truncations: list[dict[str, Any]],
+    *,
+    field: str,
+    limit: int,
+    original_len: int,
+    kind: str = "chars",
+) -> None:
+    if original_len > limit:
+        truncations.append({
+            "field": field,
+            "limit": limit,
+            "original_len": original_len,
+            "kind": kind,
+        })
+
+
+def format_truncation_notice(truncations: list[dict[str, Any]]) -> str:
+    """将截断记录格式化为面向用户的简洁中文提示（去重）。"""
+    if not truncations:
+        return ""
+    seen: set[tuple[str, int, str]] = set()
+    parts: list[str] = []
+    for t in truncations:
+        field = str(t.get("field") or "文本字段")
+        limit = int(t.get("limit") or 0)
+        orig = int(t.get("original_len") or 0)
+        kind = str(t.get("kind") or "chars")
+        key = (field, limit, kind)
+        if key in seen or limit <= 0:
+            continue
+        seen.add(key)
+        if kind == "items":
+            parts.append(f"{field}（原 {orig} 项，已截断为前 {limit} 项）")
+        else:
+            parts.append(f"{field}（原 {orig} 字，已截断为 {limit} 字）")
+    if not parts:
+        return ""
+    return "提示：以下内容超出长度/条数上限已自动截断：" + "；".join(parts) + "。"
+
+
+def parse_deterministic_text_edits_detailed(
+    edit_text: str,
+    render_track: str,
+    *,
+    slide_count: int | None = None,
+) -> dict[str, Any] | None:
+    """按相邻字段头边界精确解析结构化改字语法，返回 `{"patch": ..., "truncations": [...]}`。
+
+    - 若不是结构化语法（自然语言改字），返回 None；
+    - 若确定是结构化语法但含未知字段、跨模式字段、越界页码、空值或前置残余，抛出 StructuredTextEditError，绝不部分写入。
+    """
+    text = (edit_text or "").strip()
+    if not text:
         return None
+
+    matches = list(_FIELD_HEADER_RE.finditer(text))
+    if not matches:
+        if _UNKNOWN_HEAD_PAGE_RE.match(text) or _UNKNOWN_HEAD_EQ_RE.match(text):
+            raise StructuredTextEditError(
+                "检测到结构化改字语法，但包含无法识别的字段名，未做部分修改。"
+                "请使用：单页海报（主标题/标题/副标题/眉标/亮点/落款）、多页PPT（P页码 标题/副标题/结论）。"
+            )
+        return None
+
+    prefix = text[: matches[0].start()].strip()
+    if prefix:
+        raise StructuredTextEditError(
+            f"检测到无法识别的前置内容「{prefix[:20]}」，为避免部分修改已拒绝执行。"
+        )
+
+    allowed_labels = _POSTER_LABELS if render_track == "editable_poster_pptx" else (
+        _PPT_LABELS if render_track == "editable_pptx" else set()
+    )
     patch: dict[str, Any] = {}
     slide_patches: dict[int, dict[str, Any]] = {}
+    truncations: list[dict[str, Any]] = []
     last_p_idx = 0
-    for m in matches:
-        page_str, label, val = m.group(1), m.group(2), m.group(3).strip()
+
+    for idx, m in enumerate(matches):
+        page_str = m.group("page")
+        label = m.group("label")
+        next_start = matches[idx + 1].start() if (idx + 1) < len(matches) else len(text)
+        val = text[m.end() : next_start].strip()
+
         if not val:
-            continue
+            raise StructuredTextEditError(
+                f"字段「{label}」缺少修改内容，为避免部分修改已拒绝执行。"
+            )
+        if (
+            _BAD_EMBED_PAGE_HEADER_RE.search(val)
+            or _BAD_EMBED_KNOWN_UNKNOWN_RE.search(val)
+            or _DANGLING_PAGE_TAIL_RE.search(val)
+        ):
+            raise StructuredTextEditError(
+                f"字段「{label}」之后检测到无法识别的字段或孤立页码，为避免部分修改已拒绝执行。"
+                "请确认字段名属于当前模式支持的范围（海报：主标题/标题/副标题/眉标/亮点/落款；PPT：标题/副标题/结论）。"
+            )
+
+        if allowed_labels and label not in allowed_labels:
+            supported = "、".join(sorted(allowed_labels))
+            raise StructuredTextEditError(
+                f"当前模式不支持修改字段「{label}」（支持：{supported}），未做部分修改。"
+            )
+
         if render_track == "editable_poster_pptx":
+            if page_str:
+                p_num = int(page_str)
+                if p_num != 1:
+                    raise StructuredTextEditError(
+                        f"单页可编辑海报不支持页码 P{p_num}，请去掉页码后重试，未做部分修改。"
+                    )
             if label in ("主标题", "标题"):
+                _record_trunc(truncations, field="标题", limit=16, original_len=len(val))
                 patch["title"] = val[:16]
             elif label == "副标题":
+                _record_trunc(truncations, field="副标题", limit=28, original_len=len(val))
                 patch["subtitle"] = val[:28]
             elif label == "眉标":
+                _record_trunc(truncations, field="眉标", limit=20, original_len=len(val))
                 patch["eyebrow"] = val[:20]
             elif label == "亮点":
-                patch["highlights"] = [x.strip()[:14] for x in re.split(r"[/|、]", val) if x.strip()][:4]
+                raw_items = [x.strip() for x in re.split(r"[/|、]", val) if x.strip()]
+                if not raw_items:
+                    raise StructuredTextEditError("字段「亮点」拆分后为空，未做部分修改。")
+                _record_trunc(truncations, field="亮点", limit=4, original_len=len(raw_items), kind="items")
+                out_items = []
+                for i_it, it in enumerate(raw_items[:4], start=1):
+                    _record_trunc(truncations, field=f"亮点第{i_it}项", limit=14, original_len=len(it))
+                    out_items.append(it[:14])
+                patch["highlights"] = out_items
             elif label == "落款":
-                patch["footer_lines"] = [x.strip()[:36] for x in re.split(r"[/|；;]", val) if x.strip()][:3]
+                raw_lines = [x.strip() for x in re.split(r"[/|；;]", val) if x.strip()]
+                if not raw_lines:
+                    raise StructuredTextEditError("字段「落款」拆分后为空，未做部分修改。")
+                _record_trunc(truncations, field="落款", limit=3, original_len=len(raw_lines), kind="items")
+                out_lines = []
+                for i_ln, ln in enumerate(raw_lines[:3], start=1):
+                    _record_trunc(truncations, field=f"落款第{i_ln}行", limit=36, original_len=len(ln))
+                    out_lines.append(ln[:36])
+                patch["footer_lines"] = out_lines
         elif render_track == "editable_pptx":
             if page_str:
-                p_idx = max(0, int(page_str) - 1)
+                p_num = int(page_str)
+                if p_num < 1:
+                    raise StructuredTextEditError(f"页码 P{p_num} 非法，页码必须从 P1 开始，未做部分修改。")
+                if slide_count is not None and p_num > slide_count:
+                    raise StructuredTextEditError(
+                        f"页码 P{p_num} 超出范围（当前共 {slide_count} 页），未做部分修改。"
+                    )
+                p_idx = p_num - 1
                 last_p_idx = p_idx
             else:
                 p_idx = last_p_idx
+            disp_page = f"P{p_idx + 1} "
             sp = slide_patches.setdefault(p_idx, {})
             if label in ("主标题", "标题"):
+                _record_trunc(truncations, field=f"{disp_page}标题", limit=16, original_len=len(val))
                 sp["title"] = val[:16]
             elif label == "副标题":
+                _record_trunc(truncations, field=f"{disp_page}副标题", limit=28, original_len=len(val))
                 sp["subtitle"] = val[:28]
             elif label == "结论":
+                _record_trunc(truncations, field=f"{disp_page}结论", limit=28, original_len=len(val))
                 sp["footer"] = val[:28]
+
     if render_track == "editable_pptx" and slide_patches:
         patch["slides"] = slide_patches
-    return patch or None
+    if not patch:
+        return None
+    return {"patch": patch, "truncations": truncations}
+
+
+def parse_deterministic_text_edits(edit_text: str, render_track: str) -> dict[str, Any] | None:
+    """解析确定性键值改字语法（保留原有返回值接口；非法结构化直接抛 StructuredTextEditError）。"""
+    res = parse_deterministic_text_edits_detailed(edit_text, render_track)
+    return res["patch"] if res is not None else None
 
 
 def has_effective_text_patch(patch: Any, render_track: str, spec: dict[str, Any]) -> bool:
@@ -152,39 +305,66 @@ def has_effective_text_patch(patch: Any, render_track: str, spec: dict[str, Any]
     return False
 
 
-def apply_text_patch(spec: dict[str, Any], render_track: str, patch: dict[str, Any]) -> dict[str, Any]:
-    """白名单应用文本补丁并统一长度截断，返回新 dict 不原地修改输入。"""
+def apply_text_patch_with_report(
+    spec: dict[str, Any],
+    render_track: str,
+    patch: dict[str, Any],
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """白名单应用文本补丁并统一长度截断，返回 `(new_spec, truncations)` 不原地修改输入。"""
     new_spec = json.loads(json.dumps(spec, ensure_ascii=False))
+    truncations: list[dict[str, Any]] = []
     if not isinstance(patch, dict):
-        return new_spec
+        return new_spec, truncations
     if render_track == "editable_poster_pptx":
         ps = dict(new_spec.get("poster_spec") if isinstance(new_spec.get("poster_spec"), dict) else new_spec)
-        limits = {"eyebrow": 20, "title": 16, "subtitle": 28}
-        for k, lim in limits.items():
+        limits = {"eyebrow": (20, "眉标"), "title": (16, "标题"), "subtitle": (28, "副标题")}
+        for k, (lim, disp) in limits.items():
             if k in patch and isinstance(patch[k], str) and patch[k].strip():
-                ps[k] = patch[k].strip()[:lim]
+                sv = patch[k].strip()
+                _record_trunc(truncations, field=disp, limit=lim, original_len=len(sv))
+                ps[k] = sv[:lim]
         if "highlights" in patch and isinstance(patch["highlights"], list):
-            ps["highlights"] = [str(x).strip()[:14] for x in patch["highlights"] if str(x).strip()][:4]
+            cleaned = [str(x).strip() for x in patch["highlights"] if str(x).strip()]
+            _record_trunc(truncations, field="亮点", limit=4, original_len=len(cleaned), kind="items")
+            out_h = []
+            for i_h, x in enumerate(cleaned[:4], start=1):
+                _record_trunc(truncations, field=f"亮点第{i_h}项", limit=14, original_len=len(x))
+                out_h.append(x[:14])
+            ps["highlights"] = out_h
         if "footer_lines" in patch and isinstance(patch["footer_lines"], list):
-            ps["footer_lines"] = [str(x).strip()[:36] for x in patch["footer_lines"] if str(x).strip()][:3]
+            cleaned_f = [str(x).strip() for x in patch["footer_lines"] if str(x).strip()]
+            _record_trunc(truncations, field="落款", limit=3, original_len=len(cleaned_f), kind="items")
+            out_f = []
+            for i_f, x in enumerate(cleaned_f[:3], start=1):
+                _record_trunc(truncations, field=f"落款第{i_f}行", limit=36, original_len=len(x))
+                out_f.append(x[:36])
+            ps["footer_lines"] = out_f
         if "poster_spec" in new_spec and isinstance(new_spec["poster_spec"], dict):
             new_spec["poster_spec"] = ps
-            return new_spec
-        return ps
+            return new_spec, truncations
+        return ps, truncations
     if render_track == "editable_pptx":
         slides = list(new_spec.get("slides") or [])
         sp_map = patch.get("slides") if isinstance(patch.get("slides"), dict) else {}
-        s_limits = {"title": 16, "subtitle": 28, "footer": 28}
+        s_limits = {"title": (16, "标题"), "subtitle": (28, "副标题"), "footer": (28, "结论")}
         for k_idx, sp in sp_map.items():
             try:
                 idx = int(k_idx)
             except (TypeError, ValueError):
                 continue
             if 0 <= idx < len(slides) and isinstance(slides[idx], dict) and isinstance(sp, dict):
-                for fk, lim in s_limits.items():
+                for fk, (lim, disp) in s_limits.items():
                     if fk in sp and isinstance(sp[fk], str) and sp[fk].strip():
-                        slides[idx][fk] = sp[fk].strip()[:lim]
+                        sv = sp[fk].strip()
+                        _record_trunc(truncations, field=f"P{idx + 1} {disp}", limit=lim, original_len=len(sv))
+                        slides[idx][fk] = sv[:lim]
         new_spec["slides"] = slides
+    return new_spec, truncations
+
+
+def apply_text_patch(spec: dict[str, Any], render_track: str, patch: dict[str, Any]) -> dict[str, Any]:
+    """白名单应用文本补丁并统一长度截断，返回新 dict 不原地修改输入。"""
+    new_spec, _ = apply_text_patch_with_report(spec, render_track, patch)
     return new_spec
 
 

@@ -1,4 +1,4 @@
-"""纯 Python 视觉提示词与可编辑 PPTX 核心引擎（v3.0.0，挂载 visual_kb）。
+"""纯 Python 视觉提示词与可编辑 PPTX 核心引擎（v3.0.1，挂载 visual_kb）。
 
 支持四大执行路径，严格遵守「检查 1 次 -> 合格放行 / 硬错最多仅修 1 次」：
 1. 常规无参考图 生图（海报 / 信息图 / 动漫 -> .png）
@@ -31,10 +31,13 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
+import inspect
 import json
+import os
 import random
 import re
 import shutil
+import stat
 import time
 import uuid
 from dataclasses import asdict, dataclass, field
@@ -47,10 +50,13 @@ Image.MAX_IMAGE_PIXELS = 40_000_000
 
 from .followup import (
     apply_text_patch,
+    apply_text_patch_with_report,
     build_followup_safety_and_patch_prompt,
+    format_truncation_notice,
     has_effective_text_patch,
     load_resume_manifest,
     parse_deterministic_text_edits,
+    parse_deterministic_text_edits_detailed,
     resolve_manifest_file,
     write_resume_manifest,
 )
@@ -65,6 +71,7 @@ from .pptx_builder import (
     resolve_palette_roles,
 )
 from .providers import ProviderConfigError
+from .policy import PolicyDenied
 
 MAX_PROMPT_LEN = 1200
 MAX_REFERENCE_IMAGES = 4
@@ -274,8 +281,12 @@ class JobBudget:
         self.reserved_primary_retries = 0
 
 
-async def _gather_cancel_on_fatal(coros: list[Any]) -> list[Any]:
-    """并发执行任务，首个未捕获致命异常（如安全拦截/配置错）出现时立即取消其余未完成任务并原样抛出。"""
+async def _gather_cancel_on_fatal(
+    coros: list[Any],
+    *,
+    abort_event: asyncio.Event | None = None,
+) -> list[Any]:
+    """并发执行任务，首个未捕获致命异常（如安全拦截/配置错）出现时立即置位 abort 并取消其余任务。"""
     tasks = [asyncio.create_task(c) for c in coros]
     if not tasks:
         return []
@@ -283,16 +294,26 @@ async def _gather_cancel_on_fatal(coros: list[Any]) -> list[Any]:
     try:
         while pending:
             done, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_EXCEPTION)
+            fatal_exc: BaseException | None = None
             for t in done:
+                if t.cancelled():
+                    continue
                 exc = t.exception()
                 if exc is not None:
-                    for p in pending:
-                        p.cancel()
-                    if pending:
-                        await asyncio.gather(*pending, return_exceptions=True)
-                    raise exc
+                    fatal_exc = exc
+                    break
+            if fatal_exc is not None:
+                if abort_event is not None:
+                    abort_event.set()
+                for p in pending:
+                    p.cancel()
+                if pending:
+                    await asyncio.gather(*pending, return_exceptions=True)
+                raise fatal_exc
         return [t.result() for t in tasks]
     except BaseException:
+        if abort_event is not None:
+            abort_event.set()
         for t in tasks:
             if not t.done():
                 t.cancel()
@@ -413,6 +434,92 @@ def _build_controlled_retry_prompt(
     return cand or orig, strategy, lost
 
 
+JOB_OWNERSHIP_MARKER_FILE = ".image_studio_job_owner.json"
+JOB_OWNERSHIP_SCHEMA_VERSION = 1
+JOB_OWNERSHIP_PLUGIN_ID = "astrbot_image_studio"
+AUTO_JOB_DIR_NAME_RE = re.compile(r"^job_\d{10,13}_[0-9a-f]{6}$")
+_FILE_ATTRIBUTE_REPARSE_POINT = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+
+
+def _is_reparse_or_symlink(path: Path) -> bool:
+    """判断路径是否为符号链接、Windows 目录联接或其他重解析点（异常按不安全处理）。"""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return True
+    if stat.S_ISLNK(st.st_mode):
+        return True
+    attrs = int(getattr(st, "st_file_attributes", 0) or 0)
+    return bool(attrs & _FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def _write_job_ownership_marker(job_dir: Path, job_id: str) -> None:
+    """仅在插件新建的自动编号任务目录中写入专属归属标记（独立于 resume_manifest.json）。"""
+    marker_path = job_dir / JOB_OWNERSHIP_MARKER_FILE
+    payload = {
+        "schema_version": JOB_OWNERSHIP_SCHEMA_VERSION,
+        "plugin_id": JOB_OWNERSHIP_PLUGIN_ID,
+        "job_id": job_id,
+        "created_at": time.time(),
+    }
+    marker_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def _create_owned_job_dir(jobs_root: Path, requested_job_id: str | None = None) -> tuple[str, Path]:
+    """创建任务目录：仅原子新建成功的自动编号目录写入归属标记，绝不给已存在目录补标。"""
+    jobs_root.mkdir(parents=True, exist_ok=True)
+    if requested_job_id:
+        job_id = str(requested_job_id)
+        job_dir = jobs_root / job_id
+        job_dir.mkdir(parents=True, exist_ok=True)
+        return job_id, job_dir
+
+    for _ in range(8):
+        job_id = f"job_{int(time.time())}_{uuid.uuid4().hex[:6]}"
+        job_dir = jobs_root / job_id
+        try:
+            job_dir.mkdir(parents=False, exist_ok=False)
+        except FileExistsError:
+            continue
+        _write_job_ownership_marker(job_dir, job_id)
+        return job_id, job_dir
+    raise RuntimeError("连续多次创建唯一任务目录失败")
+
+
+def _verify_owned_job_dir(root_resolved: Path, cand: Path) -> tuple[bool, float]:
+    """严格校验直接子目录归属：名称格式 + 非链接/重解析点 + 归属标记字段全匹配。"""
+    if not AUTO_JOB_DIR_NAME_RE.fullmatch(cand.name):
+        return False, 0.0
+    if _is_reparse_or_symlink(cand):
+        return False, 0.0
+    try:
+        st_dir = os.lstat(cand)
+        if not stat.S_ISDIR(st_dir.st_mode):
+            return False, 0.0
+        if cand.parent.resolve() != root_resolved:
+            return False, 0.0
+        if cand.resolve().parent != root_resolved:
+            return False, 0.0
+        marker = cand / JOB_OWNERSHIP_MARKER_FILE
+        if _is_reparse_or_symlink(marker):
+            return False, 0.0
+        st_mf = os.lstat(marker)
+        if not stat.S_ISREG(st_mf.st_mode) or st_mf.st_size <= 0 or st_mf.st_size > 4096:
+            return False, 0.0
+        data = json.loads(marker.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            return False, 0.0
+        if data.get("schema_version") != JOB_OWNERSHIP_SCHEMA_VERSION:
+            return False, 0.0
+        if data.get("plugin_id") != JOB_OWNERSHIP_PLUGIN_ID:
+            return False, 0.0
+        if data.get("job_id") != cand.name:
+            return False, 0.0
+        return True, float(st_dir.st_mtime)
+    except (OSError, ValueError, TypeError):
+        return False, 0.0
+
+
 def _prune_old_jobs(
     jobs_root: Path,
     *,
@@ -420,25 +527,32 @@ def _prune_old_jobs(
     max_dirs: int = 100,
     min_protect_sec: int = 3600,
 ) -> None:
-    """自动轮转清理超过保留期或数量上限的历史 job_ 目录（跳过近期活跃续改目录）。"""
+    """安全轮转清理超过保留期或数量上限的历史自有 job_ 目录（绝不误删无标记/外部/链接目录）。"""
     try:
-        if not jobs_root.is_dir():
+        if not jobs_root.is_dir() or _is_reparse_or_symlink(jobs_root):
             return
+        root_resolved = jobs_root.resolve()
         now_ts = time.time()
-        job_dirs = [p for p in jobs_root.iterdir() if p.is_dir() and p.name.startswith("job_")]
         cutoff = now_ts - max_age_days * 86400
         protect_cutoff = now_ts - max(3600, int(min_protect_sec))
         kept: list[tuple[float, Path]] = []
-        for p in job_dirs:
-            mtime = p.stat().st_mtime
+
+        for p in list(jobs_root.iterdir()):
+            ok, mtime = _verify_owned_job_dir(root_resolved, p)
+            if not ok:
+                continue
             if mtime < cutoff and mtime < protect_cutoff:
-                shutil.rmtree(p, ignore_errors=True)
+                ok2, mtime2 = _verify_owned_job_dir(root_resolved, p)
+                if ok2 and mtime2 < cutoff and mtime2 < protect_cutoff:
+                    shutil.rmtree(p, ignore_errors=True)
             else:
                 kept.append((mtime, p))
+
         if len(kept) > max_dirs:
             kept.sort(key=lambda x: x[0], reverse=True)
-            for mtime, p in kept[max_dirs:]:
-                if mtime < protect_cutoff:
+            for _mtime, p in kept[max_dirs:]:
+                ok2, mtime2 = _verify_owned_job_dir(root_resolved, p)
+                if ok2 and mtime2 < protect_cutoff:
                     shutil.rmtree(p, ignore_errors=True)
     except OSError:
         pass
@@ -477,6 +591,7 @@ class HarnessRequest:
     deadline_ts: float | None = None
     edit_v0_enabled_providers: tuple[str, ...] = ()
     visual_ppt_max_deck_retries: int = 2
+    budget_context: Any | None = None
 
 
 @dataclass(slots=True)
@@ -484,7 +599,7 @@ class HarnessResult:
     job_id: str
     job_dir: Path
     final_image_path: Path | None
-    status: str                            # PASS | PASS_AFTER_EDIT | SAFETY_BLOCKED | PPT_DONE
+    status: str                            # PASS | PASS_AFTER_EDIT | SAFETY_BLOCKED | PPT_DONE | PLAN_INCOMPLETE
     category: str
     render_track: str
     template_id: str
@@ -505,6 +620,10 @@ class HarnessResult:
     total_elapsed_sec: float = 0.0
     step_timings: dict[str, float] = field(default_factory=dict)
     user_notice: str = ""
+    partial_completed: bool = False
+    planned_pages: int = 0
+    completed_pages: int = 0
+    failed_pages: list[int] = field(default_factory=list)
 
     def to_report_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -541,11 +660,81 @@ class ImageHarnessEngine:
 
     @staticmethod
     def _is_non_fallback_error(exc: Exception) -> bool:
-        """安全拦截与配置错误绝不走静默兜底。"""
+        """安全拦截与配置/凭据错误绝不走静默兜底。"""
         if getattr(exc, "safety_blocked", False):
+            return True
+        if getattr(exc, "config_error", False):
+            return True
+        if getattr(exc, "error_category", "") in {"safety", "auth"}:
+            return True
+        if getattr(exc, "status", None) == 401:
             return True
         name = type(exc).__name__
         return "ConfigError" in name
+
+    @staticmethod
+    def _supports_before_submit(fn: Any) -> bool:
+        try:
+            sig = inspect.signature(fn)
+        except (TypeError, ValueError):
+            return False
+        return "before_submit" in sig.parameters
+
+    async def _invoke_billable_generation(
+        self,
+        *,
+        fn: Any,
+        kwargs: dict[str, Any],
+        budget_ctx: Any | None,
+        op_id: str | None = None,
+        job_id: str = "",
+        stage: str = "",
+        use_reserved: bool,
+        abort_event: asyncio.Event | None = None,
+    ) -> Any:
+        """统一提交前原子记账边界：为每个实际操作分配唯一内部编号，duplicate=True 严禁继续发起请求。"""
+        if abort_event is not None and abort_event.is_set():
+            raise asyncio.CancelledError()
+        committed = False
+        clean_op = str(op_id or "").strip()
+        if not clean_op:
+            if budget_ctx is not None and hasattr(budget_ctx, "next_op_id"):
+                clean_op = budget_ctx.next_op_id(job_id or "job", stage or "gen")
+            else:
+                clean_op = f"{job_id or 'job'}:{stage or 'gen'}:{uuid.uuid4().hex[:8]}"
+        effective_op_id = clean_op
+
+        async def _commit_gate() -> None:
+            nonlocal committed
+            if abort_event is not None and abort_event.is_set():
+                raise asyncio.CancelledError()
+            if committed:
+                raise PolicyDenied(f"检测到重复提交同一生图操作（{effective_op_id}），已阻止再次发起付费请求。")
+            if budget_ctx is None:
+                committed = True
+                return
+            consume_fn = budget_ctx.consume_attempt
+            try:
+                sig = inspect.signature(consume_fn)
+                has_reject = "reject_duplicate" in sig.parameters
+            except (TypeError, ValueError):
+                has_reject = False
+            if has_reject:
+                res = await asyncio.to_thread(
+                    consume_fn, effective_op_id, use_reserved=use_reserved, reject_duplicate=True
+                )
+            else:
+                res = await asyncio.to_thread(consume_fn, effective_op_id, use_reserved=use_reserved)
+            if isinstance(res, dict) and res.get("duplicate"):
+                raise PolicyDenied(f"检测到重复生图记账编号（{effective_op_id}），已阻止再次发起付费请求。")
+            committed = True
+
+        if self._supports_before_submit(fn):
+            call_kwargs = dict(kwargs)
+            call_kwargs["before_submit"] = _commit_gate
+            return await fn(**call_kwargs)
+        await _commit_gate()
+        return await fn(**kwargs)
 
     def _infer_aspect_ratio(self, req: HarnessRequest, domain: str) -> str:
         if req.aspect_ratio:
@@ -990,6 +1179,8 @@ class ImageHarnessEngine:
             )
             return (v1_path if winner == "v1" else v0_path), winner, report
         except Exception as exc:
+            if self._is_non_fallback_error(exc):
+                raise
             # 异常降级交付 v1（不丢图、不计熔断）
             report = {
                 "order": order,
@@ -1025,6 +1216,8 @@ class ImageHarnessEngine:
         budget: JobBudget | None = None,
         is_primary: bool = True,
         edit_v0_enabled_providers: tuple[str, ...] = (),
+        budget_ctx: Any | None = None,
+        abort_event: asyncio.Event | None = None,
     ) -> tuple[Path, str, dict[str, Any] | None, dict[str, Any] | None]:
         """核心单图闭环：生图 v0 -> 检查 1 次（异常降级放行 v0）-> 仅硬错触发最多 1 次 v1 -> 可选 v0/v1 硬错二选一。"""
         try:
@@ -1048,6 +1241,8 @@ class ImageHarnessEngine:
                 budget=budget,
                 is_primary=is_primary,
                 edit_v0_enabled_providers=edit_v0_enabled_providers,
+                budget_ctx=budget_ctx,
+                abort_event=abort_event,
             )
         finally:
             if is_primary and budget is not None:
@@ -1075,6 +1270,8 @@ class ImageHarnessEngine:
         budget: JobBudget | None = None,
         is_primary: bool = True,
         edit_v0_enabled_providers: tuple[str, ...] = (),
+        budget_ctx: Any | None = None,
+        abort_event: asyncio.Event | None = None,
     ) -> tuple[Path, str, dict[str, Any] | None, dict[str, Any] | None]:
         tag = _sanitize_path_token(tag, "img")
         clean_gen_prompt = _strip_hex_codes(prompt)
@@ -1086,7 +1283,15 @@ class ImageHarnessEngine:
         }
         if image_model:
             gen_kwargs_v0["model"] = image_model
-        res_v0 = await self.client.generate_image(**gen_kwargs_v0)
+        res_v0 = await self._invoke_billable_generation(
+            fn=self.client.generate_image,
+            kwargs=gen_kwargs_v0,
+            budget_ctx=budget_ctx,
+            job_id=job_dir.name,
+            stage=f"{tag}:v0",
+            use_reserved=True,
+            abort_event=abort_event,
+        )
         timings[f"generate_{tag}_v0"] = res_v0.elapsed_sec
         v0_path = job_dir / f"{tag}_v0.png"
         v0_path.write_bytes(res_v0.image_bytes)
@@ -1118,6 +1323,10 @@ class ImageHarnessEngine:
             timings[f"critic_{tag}_v0"] = critic_res.elapsed_sec
             verdict = dict(critic_res.data or {})
         except Exception as exc:
+            if self._is_non_fallback_error(exc):
+                if abort_event is not None:
+                    abort_event.set()
+                raise
             verdict = {"passed": True, "critic_degraded": True, "error": type(exc).__name__}
             (job_dir / f"critic_{tag}_v0.json").write_text(
                 json.dumps(verdict, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -1202,6 +1411,10 @@ class ImageHarnessEngine:
                         zoom_triggered_rois = raw_rois
                         should_retry = True
             except Exception as exc:
+                if self._is_non_fallback_error(exc):
+                    if abort_event is not None:
+                        abort_event.set()
+                    raise
                 verdict["zoom_critic_degraded"] = True
                 verdict["zoom_critic_error"] = type(exc).__name__
 
@@ -1263,8 +1476,26 @@ class ImageHarnessEngine:
             }
             if image_model:
                 gen_kwargs_v1["model"] = image_model
-            res_v1 = await self.client.generate_image(**gen_kwargs_v1)
+            res_v1 = await self._invoke_billable_generation(
+                fn=self.client.generate_image,
+                kwargs=gen_kwargs_v1,
+                budget_ctx=budget_ctx,
+                job_id=job_dir.name,
+                stage=f"{tag}:v1",
+                use_reserved=False,
+                abort_event=abort_event,
+            )
+        except PolicyDenied:
+            verdict = {**verdict, "retry_skipped_by_global_budget": True}
+            (job_dir / f"critic_{tag}_v0.json").write_text(
+                json.dumps(verdict, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+            return v0_path, "v0", verdict, None
         except Exception as exc:
+            if self._is_non_fallback_error(exc):
+                if abort_event is not None:
+                    abort_event.set()
+                raise
             verdict = {**verdict, "v1_degraded": True, "v1_error": type(exc).__name__}
             (job_dir / f"critic_{tag}_v0.json").write_text(
                 json.dumps(verdict, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -1338,7 +1569,8 @@ class ImageHarnessEngine:
         job_t0 = time.perf_counter()
         if req.ppt_mode == "visual_slide_pptx":
             # 整页视觉大片模式：严格上限 6 页，注入全局风格锁；逐页关闭审美重绘与 v0/v1 二选一
-            target_pages = min(req.ppt_pages or 5, 6)
+            accepted_pages = min(max(1, int(req.ppt_pages)), 6) if req.ppt_pages else None
+            target_pages = accepted_pages or 5
             style_lock = self._build_global_style_lock(activation, req.enable_color_rules)
             sys_prompt = (
                 "你是视觉大片演示文稿策划师（整页图模式）。请根据用户主题规划演示大纲。\n"
@@ -1371,9 +1603,28 @@ class ImageHarnessEngine:
                     step_timings=timings, user_notice="请求内容未通过安全审查。",
                 )
             slides_raw = _normalize_slides_list(plan_data.get("slides"))[:target_pages]
-            if not slides_raw:
-                slides_raw = [{"title": clean_prompt[:24], "image_prompt": clean_prompt, "speaker_notes": ""}]
+            if not slides_raw or (accepted_pages is not None and len(slides_raw) < accepted_pages):
+                if accepted_pages is not None:
+                    diff = accepted_pages - len(slides_raw)
+                    p_notice = (
+                        f"规划页数不足：本次按模式上限核定 {accepted_pages} 页，模型仅规划出 {len(slides_raw)} 页"
+                        f"（缺少 {diff} 页）。已停止生成，未发起任何生图请求，任务次数已退回，请重试或精简需求。"
+                    )
+                else:
+                    p_notice = "规划结果为空，未能生成有效大纲。已停止生成，未发起任何生图请求，任务次数已退回，请重试。"
+                return HarnessResult(
+                    job_id=job_id, job_dir=job_dir, final_image_path=None, final_pptx_path=None,
+                    status="PLAN_INCOMPLETE", category="ppt", render_track="visual_slide_pptx",
+                    template_id="visual_slide_pptx", aspect_ratio="16:9", resolution=req.resolution,
+                    spec=plan_data, style_profile_id=profile_id,
+                    total_elapsed_sec=round(sum(timings.values()), 2),
+                    step_timings=timings, user_notice=p_notice,
+                    planned_pages=accepted_pages or 0, completed_pages=0,
+                )
             plan_data["slides"] = slides_raw
+
+            if req.budget_context is not None:
+                await asyncio.to_thread(req.budget_context.reserve_initial, len(slides_raw))
 
             cap = _clamp_visual_ppt_deck_retries(req.visual_ppt_max_deck_retries)
             deck_retries = 0 if (req.max_refinements < 1 or cap <= 0) else min(cap, len(slides_raw))
@@ -1385,17 +1636,20 @@ class ImageHarnessEngine:
                 min_image_timeout_sec=min_to,
             )
             sem = asyncio.Semaphore(2)
+            abort_event = asyncio.Event()
             lock_tag = str(profile.get("display_name") or "")
 
-            async def _gen_visual_slide(idx_s: int, sl: dict[str, Any]) -> tuple[int, Path | None, str, Exception | None]:
+            async def _gen_visual_slide(idx_s: int, sl: dict[str, Any]) -> tuple[int, Path | None, str, Exception | None, str]:
                 raw_sp = _strip_hex_codes(str(sl.get("image_prompt") or sl.get("title") or clean_prompt))
                 if style_lock and (not lock_tag or lock_tag not in raw_sp):
                     locked_prompt = f"【整套共享视觉风格（第 {idx_s+1}/{len(slides_raw)} 页）】{style_lock}\n【本页画面】{raw_sp}"
                 else:
                     locked_prompt = raw_sp
                 async with sem:
+                    if abort_event.is_set():
+                        raise asyncio.CancelledError()
                     if idx_s > 0 and not budget.can_afford("optional_slide"):
-                        return idx_s, None, "", None
+                        return idx_s, None, "", None, "时间预算不足"
                     try:
                         img_p, _, _, _ = await self._generate_and_single_check_image(
                             job_dir=job_dir,
@@ -1416,31 +1670,41 @@ class ImageHarnessEngine:
                             budget=budget,
                             is_primary=(idx_s == 0),
                             edit_v0_enabled_providers=req.edit_v0_enabled_providers,
+                            budget_ctx=req.budget_context,
+                            abort_event=abort_event,
                         )
-                        return idx_s, img_p, str(sl.get("speaker_notes") or ""), None
+                        return idx_s, img_p, str(sl.get("speaker_notes") or ""), None, ""
+                    except asyncio.CancelledError:
+                        raise
                     except Exception as exc:
-                        if self._is_non_fallback_error(exc):
+                        if self._is_non_fallback_error(exc) or isinstance(exc, PolicyDenied):
+                            abort_event.set()
                             raise
-                        return idx_s, None, "", exc
+                        reason = "生成超时" if ("timeout" in str(exc).lower() or isinstance(exc, TimeoutError) or getattr(exc, "status", None) == 504) else "生成失败"
+                        return idx_s, None, "", exc, reason
 
             results_raw = await _gather_cancel_on_fatal(
-                [_gen_visual_slide(i, sl) for i, sl in enumerate(slides_raw)]
+                [_gen_visual_slide(i, sl) for i, sl in enumerate(slides_raw)],
+                abort_event=abort_event,
             )
             slide_imgs: list[Path] = []
             notes_list: list[str] = []
             failed_pages: list[int] = []
+            failed_reasons: list[str] = []
             last_slide_exc: Exception | None = None
             for idx_r, r_item in enumerate(results_raw):
                 if isinstance(r_item, Exception):
                     raise r_item
-                idx_s, img_p, note_s, err = r_item
+                idx_s, img_p, note_s, err, fail_reason = r_item
                 if img_p is not None:
                     slide_imgs.append(img_p)
                     notes_list.append(note_s)
                 else:
                     if err is not None:
                         last_slide_exc = err
-                    failed_pages.append(idx_s + 1)
+                    pno = idx_s + 1
+                    failed_pages.append(pno)
+                    failed_reasons.append(f"原第 {pno} 页{fail_reason or '生成异常'}")
             if not slide_imgs:
                 raise (last_slide_exc or RuntimeError("整图版 PPT 全部页面均生成失败"))
             fname = _safe_filename(str(plan_data.get("deck_title") or "演示文稿"), ".pptx")
@@ -1452,7 +1716,11 @@ class ImageHarnessEngine:
                 speaker_notes=notes_list,
             )
             wall_s = round(time.perf_counter() - job_t0, 2)
-            notice = f"提示：第 {','.join(str(p) for p in failed_pages)} 页生成异常已自动跳过，其余页面已完整打包。" if failed_pages else ""
+            notice = (
+                f"原计划 {len(slides_raw)} 页，已交付 {len(slide_imgs)} 页。{'；'.join(failed_reasons)}，已跳过。"
+                if failed_pages
+                else ""
+            )
             res = HarnessResult(
                 job_id=job_id, job_dir=job_dir, final_image_path=slide_imgs[0],
                 final_pptx_path=pptx_path, final_pptx_name=fname,
@@ -1462,6 +1730,10 @@ class ImageHarnessEngine:
                 color_rule_mode=activation.get("color_policy", ""),
                 color_palette_id=",".join(p["palette_id"] for p in (activation.get("selected_palettes") or [])) or profile_id,
                 total_elapsed_sec=wall_s, step_timings=timings, user_notice=notice,
+                partial_completed=bool(failed_pages),
+                planned_pages=len(slides_raw),
+                completed_pages=len(slide_imgs),
+                failed_pages=failed_pages,
             )
             write_resume_manifest(job_dir, {
                 "job_id": job_id, "render_track": "visual_slide_pptx", "domain": "ppt",
@@ -1557,10 +1829,27 @@ class ImageHarnessEngine:
                 step_timings=timings, user_notice="请求内容未通过安全审查。",
             )
 
-        max_ed_pages = min(req.ppt_pages or 8, 15)
+        accepted_ed_pages = min(max(1, int(req.ppt_pages)), 15) if req.ppt_pages else None
+        max_ed_pages = accepted_ed_pages or 8
         slides_list = _normalize_slides_list(plan_data.get("slides"))[:max_ed_pages]
-        if not slides_list:
-            slides_list = [{"layout": "title_cover", "section_tag": "", "title": clean_prompt[:24], "subtitle": "", "items": []}]
+        if not slides_list or (accepted_ed_pages is not None and len(slides_list) < accepted_ed_pages):
+            if accepted_ed_pages is not None:
+                diff = accepted_ed_pages - len(slides_list)
+                p_notice = (
+                    f"规划页数不足：本次按模式上限核定 {accepted_ed_pages} 页，模型仅规划出 {len(slides_list)} 页"
+                    f"（缺少 {diff} 页）。已停止生成，未发起任何生图请求，任务次数已退回，请重试或精简需求。"
+                )
+            else:
+                p_notice = "规划结果为空，未能生成有效大纲。已停止生成，未发起任何生图请求，任务次数已退回，请重试。"
+            return HarnessResult(
+                job_id=job_id, job_dir=job_dir, final_image_path=None, final_pptx_path=None,
+                status="PLAN_INCOMPLETE", category="ppt", render_track="editable_pptx",
+                template_id="editable_pptx", aspect_ratio="16:9", resolution=req.resolution,
+                spec=plan_data, style_profile_id=profile_id,
+                total_elapsed_sec=round(sum(timings.values()), 2),
+                step_timings=timings, user_notice=p_notice,
+                planned_pages=accepted_ed_pages or 0, completed_pages=0,
+            )
         plan_data["slides"] = slides_list
 
         referenced_ids = {
@@ -1569,10 +1858,30 @@ class ImageHarnessEngine:
             if str(sl.get("image_id") or "").strip()
         }
         raw_assets = plan_data.get("content_images") if isinstance(plan_data.get("content_images"), list) else []
-        filtered_assets = [
-            asset for asset in raw_assets
-            if isinstance(asset, dict) and str(asset.get("id") or "").strip() in referenced_ids
-        ][:target_visual_cnt]
+        # 提前消除重复原始编号歧义：同一 raw_aid 至多保留 1 个有效槽位（空 prompt 允许被后续同名有效项替换）
+        all_raw_by_id: dict[str, dict[str, Any]] = {}
+        for asset in raw_assets:
+            if not isinstance(asset, dict):
+                continue
+            aid = str(asset.get("id") or "").strip()
+            if not aid:
+                continue
+            if aid not in all_raw_by_id:
+                all_raw_by_id[aid] = asset
+            else:
+                prev_prompt = str(all_raw_by_id[aid].get("prompt") or "").strip()
+                cur_prompt = str(asset.get("prompt") or "").strip()
+                if not prev_prompt and cur_prompt:
+                    all_raw_by_id[aid] = asset
+        matched_unique_assets = [asset for aid, asset in all_raw_by_id.items() if aid in referenced_ids]
+        filtered_assets = matched_unique_assets[:target_visual_cnt]
+        truncated_asset_ids = {
+            str(a.get("id") or "").strip() for a in matched_unique_assets[target_visual_cnt:] if str(a.get("id") or "").strip()
+        }
+
+        initial_img_need = 1 + sum(1 for a in filtered_assets if str(a.get("prompt") or "").strip())
+        if req.budget_context is not None:
+            await asyncio.to_thread(req.budget_context.reserve_initial, initial_img_need)
 
         min_to = self.client.min_image_timeout_sec() if hasattr(self.client, "min_image_timeout_sec") else 120.0
         ed_retries = 1 if req.max_refinements >= 1 else 0
@@ -1583,6 +1892,7 @@ class ImageHarnessEngine:
             min_image_timeout_sec=min_to,
         )
         ed_sem = asyncio.Semaphore(2)
+        abort_event = asyncio.Event()
 
         cover_prompt = str(
             plan_data.get("cover_bg_prompt")
@@ -1591,6 +1901,8 @@ class ImageHarnessEngine:
 
         async def _gen_cover() -> tuple[Path, str, dict[str, Any] | None, dict[str, Any] | None, bool, str]:
             async with ed_sem:
+                if abort_event.is_set():
+                    raise asyncio.CancelledError()
                 try:
                     c_bg, c_ver, c_crit, c_cmp = await self._generate_and_single_check_image(
                         job_dir=job_dir, tag="cover_bg", prompt=cover_prompt, user_prompt=f"{clean_prompt}（封面高清大片，纯视觉无字）",
@@ -1601,31 +1913,39 @@ class ImageHarnessEngine:
                         max_refinements=req.max_refinements, timings=timings,
                         budget=ed_budget, is_primary=True,
                         edit_v0_enabled_providers=req.edit_v0_enabled_providers,
+                        budget_ctx=req.budget_context,
+                        abort_event=abort_event,
                     )
                     return c_bg, c_ver, c_crit, c_cmp, False, ""
+                except asyncio.CancelledError:
+                    raise
                 except Exception as exc:
-                    if self._is_non_fallback_error(exc):
+                    if self._is_non_fallback_error(exc) or isinstance(exc, PolicyDenied):
+                        abort_event.set()
                         raise
                     fb_bg = await asyncio.to_thread(
                         generate_gradient_fallback_cover, job_dir / "cover_bg_fallback.png", palette_roles
                     )
                     return fb_bg, "fallback", None, None, True, "提示：封面图生成遇到上游临时异常，已自动采用配色渐变封面兜底并完成整份 PPT 排版。"
 
-        async def _gen_asset(idx_a: int, asset: dict[str, Any]) -> tuple[str, str, Path | None]:
+        async def _gen_asset(idx_a: int, asset: dict[str, Any]) -> tuple[str, str, Path | None, str]:
             raw_aid = str(asset.get("id") or f"img_{idx_a + 1}").strip()
-            safe_aid = _sanitize_path_token(raw_aid, f"img_{idx_a + 1}")
+            # 分配稳定唯一的内部槽位标签，彻底避免 img.1 与 img1 或中文名清洗后重名/覆盖/少记账
+            slot_tag = f"visual_asset_{idx_a + 1}"
             aprompt = str(asset.get("prompt") or "").strip()
             if not aprompt:
-                return raw_aid, safe_aid, None
+                return raw_aid, slot_tag, None, "empty_prompt"
             async with ed_sem:
+                if abort_event.is_set():
+                    raise asyncio.CancelledError()
                 if not ed_budget.can_afford("optional_visual"):
-                    return raw_aid, safe_aid, None
+                    return raw_aid, slot_tag, None, "time_budget"
                 try:
                     vis_path, _, _, _ = await self._generate_and_single_check_image(
                         job_dir=job_dir,
-                        tag=f"visual_{safe_aid}",
+                        tag=slot_tag,
                         prompt=aprompt,
-                        user_prompt=f"{clean_prompt}（内页配图 {safe_aid}：{asset.get('caption', '')}，纯视觉无字）",
+                        user_prompt=f"{clean_prompt}（内页配图 {idx_a + 1}：{asset.get('caption', '')}，纯视觉无字）",
                         aspect_ratio="4:3",
                         resolution=req.resolution,
                         activation=activation,
@@ -1640,27 +1960,84 @@ class ImageHarnessEngine:
                         budget=ed_budget,
                         is_primary=False,
                         edit_v0_enabled_providers=req.edit_v0_enabled_providers,
+                        budget_ctx=req.budget_context,
+                        abort_event=abort_event,
                     )
-                    return raw_aid, safe_aid, vis_path
+                    return raw_aid, slot_tag, vis_path, "ok"
+                except asyncio.CancelledError:
+                    raise
                 except Exception as exc:
+                    if self._is_non_fallback_error(exc) or isinstance(exc, PolicyDenied):
+                        abort_event.set()
+                        raise
                     try:
-                        (job_dir / f"visual_{safe_aid}_error.txt").write_text(
+                        (job_dir / f"{slot_tag}_error.txt").write_text(
                             f"{type(exc).__name__}: {exc}\n", encoding="utf-8"
                         )
                     except OSError:
                         pass
-                    return raw_aid, safe_aid, None
+                    is_to = (
+                        "timeout" in str(exc).lower()
+                        or isinstance(exc, TimeoutError)
+                        or getattr(exc, "status", None) == 504
+                    )
+                    return raw_aid, slot_tag, None, ("timeout" if is_to else "gen_failed")
 
         gathered = await _gather_cancel_on_fatal(
-            [_gen_cover(), *(_gen_asset(i, a) for i, a in enumerate(filtered_assets))]
+            [_gen_cover(), *(_gen_asset(i, a) for i, a in enumerate(filtered_assets))],
+            abort_event=abort_event,
         )
         cover_bg, cover_ver, cover_critic, cover_cmp, cover_is_fallback, cover_notice = gathered[0]
         slide_visuals: dict[str, Path] = {}
-        for raw_aid, safe_aid, vis_path in gathered[1:]:
-            if vis_path is not None:
-                slide_visuals[safe_aid] = vis_path
-                if raw_aid and raw_aid != safe_aid:
-                    slide_visuals[raw_aid] = vis_path
+        asset_status: dict[str, str] = {}
+        for raw_aid, _slot_tag, vis_path, status_code in gathered[1:]:
+            if raw_aid:
+                asset_status[raw_aid] = status_code
+            if vis_path is not None and vis_path.is_file() and raw_aid:
+                # 仅按精确原始编号映射，绝不写入清洗后的同名键覆盖其他配图
+                slide_visuals[raw_aid] = vis_path
+
+        # 以最终实际页面需求为准，逐页核对 split_image_text 是否真实具备独立配图
+        missing_visual_entries: list[tuple[int, str]] = []
+        for pno, sl in enumerate(slides_list, start=1):
+            if str(sl.get("layout") or "").strip() != "split_image_text":
+                continue
+            iid = str(sl.get("image_id") or "").strip()
+            feat_path = slide_visuals.get(iid) if iid else slide_visuals.get(f"slide_{pno}")
+            if feat_path is not None and feat_path.is_file():
+                continue
+            if not iid:
+                reason = "未指定配图编号"
+            elif iid in asset_status:
+                sc = asset_status[iid]
+                if sc == "empty_prompt":
+                    reason = "配图提示词为空"
+                elif sc == "time_budget":
+                    reason = "剩余时间不足已跳过"
+                elif sc == "timeout":
+                    reason = "配图生成失败（超时）"
+                else:
+                    reason = "配图生成失败"
+            elif iid in truncated_asset_ids:
+                reason = "超出单次内页配图上限未生成"
+            elif iid in all_raw_by_id:
+                raw_p = str(all_raw_by_id[iid].get("prompt") or "").strip()
+                reason = "配图提示词为空" if not raw_p else "未生成独立配图"
+            else:
+                reason = "配图清单缺失或引用编号不匹配"
+            missing_visual_entries.append((pno, reason))
+        missing_visual_pages = [p for p, _ in missing_visual_entries]
+
+        notice_parts: list[str] = []
+        if cover_notice:
+            notice_parts.append(cover_notice)
+        if missing_visual_entries:
+            detail_str = "；".join(f"第 {p} 页（{r}）" for p, r in missing_visual_entries)
+            if cover_is_fallback:
+                notice_parts.append(f"提示：{detail_str}缺少独立配图，且封面已采用渐变兜底，已自动切换为纯文字版式。")
+            else:
+                notice_parts.append(f"提示：{detail_str}缺少独立配图，已使用封面图片替代。")
+        final_ed_notice = "\n".join(notice_parts)
 
         fname = _safe_filename(str(plan_data.get("deck_title") or "可编辑演示文稿"), ".pptx")
         pptx_path = job_dir / fname
@@ -1687,7 +2064,11 @@ class ImageHarnessEngine:
             layout_engine="python-pptx",
             color_rule_mode=activation.get("color_policy", ""),
             color_palette_id=",".join(p["palette_id"] for p in (activation.get("selected_palettes") or [])) or profile_id,
-            total_elapsed_sec=wall_s, step_timings=timings, user_notice=cover_notice,
+            total_elapsed_sec=wall_s, step_timings=timings, user_notice=final_ed_notice,
+            partial_completed=bool(cover_is_fallback or missing_visual_pages),
+            planned_pages=len(slides_list),
+            completed_pages=len(slides_list),
+            failed_pages=[],
         )
         write_resume_manifest(job_dir, {
             "job_id": job_id, "render_track": "editable_pptx", "domain": "ppt",
@@ -1702,10 +2083,17 @@ class ImageHarnessEngine:
             "spec": plan_data, "palette_roles": palette_roles, "layout_params": layout_params,
             "files": {"cover_file": cover_bg.name, "asset_files": {k: v.name for k, v in slide_visuals.items()}},
         })
+        degraded_flags: list[str] = []
+        if cover_is_fallback:
+            degraded_flags.append("cover_gradient_fallback")
+        if missing_visual_pages:
+            degraded_flags.append(
+                "editable_visual_text_fallback" if cover_is_fallback else "editable_visual_cover_fallback"
+            )
         await self._emit_metrics({
             "mode": "ppt_editable", "domain": "ppt", "style_profile_id": profile_id,
             "color_policy": activation.get("color_policy", ""),
-            "degraded_flags": ["cover_gradient_fallback"] if cover_is_fallback else [],
+            "degraded_flags": degraded_flags,
             "wall_elapsed_sec": wall_s, "step_timings": timings, "status": res.status,
         })
         return res
@@ -1785,7 +2173,16 @@ class ImageHarnessEngine:
             }
             if resolved_gif_model:
                 gif_call_kwargs["model"] = resolved_gif_model
-            gif_res = await self.client.generate_gif(**gif_call_kwargs)
+            if req.budget_context is not None:
+                await asyncio.to_thread(req.budget_context.reserve_initial, 1)
+            gif_res = await self._invoke_billable_generation(
+                fn=self.client.generate_gif,
+                kwargs=gif_call_kwargs,
+                budget_ctx=req.budget_context,
+                job_id=job_dir.name,
+                stage="gif_native:v0",
+                use_reserved=True,
+            )
             timings["gif_native_api"] = gif_res.elapsed_sec
             final_gif = job_dir / "final.gif"
             final_gif.write_bytes(gif_res.image_bytes)
@@ -1868,15 +2265,25 @@ class ImageHarnessEngine:
         except (TypeError, ValueError):
             frame_duration_ms = 160
 
+        if req.budget_context is not None:
+            await asyncio.to_thread(req.budget_context.reserve_initial, 1 if clean_refs else 2)
+
         if clean_refs:
             gif_refs = clean_refs
         else:
             base_prompt = _strip_hex_codes(str(plan.get("base_image_prompt") or clean_prompt).strip())
-            base_res = await self.client.generate_image(
-                prompt=base_prompt,
-                reference_images=None,
-                aspect_ratio=aspect_ratio,
-                resolution=req.resolution,
+            base_res = await self._invoke_billable_generation(
+                fn=self.client.generate_image,
+                kwargs={
+                    "prompt": base_prompt,
+                    "reference_images": None,
+                    "aspect_ratio": aspect_ratio,
+                    "resolution": req.resolution,
+                },
+                budget_ctx=req.budget_context,
+                job_id=job_dir.name,
+                stage="gif_base:v0",
+                use_reserved=True,
             )
             timings["gif_base_image"] = base_res.elapsed_sec
             base_path = job_dir / "base.png"
@@ -1889,14 +2296,21 @@ class ImageHarnessEngine:
         if static_hint:
             motion_prompt += f"\n必须保持静止不变的区域：{static_hint}"
 
-        gif_res = await self.client.generate_gif(
-            prompt=motion_prompt,
-            reference_images=gif_refs,
-            strategy=strategy,
-            frame_count=frame_count,
-            frame_duration_ms=frame_duration_ms,
-            aspect_ratio=aspect_ratio,
-            timeout_sec=480.0,
+        gif_res = await self._invoke_billable_generation(
+            fn=self.client.generate_gif,
+            kwargs={
+                "prompt": motion_prompt,
+                "reference_images": gif_refs,
+                "strategy": strategy,
+                "frame_count": frame_count,
+                "frame_duration_ms": frame_duration_ms,
+                "aspect_ratio": aspect_ratio,
+                "timeout_sec": 480.0,
+            },
+            budget_ctx=req.budget_context,
+            job_id=job_dir.name,
+            stage="gif_synth:v0",
+            use_reserved=True,
         )
         timings["gif_synthesize"] = gif_res.elapsed_sec
         final_gif = job_dir / "final.gif"
@@ -1925,11 +2339,27 @@ class ImageHarnessEngine:
         await asyncio.to_thread(
             _prune_old_jobs, self.jobs_root, min_protect_sec=max(3600, self.followup_ttl_sec)
         )
-        job_id = req.job_id or f"job_{int(time.time())}_{uuid.uuid4().hex[:6]}"
-        job_dir = self.jobs_root / job_id
-        job_dir.mkdir(parents=True, exist_ok=True)
+        job_id, job_dir = _create_owned_job_dir(self.jobs_root, req.job_id)
         timings: dict[str, float] = {}
 
+        try:
+            return await self._run_impl(req=req, job_t0=job_t0, job_id=job_id, job_dir=job_dir, timings=timings)
+        finally:
+            if req.budget_context is not None:
+                try:
+                    await asyncio.to_thread(req.budget_context.release_unused)
+                except Exception:
+                    pass
+
+    async def _run_impl(
+        self,
+        *,
+        req: HarnessRequest,
+        job_t0: float,
+        job_id: str,
+        job_dir: Path,
+        timings: dict[str, float],
+    ) -> HarnessResult:
         clean_prompt = sanitize_user_prompt(req.prompt)
         if hasattr(self.kb_router, "extract_explicit_style_hint"):
             inline_style, stripped_prompt = self.kb_router.extract_explicit_style_hint(clean_prompt)
@@ -1960,6 +2390,7 @@ class ImageHarnessEngine:
                 deadline_ts=req.deadline_ts,
                 edit_v0_enabled_providers=req.edit_v0_enabled_providers,
                 visual_ppt_max_deck_retries=req.visual_ppt_max_deck_retries,
+                budget_context=req.budget_context,
             )
             return await self._run_ppt_job(
                 req=req_ppt, clean_prompt=clean_prompt, job_id=job_id, job_dir=job_dir, timings=timings
@@ -2072,7 +2503,9 @@ class ImageHarnessEngine:
                     profile_id = str(profile.get("profile_id") or "")
                     aspect_ratio = re_ar
                     plan_data = re_data
-            except Exception:
+            except Exception as exc:
+                if self._is_non_fallback_error(exc):
+                    raise
                 # 重规划异常时无缝回退首轮已过安全校验的结果
                 pass
         (job_dir / "plan.json").write_text(
@@ -2104,6 +2537,9 @@ class ImageHarnessEngine:
             min_image_timeout_sec=single_min_to,
         )
 
+        if req.budget_context is not None:
+            await asyncio.to_thread(req.budget_context.reserve_initial, 1)
+
         if req.editable_poster:
             bg_prompt = str(plan_data.get("bg_image_prompt") or clean_prompt).strip()
             bg_prompt = self._apply_handedness_precheck(
@@ -2120,6 +2556,7 @@ class ImageHarnessEngine:
                 image_model=resolved_img_model,
                 budget=single_budget, is_primary=True,
                 edit_v0_enabled_providers=req.edit_v0_enabled_providers,
+                budget_ctx=req.budget_context,
             )
             palette_roles = resolve_palette_roles(
                 activation.get("selected_palettes"),
@@ -2190,6 +2627,7 @@ class ImageHarnessEngine:
             image_model=resolved_img_model,
             budget=single_budget, is_primary=True,
             edit_v0_enabled_providers=req.edit_v0_enabled_providers,
+            budget_ctx=req.budget_context,
         )
         final_path = job_dir / "final.png"
         shutil.copy2(img_path, final_path)
@@ -2247,7 +2685,10 @@ class ImageHarnessEngine:
             raise ValueError("纯改字不重画仅支持可编辑海报/PPT，如需改图请发「改图 ...」或「再来一张」。")
 
         spec = manifest.get("spec") if isinstance(manifest.get("spec"), dict) else {}
-        det_patch = parse_deterministic_text_edits(instruction, render_track)
+        slide_count = len(spec.get("slides") or []) if render_track == "editable_pptx" else None
+        det_info = parse_deterministic_text_edits_detailed(instruction, render_track, slide_count=slide_count)
+        det_patch = det_info["patch"] if det_info is not None else None
+        det_truncs = list(det_info["truncations"]) if det_info is not None else []
         if det_patch is not None and is_admin:
             patch = det_patch
         else:
@@ -2286,14 +2727,15 @@ class ImageHarnessEngine:
             raise ValueError(
                 "未能从指令中解析出有效的文字修改字段（示例：改字 标题=新标题 副标题=新副标题；多页PPT可写 改字 P2 标题=新标题）。"
             )
-        new_spec = apply_text_patch(spec, render_track, patch)
+        new_spec, apply_truncs = apply_text_patch_with_report(spec, render_track, patch)
+        trunc_notice = format_truncation_notice(det_truncs + apply_truncs)
         return await self._repack_followup_pptx(
             old_dir=old_dir,
             manifest=manifest,
             new_spec=new_spec,
             new_palette_roles=manifest.get("palette_roles") or resolve_palette_roles(None),
             color_policy=str(manifest.get("color_policy") or ""),
-            notice="",
+            notice=trunc_notice,
             job_t0=job_t0,
         )
 
@@ -2342,9 +2784,7 @@ class ImageHarnessEngine:
         notice: str,
         job_t0: float,
     ) -> HarnessResult:
-        new_job_id = f"job_{int(time.time())}_{uuid.uuid4().hex[:6]}"
-        new_dir = self.jobs_root / new_job_id
-        new_dir.mkdir(parents=True, exist_ok=True)
+        new_job_id, new_dir = _create_owned_job_dir(self.jobs_root)
         render_track = str(manifest.get("render_track") or "")
         aspect_ratio = str(manifest.get("aspect_ratio") or ("16:9" if render_track == "editable_pptx" else "3:4"))
         layout_params = manifest.get("layout_params") if isinstance(manifest.get("layout_params"), dict) else {}

@@ -48,11 +48,29 @@ from .gemini_client import (
     JsonGenResult,
     RETRYABLE_STATUS,
     _extract_json_object,
+    _looks_like_param_incompatible_text,
     _redact,
+    build_http_api_error,
+    classify_http_error,
 )
 
 ProviderAPIError = GeminiAPIError
 ProviderConfigError = GeminiConfigError
+
+_OPENAI_SAFETY_FINISH_REASONS = frozenset(
+    {
+        "content_filter",
+        "safety",
+        "prohibited_content",
+        "recitation",
+        "blocklist",
+        "spii",
+        "moderation",
+        "sensitive",
+        "image_safety",
+        "image_prohibited_content",
+    }
+)
 
 VALID_VLM_PROVIDERS = {"gemini_native", "openai_compat", "openai_responses"}
 VALID_IMAGE_PROVIDERS = {
@@ -581,6 +599,7 @@ def build_unified_config_from_plugin_cfg(
     gif_explicit_key = str(cfg.get("gif_api_key") or "").strip()
     gif_explicit_env_file = str(cfg.get("gif_env_file_path") or "").strip()
     gif_explicit_model = str(cfg.get("gif_model") or "").strip()
+    has_gif_cred = bool(gif_explicit_key or gif_explicit_env_file)
     gif_explicit_configured = bool(
         gif_explicit_base
         or gif_explicit_key
@@ -588,70 +607,101 @@ def build_unified_config_from_plugin_cfg(
         or gif_explicit_model.lower().startswith(("gpt-image-2.6", "openai/gpt-image-2.6"))
     )
 
-    is_openrouter_gif = (
-        gif_provider == "openrouter_images_26"
-        or (
-            gif_provider == "auto"
-            and image_provider == "openrouter_images"
-            and not gif_explicit_base
+    if gif_provider == "openrouter_images_26":
+        is_openrouter_gif = True
+    elif gif_provider == "openai_images_26":
+        is_openrouter_gif = False
+    elif gif_provider == "codex_subscription":
+        is_openrouter_gif = False
+    elif gif_explicit_base:
+        is_openrouter_gif = bool(
+            is_official_endpoint("openrouter_images", gif_explicit_base)
+            or (image_provider == "openrouter_images" and _is_same_origin(img_base, gif_explicit_base))
         )
-        or (
-            gif_provider == "auto"
-            and bool(gif_explicit_base)
-            and is_official_endpoint("openrouter_images", gif_explicit_base)
-        )
-    )
-    gif_protocol_key = "openrouter_images" if is_openrouter_gif else "openai_images"
-
-    if gif_explicit_base:
-        gif_base = gif_explicit_base.rstrip("/")
-    elif image_provider in {"openai_images", "openrouter_images"} and img_base:
-        gif_base = img_base.rstrip("/")
     else:
-        gif_base = DEFAULT_BASES[gif_protocol_key].rstrip("/")
-
-    gif_is_official = is_official_endpoint(gif_protocol_key, gif_base)
-    gif_env_file = gif_explicit_env_file if (gif_is_official or gif_explicit_env_file) else ""
-
-    reuse_gif_key = ""
-    if image_provider != "codex_subscription" and img_key and _is_same_origin(img_base, gif_base):
-        reuse_gif_key = img_key
-    elif vlm_key and _is_same_origin(vlm_base, gif_base):
-        reuse_gif_key = vlm_key
-
-    gif_key = _resolve_api_key(
-        explicit_key=gif_explicit_key,
-        env_file=gif_env_file,
-        provider=gif_protocol_key,
-        api_base=gif_base,
-        fallback_key=reuse_gif_key,
-        env_file_explicit=bool(gif_explicit_env_file),
-    )
-    gif_parsed = _parse_key_file(gif_env_file) if gif_env_file else {}
-    if not gif_explicit_model and is_openrouter_gif:
-        gif_explicit_model = (
-            gif_parsed.get("OPENROUTER_GIF_MODEL", "").strip()
-            or img_parsed.get("OPENROUTER_GIF_MODEL", "").strip()
+        is_openrouter_gif = bool(
+            image_provider == "openrouter_images"
+            or (
+                image_provider not in {"openai_images", "openrouter_images"}
+                and gif_explicit_model.lower().startswith("openai/gpt-image-2.6")
+            )
         )
+    gif_protocol_key = "openrouter_images" if is_openrouter_gif else "openai_images"
+    same_vendor_image = (image_provider == gif_protocol_key) and bool(img_base)
+    img_is_official_for_gif = same_vendor_image and is_official_endpoint(gif_protocol_key, img_base)
+
     gif_config_error = ""
     gif_config_error_log = ""
-    if (gif_provider in {"openai_images_26", "openrouter_images_26"} or gif_explicit_configured) and not gif_key:
-        if not gif_is_official:
-            host = _safe_host_for_log(gif_base)
-            gif_config_error = (
-                "检测到 GIF 端（gif_api_base）使用自定义网关：出于安全考虑，禁止自动复用环境变量或默认厂商密钥。"
-                "请在插件设置中为该网关单独填写 gif_api_key（或 gif_env_file_path）。"
-            )
-            gif_config_error_log = (
-                f"GIF 端自定义网关（{host}）缺少独立密钥，已拒绝自动复用环境变量或默认厂商密钥。"
-            )
+    gif_key = ""
+    gif_parsed: dict[str, str] = {}
+
+    if gif_provider == "codex_subscription":
+        gif_base = ""
+        gif_proxy = None
+    else:
+        if gif_explicit_base:
+            gif_base = gif_explicit_base.rstrip("/")
+        elif gif_provider in {"openrouter_images_26", "openai_images_26"}:
+            # 显式指定 GIF 协议且地址留空时，始终使用该协议官方默认地址，严禁继承自定义画师中转站
+            gif_base = DEFAULT_BASES[gif_protocol_key].rstrip("/")
+        elif same_vendor_image:
+            if not img_is_official_for_gif and has_gif_cred:
+                host = _safe_host_for_log(img_base)
+                gif_base = ""
+                gif_config_error = (
+                    "检测到 gif_provider=auto 且已单独配置 GIF 密钥，但画师端使用自定义网关且 gif_api_base 留空："
+                    "为避免密钥发往未指定地址，请显式填写 gif_api_base（并确认 gif_provider）。"
+                )
+                gif_config_error_log = (
+                    f"gif_provider=auto 且存在独立 GIF 凭据，画师端自定义网关（{host}）未在 gif_api_base 明确指定，已拒绝隐式复用。"
+                )
+            else:
+                gif_base = img_base.rstrip("/")
         else:
-            gif_config_error = (
-                "尚未配置 OpenRouter 2.6 原生 GIF 的 API Key：请在 AstrBot 插件设置填写 gif_api_key，或配置 OPENROUTER_API_KEY 环境变量。"
-                if is_openrouter_gif
-                else "尚未配置 OpenAI Images 2.6 原生 GIF 的 API Key：请在 AstrBot 插件设置填写 gif_api_key，或配置 OPENAI_API_KEY 环境变量。"
+            gif_base = DEFAULT_BASES[gif_protocol_key].rstrip("/")
+
+        if not gif_config_error:
+            gif_is_official = is_official_endpoint(gif_protocol_key, gif_base)
+            gif_env_file = gif_explicit_env_file if (gif_is_official or gif_explicit_env_file) else ""
+
+            reuse_gif_key = ""
+            if image_provider != "codex_subscription" and img_key and _is_same_origin(img_base, gif_base):
+                reuse_gif_key = img_key
+            elif vlm_key and _is_same_origin(vlm_base, gif_base):
+                reuse_gif_key = vlm_key
+
+            gif_key = _resolve_api_key(
+                explicit_key=gif_explicit_key,
+                env_file=gif_env_file,
+                provider=gif_protocol_key,
+                api_base=gif_base,
+                fallback_key=reuse_gif_key,
+                env_file_explicit=bool(gif_explicit_env_file),
             )
-    gif_proxy = str(cfg.get("gif_proxy") or "").strip() or (None if _is_loopback_url(gif_base) else shared_proxy)
+            gif_parsed = _parse_key_file(gif_env_file) if gif_env_file else {}
+            if not gif_explicit_model and is_openrouter_gif:
+                gif_explicit_model = gif_parsed.get("OPENROUTER_GIF_MODEL", "").strip()
+                if not gif_explicit_model and same_vendor_image and _is_same_origin(img_base, gif_base):
+                    gif_explicit_model = img_parsed.get("OPENROUTER_GIF_MODEL", "").strip()
+            if (gif_provider in {"openai_images_26", "openrouter_images_26"} or gif_explicit_configured) and not gif_key:
+                if not gif_is_official:
+                    host = _safe_host_for_log(gif_base)
+                    gif_config_error = (
+                        "检测到 GIF 端（gif_api_base）使用自定义网关：出于安全考虑，禁止自动复用环境变量或默认厂商密钥。"
+                        "请在插件设置中为该网关单独填写 gif_api_key（或 gif_env_file_path）。"
+                    )
+                    gif_config_error_log = (
+                        f"GIF 端自定义网关（{host}）缺少独立密钥，已拒绝自动复用环境变量或默认厂商密钥。"
+                    )
+                else:
+                    gif_config_error = (
+                        "尚未配置 OpenRouter 2.6 原生 GIF 的 API Key：请在 AstrBot 插件设置填写 gif_api_key，或配置 OPENROUTER_API_KEY 环境变量。"
+                        if is_openrouter_gif
+                        else "尚未配置 OpenAI Images 2.6 原生 GIF 的 API Key：请在 AstrBot 插件设置填写 gif_api_key，或配置 OPENAI_API_KEY 环境变量。"
+                    )
+        gif_proxy = str(cfg.get("gif_proxy") or "").strip() or (
+            None if (gif_base and _is_loopback_url(gif_base)) else shared_proxy
+        )
 
     return UnifiedClientConfig(
         vlm=VLMProviderConfig(
@@ -764,9 +814,20 @@ class UnifiedModelClient:
                                 retryable=False,
                             )
                         if resp.status in RETRYABLE_STATUS:
+                            cls_info = classify_http_error(resp.status, raw)
+                            if not cls_info["retryable"]:
+                                raise build_http_api_error(
+                                    resp.status,
+                                    raw,
+                                    secret=secret,
+                                    prefix=f"HTTP {resp.status}",
+                                )
                             err_msg = _redact(raw[:300], secret)
                             last_err = ProviderAPIError(
-                                f"HTTP {resp.status}: {err_msg}", status=resp.status, retryable=True
+                                f"HTTP {resp.status}: {err_msg}",
+                                status=resp.status,
+                                retryable=True,
+                                error_category="transient",
                             )
                             if attempt + 1 < max_attempts:
                                 await asyncio.sleep(delay)
@@ -774,30 +835,39 @@ class UnifiedModelClient:
                                 continue
                             raise last_err
                         if resp.status >= 400:
-                            err_msg = _redact(raw[:400], secret)
-                            low_raw = raw[:1200].lower()
-                            is_safety = any(
-                                k in low_raw
-                                for k in (
-                                    "content_policy_violation",
-                                    "moderation_blocked",
-                                    "safety_system",
-                                    "datainspectionfailed",
-                                    "prohibited_content",
+                            raise build_http_api_error(
+                                resp.status,
+                                raw,
+                                secret=secret,
+                                prefix=f"HTTP {resp.status}",
+                            )
+                        parsed_json = json.loads(raw)
+                        if isinstance(parsed_json, dict) and not any(
+                            parsed_json.get(k) for k in ("choices", "data", "output", "candidates")
+                        ):
+                            err_obj = parsed_json.get("error")
+                            if isinstance(err_obj, dict):
+                                raw_code = err_obj.get("code")
+                                err_status = raw_code if isinstance(raw_code, int) and 400 <= raw_code <= 599 else 400
+                                raise build_http_api_error(
+                                    err_status,
+                                    raw,
+                                    secret=secret,
+                                    prefix=f"HTTP {err_status}",
                                 )
-                            )
-                            raise ProviderAPIError(
-                                f"HTTP {resp.status}: {err_msg}",
-                                status=resp.status,
-                                retryable=False,
-                                counts_for_circuit=False,
-                                safety_blocked=is_safety,
-                            )
-                        return json.loads(raw)
+                            if parsed_json.get("code") and parsed_json.get("message"):
+                                raise build_http_api_error(
+                                    400,
+                                    raw,
+                                    secret=secret,
+                                    prefix="HTTP 400",
+                                )
+                        return parsed_json
                 except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
                     last_err = ProviderAPIError(
                         f"网络或超时错误: {type(exc).__name__}: {_redact(str(exc)[:200], secret)}",
                         retryable=True,
+                        error_category="transient",
                     )
                     if attempt + 1 < max_attempts:
                         await asyncio.sleep(delay)
@@ -1031,19 +1101,36 @@ class UnifiedModelClient:
                     allow_retry=allow_retry,
                 )
             except ProviderAPIError as exc:
-                if (use_json_mode or use_reasoning) and exc.status == 400 and idx + 1 < len(attempts):
+                err_cat = getattr(exc, "error_category", "")
+                can_fallback_param = (
+                    (use_json_mode or use_reasoning)
+                    and idx + 1 < len(attempts)
+                    and not getattr(exc, "safety_blocked", False)
+                    and not getattr(exc, "config_error", False)
+                    and err_cat not in {"safety", "auth", "permission", "quota"}
+                    and exc.status == 400
+                    and (
+                        err_cat == "param_incompatible"
+                        or (not err_cat and _looks_like_param_incompatible_text(str(exc)))
+                    )
+                )
+                if can_fallback_param:
                     last_err = exc
                     continue
                 raise
 
             choices = resp.get("choices") or []
             if not choices:
-                last_err = ProviderAPIError("OpenAI 兼容接口未返回 choices", retryable=True)
+                last_err = ProviderAPIError("OpenAI 兼容接口未返回 choices", retryable=True, error_category="transient")
                 if allow_retry and idx + 1 < len(attempts):
                     continue
                 raise last_err
 
-            msg = choices[0].get("message") or {}
+            choice0 = choices[0] if isinstance(choices[0], dict) else {}
+            msg = choice0.get("message") or {}
+            finish = choice0.get("finish_reason")
+            native_finish = choice0.get("native_finish_reason")
+            refusal = msg.get("refusal")
             raw_content = msg.get("content")
             if isinstance(raw_content, list):
                 raw_text = "\n".join(
@@ -1052,9 +1139,27 @@ class UnifiedModelClient:
             else:
                 raw_text = str(raw_content or "").strip()
 
+            finish_l = str(finish or "").strip().lower()
+            native_l = str(native_finish or "").strip().lower()
+            if (
+                finish_l in _OPENAI_SAFETY_FINISH_REASONS
+                or native_l in _OPENAI_SAFETY_FINISH_REASONS
+                or (not raw_text and isinstance(refusal, str) and refusal.strip())
+            ):
+                raise ProviderAPIError(
+                    f"模型因内容安全拒绝输出（finish_reason={finish or native_finish or 'refusal'}）",
+                    retryable=False,
+                    counts_for_circuit=False,
+                    safety_blocked=True,
+                    error_category="safety",
+                )
+
             if not raw_text:
-                finish = choices[0].get("finish_reason")
-                last_err = ProviderAPIError(f"模型返回空内容（finish_reason={finish}）", retryable=True)
+                last_err = ProviderAPIError(
+                    f"模型返回空内容（finish_reason={finish}）",
+                    retryable=True,
+                    error_category="transient",
+                )
                 if allow_retry and idx + 1 < len(attempts):
                     continue
                 raise last_err
@@ -1128,6 +1233,7 @@ class UnifiedModelClient:
         )
 
         text_chunks: list[str] = []
+        has_refusal = False
         if isinstance(resp.get("output_text"), str) and resp["output_text"].strip():
             text_chunks.append(resp["output_text"].strip())
         else:
@@ -1135,11 +1241,24 @@ class UnifiedModelClient:
                 if not isinstance(item, dict) or item.get("type") != "message":
                     continue
                 for part in item.get("content") or []:
-                    if isinstance(part, dict) and part.get("type") == "output_text" and isinstance(part.get("text"), str):
+                    if not isinstance(part, dict):
+                        continue
+                    if part.get("type") == "output_text" and isinstance(part.get("text"), str):
                         text_chunks.append(part["text"])
+                    elif part.get("type") == "refusal":
+                        has_refusal = True
         raw_text = "\n".join(text_chunks).strip()
+        inc_reason = str((resp.get("incomplete_details") or {}).get("reason") or "").strip().lower()
+        if (resp.get("status") == "incomplete" and inc_reason in _OPENAI_SAFETY_FINISH_REASONS) or (not raw_text and has_refusal):
+            raise ProviderAPIError(
+                f"Responses 接口因内容安全拒绝输出（reason={inc_reason or 'refusal'}）",
+                retryable=False,
+                counts_for_circuit=False,
+                safety_blocked=True,
+                error_category="safety",
+            )
         if not raw_text:
-            raise ProviderAPIError("Responses 接口未返回文本内容", retryable=True)
+            raise ProviderAPIError("Responses 接口未返回文本内容", retryable=True, error_category="transient")
 
         data = _extract_json_object(raw_text)
         return JsonGenResult(
@@ -1156,7 +1275,7 @@ class UnifiedModelClient:
         gif_backend = self.resolve_gif_backend() if for_gif else ""
 
         if for_gif:
-            is_or = gif_backend == "openrouter_images_26" or prov == "openrouter_images"
+            is_or = gif_backend == "openrouter_images_26"
             gif_default = (
                 (self.config.gif.model.strip() if self.config.gif and self.config.gif.model else "")
                 or (DEFAULT_OPENROUTER_IMAGE_26_FLARE if is_or else DEFAULT_GIF_API_MODEL)
@@ -1168,7 +1287,8 @@ class UnifiedModelClient:
             if ch == "2.6":
                 cand = (self.config.image.model_26 or "").strip()
                 if cand and "2.6" in cand.lower():
-                    return cand
+                    if is_or or not cand.lower().startswith("openai/"):
+                        return cand
                 return DEFAULT_OPENROUTER_IMAGE_26 if is_or else "gpt-image-2.6-sunburst"
             # 2.5 系列不支持原生 GIF，自动使用 2.6 GIF 通道兜底
             return gif_default
@@ -1222,6 +1342,7 @@ class UnifiedModelClient:
         resolution: str = "1K",
         model: str | None = None,
         timeout_sec: float = 120.0,
+        before_submit: Any | None = None,
     ) -> ImageGenResult:
         prov = self.config.image.provider
         if prov == "gemini_native":
@@ -1233,6 +1354,7 @@ class UnifiedModelClient:
                 resolution=resolution,
                 model=model,
                 timeout_sec=timeout_sec,
+                before_submit=before_submit,
             )
         if prov == "openai_images":
             return await self._generate_image_openai(
@@ -1242,6 +1364,7 @@ class UnifiedModelClient:
                 resolution=resolution,
                 model=model or self.config.image.model,
                 timeout_sec=max(timeout_sec, 120.0),
+                before_submit=before_submit,
             )
         if prov == "openrouter_images":
             return await self._generate_image_openrouter(
@@ -1251,6 +1374,7 @@ class UnifiedModelClient:
                 resolution=resolution,
                 model=model or self.config.image.model,
                 timeout_sec=max(timeout_sec, 150.0),
+                before_submit=before_submit,
             )
         if prov == "dashscope_qwen":
             return await self._generate_image_dashscope(
@@ -1260,6 +1384,7 @@ class UnifiedModelClient:
                 resolution=resolution,
                 model=model or self.config.image.model,
                 timeout_sec=max(timeout_sec, 150.0),
+                before_submit=before_submit,
             )
         if prov == "codex_subscription":
             from .codex_sub_image import generate_image_via_codex_subscription
@@ -1274,6 +1399,7 @@ class UnifiedModelClient:
                 codex_home=self.config.image.codex_home,
                 proxy=self.config.image.proxy,
                 timeout_sec=max(timeout_sec, 300.0),
+                before_submit=before_submit,
             )
         if prov == "openai_responses_image":
             return await self._generate_image_openai_responses(
@@ -1283,6 +1409,7 @@ class UnifiedModelClient:
                 resolution=resolution,
                 model=model or self.config.image.model,
                 timeout_sec=max(timeout_sec, 150.0),
+                before_submit=before_submit,
             )
         raise ProviderConfigError(f"未知生图协议：{prov}")
 
@@ -1324,6 +1451,7 @@ class UnifiedModelClient:
         aspect_ratio: str = "1:1",
         model: str | None = None,
         timeout_sec: float = 480.0,
+        before_submit: Any | None = None,
     ) -> ImageGenResult:
         backend = self.resolve_gif_backend()
         if backend == "openrouter_images_26":
@@ -1333,6 +1461,7 @@ class UnifiedModelClient:
                 aspect_ratio=aspect_ratio,
                 model=model,
                 timeout_sec=min(max(timeout_sec, 120.0), 300.0),
+                before_submit=before_submit,
             )
         if backend == "openai_images_26":
             return await self._generate_gif_openai_26(
@@ -1343,6 +1472,7 @@ class UnifiedModelClient:
                 aspect_ratio=aspect_ratio,
                 model=model,
                 timeout_sec=min(max(timeout_sec, 120.0), 300.0),
+                before_submit=before_submit,
             )
         if backend == "codex_subscription":
             from .codex_sub_image import generate_gif_via_codex_subscription
@@ -1358,6 +1488,7 @@ class UnifiedModelClient:
                 codex_home=self.config.image.codex_home,
                 proxy=self.config.image.proxy,
                 timeout_sec=max(timeout_sec, 480.0),
+                before_submit=before_submit,
             )
         raise ProviderConfigError(
             "当前未配置可用的 GIF 生成后端：请将 gif_provider 设为 openrouter_images_26 / openai_images_26，"
@@ -1373,6 +1504,7 @@ class UnifiedModelClient:
         resolution: str,
         model: str,
         timeout_sec: float,
+        before_submit: Any | None = None,
     ) -> ImageGenResult:
         base = _normalize_openai_v1_base(self.config.image.api_base or DEFAULT_BASES["openrouter_images"])
         url = f"{base}/images"
@@ -1401,6 +1533,8 @@ class UnifiedModelClient:
             payload["input_references"] = refs_payload
 
         t0 = time.perf_counter()
+        if before_submit is not None:
+            await before_submit()
         data = await self._post_json(
             url,
             headers=headers,
@@ -1439,6 +1573,7 @@ class UnifiedModelClient:
         aspect_ratio: str,
         model: str | None,
         timeout_sec: float,
+        before_submit: Any | None = None,
     ) -> ImageGenResult:
         gif_cfg = self.config.gif
         if gif_cfg is not None and gif_cfg.config_error:
@@ -1447,16 +1582,34 @@ class UnifiedModelClient:
                 log_detail=gif_cfg.config_error_log or gif_cfg.config_error,
             )
 
-        api_key = (gif_cfg.api_key if gif_cfg else "") or (
-            self.config.image.api_key if self.config.image.provider == "openrouter_images" else ""
-        )
-        api_base = (gif_cfg.api_base if gif_cfg and gif_cfg.api_base else "") or (
-            self.config.image.api_base
-            if self.config.image.provider == "openrouter_images"
-            else DEFAULT_BASES["openrouter_images"]
-        )
+        api_base = (gif_cfg.api_base if gif_cfg and gif_cfg.api_base else "").rstrip("/")
+        if not api_base:
+            if (
+                gif_cfg is not None
+                and gif_cfg.provider == "auto"
+                and self.config.image.provider == "openrouter_images"
+                and self.config.image.api_base
+            ):
+                api_base = self.config.image.api_base.rstrip("/")
+            else:
+                api_base = DEFAULT_BASES["openrouter_images"].rstrip("/")
+        api_key = (gif_cfg.api_key if gif_cfg else "").strip()
+        if (
+            not api_key
+            and self.config.image.provider == "openrouter_images"
+            and self.config.image.api_key
+            and _is_same_origin(self.config.image.api_base, api_base)
+        ):
+            api_key = self.config.image.api_key
         proxy = gif_cfg.proxy if gif_cfg is not None else self.config.image.proxy
         if not api_key:
+            if not is_official_endpoint("openrouter_images", api_base):
+                host = _safe_host_for_log(api_base)
+                raise ProviderConfigError(
+                    "检测到 GIF 端（gif_api_base）使用自定义网关：出于安全考虑，禁止自动复用跨源密钥。"
+                    "请在插件设置中为该网关单独填写 gif_api_key（或 gif_env_file_path）。",
+                    log_detail=f"GIF 端自定义网关（{host}）缺少独立密钥，已拒绝跨源借用画师密钥。",
+                )
             raise ProviderConfigError(
                 "尚未配置 OpenRouter 2.6 原生 GIF 的 API Key：请在 AstrBot 插件设置填写 gif_api_key，或配置 OPENROUTER_API_KEY 环境变量。"
             )
@@ -1495,6 +1648,8 @@ class UnifiedModelClient:
             payload["input_references"] = refs_payload
 
         t0 = time.perf_counter()
+        if before_submit is not None:
+            await before_submit()
         data = await self._post_json(
             url,
             headers=headers,
@@ -1535,6 +1690,7 @@ class UnifiedModelClient:
         aspect_ratio: str,
         model: str | None,
         timeout_sec: float,
+        before_submit: Any | None = None,
     ) -> ImageGenResult:
         gif_cfg = self.config.gif
         if gif_cfg is not None and gif_cfg.config_error:
@@ -1543,14 +1699,34 @@ class UnifiedModelClient:
                 log_detail=gif_cfg.config_error_log or gif_cfg.config_error,
             )
 
-        api_key = (gif_cfg.api_key if gif_cfg else "") or (
-            self.config.image.api_key if self.config.image.provider == "openai_images" else ""
-        )
-        api_base = (gif_cfg.api_base if gif_cfg and gif_cfg.api_base else "") or (
-            self.config.image.api_base if self.config.image.provider == "openai_images" else DEFAULT_BASES["openai_images"]
-        )
+        api_base = (gif_cfg.api_base if gif_cfg and gif_cfg.api_base else "").rstrip("/")
+        if not api_base:
+            if (
+                gif_cfg is not None
+                and gif_cfg.provider == "auto"
+                and self.config.image.provider == "openai_images"
+                and self.config.image.api_base
+            ):
+                api_base = self.config.image.api_base.rstrip("/")
+            else:
+                api_base = DEFAULT_BASES["openai_images"].rstrip("/")
+        api_key = (gif_cfg.api_key if gif_cfg else "").strip()
+        if (
+            not api_key
+            and self.config.image.provider == "openai_images"
+            and self.config.image.api_key
+            and _is_same_origin(self.config.image.api_base, api_base)
+        ):
+            api_key = self.config.image.api_key
         proxy = gif_cfg.proxy if gif_cfg is not None else self.config.image.proxy
         if not api_key:
+            if not is_official_endpoint("openai_images", api_base):
+                host = _safe_host_for_log(api_base)
+                raise ProviderConfigError(
+                    "检测到 GIF 端（gif_api_base）使用自定义网关：出于安全考虑，禁止自动复用跨源密钥。"
+                    "请在插件设置中为该网关单独填写 gif_api_key（或 gif_env_file_path）。",
+                    log_detail=f"GIF 端自定义网关（{host}）缺少独立密钥，已拒绝跨源借用画师密钥。",
+                )
             raise ProviderConfigError(
                 "尚未配置 OpenAI Images 2.6 原生 GIF 的 API Key：请在 AstrBot 插件设置填写 gif_api_key，或配置 OPENAI_API_KEY 环境变量。"
             )
@@ -1589,6 +1765,8 @@ class UnifiedModelClient:
             headers = {"Authorization": f"Bearer {api_key}"}
             timeout = aiohttp.ClientTimeout(total=timeout_sec)
             is_local = _is_loopback_url(url)
+            if before_submit is not None:
+                await before_submit()
             async with aiohttp.ClientSession(timeout=timeout, trust_env=not is_local) as session:
                 async with session.post(
                     url,
@@ -1605,20 +1783,29 @@ class UnifiedModelClient:
                             retryable=False,
                         )
                     if resp.status >= 400:
+                        cls_info = classify_http_error(resp.status, raw)
                         low = raw.lower()
-                        if resp.status in (400, 404, 422) and any(
-                            k in low for k in ("gif", "output_format", "frame_count", "unsupported", "not supported")
+                        if (
+                            not cls_info["safety_blocked"]
+                            and cls_info["category"] != "auth"
+                            and resp.status in (400, 404, 422)
+                            and any(
+                                k in low for k in ("gif", "output_format", "frame_count", "unsupported", "not supported")
+                            )
                         ):
                             raise ProviderAPIError(
                                 "当前 OpenAI /images/edits 端点暂不支持原生 GIF 输出（官方仅 /images/generations 支持文生 GIF）；"
                                 "如需带参考图「改图 gif」，请将 gif_provider 设为 codex_subscription 使用沙箱分层合成。",
                                 status=resp.status,
                                 retryable=False,
+                                counts_for_circuit=False,
+                                error_category="param_incompatible",
                             )
-                        raise ProviderAPIError(
-                            f"OpenAI Images 2.6 GIF Edit HTTP {resp.status}: {_redact(raw[:400], api_key)}",
-                            status=resp.status,
-                            retryable=False,
+                        raise build_http_api_error(
+                            resp.status,
+                            raw,
+                            secret=api_key,
+                            prefix=f"OpenAI Images 2.6 GIF Edit HTTP {resp.status}",
                         )
                     data = json.loads(raw)
         else:
@@ -1636,6 +1823,8 @@ class UnifiedModelClient:
                 "frame_count": fc,
                 "frame_duration_ms": fd,
             }
+            if before_submit is not None:
+                await before_submit()
             data = await self._post_json(
                 url,
                 headers=headers,
@@ -1682,6 +1871,7 @@ class UnifiedModelClient:
         resolution: str,
         model: str,
         timeout_sec: float,
+        before_submit: Any | None = None,
     ) -> ImageGenResult:
         base = _normalize_openai_v1_base(self.config.image.api_base)
         size = OPENAI_IMAGE_SIZES.get(aspect_ratio or "3:4", "1024x1536")
@@ -1704,6 +1894,8 @@ class UnifiedModelClient:
             headers = {"Authorization": f"Bearer {self.config.image.api_key}"}
             timeout = aiohttp.ClientTimeout(total=timeout_sec)
             is_local = _is_loopback_url(url)
+            if before_submit is not None:
+                await before_submit()
             async with aiohttp.ClientSession(timeout=timeout, trust_env=not is_local) as session:
                 async with session.post(
                     url,
@@ -1720,10 +1912,11 @@ class UnifiedModelClient:
                             retryable=False,
                         )
                     if resp.status >= 400:
-                        raise ProviderAPIError(
-                            f"OpenAI Images Edit HTTP {resp.status}: {_redact(raw[:400], self.config.image.api_key)}",
-                            status=resp.status,
-                            retryable=resp.status in RETRYABLE_STATUS,
+                        raise build_http_api_error(
+                            resp.status,
+                            raw,
+                            secret=self.config.image.api_key,
+                            prefix=f"OpenAI Images Edit HTTP {resp.status}",
                         )
                     data = json.loads(raw)
         else:
@@ -1739,6 +1932,8 @@ class UnifiedModelClient:
                 "size": size,
                 "quality": quality,
             }
+            if before_submit is not None:
+                await before_submit()
             data = await self._post_json(
                 url,
                 headers=headers,
@@ -1779,6 +1974,7 @@ class UnifiedModelClient:
         resolution: str,
         model: str,
         timeout_sec: float,
+        before_submit: Any | None = None,
     ) -> ImageGenResult:
         url = _normalize_dashscope_url(self.config.image.api_base)
         headers = {
@@ -1804,6 +2000,8 @@ class UnifiedModelClient:
             },
         }
         t0 = time.perf_counter()
+        if before_submit is not None:
+            await before_submit()
         resp = await self._post_json(
             url,
             headers=headers,
@@ -1850,6 +2048,7 @@ class UnifiedModelClient:
         resolution: str,
         model: str,
         timeout_sec: float,
+        before_submit: Any | None = None,
     ) -> ImageGenResult:
         base = _normalize_openai_v1_base(self.config.image.api_base)
         url = f"{base}/responses"
@@ -1874,6 +2073,8 @@ class UnifiedModelClient:
             "stream": False,
         }
         t0 = time.perf_counter()
+        if before_submit is not None:
+            await before_submit()
         try:
             resp = await self._post_json(
                 url,
@@ -1885,6 +2086,8 @@ class UnifiedModelClient:
                 allow_retry=False,
             )
         except ProviderAPIError as exc:
+            if isinstance(exc, ProviderConfigError) or getattr(exc, "safety_blocked", False):
+                raise
             msg_l = str(exc).lower()
             if exc.status in (400, 403, 404) and any(
                 k in msg_l for k in ("unsupported_tool", "image_generation", "不支持此工具")

@@ -496,6 +496,7 @@ async def generate_image_via_codex_subscription(
     codex_home: str = "",
     proxy: str | None = None,
     timeout_sec: float = 300.0,
+    before_submit=None,
 ) -> ImageGenResult:
     """调用本机已登录 ChatGPT 订阅的 Codex CLI 生成或编辑单张图片。"""
     t0 = time.perf_counter()
@@ -552,6 +553,8 @@ async def generate_image_via_codex_subscription(
                 )
 
                 args = _build_command(exe, work, target_model, refs)
+                if before_submit is not None:
+                    await before_submit()
                 started_ns = time.time_ns()
                 rc, stdout_bytes, stderr_bytes = await _run_process(args, env, work, stdin=stdin_prompt.encode("utf-8"))
                 stdout_text = stdout_bytes.decode("utf-8", errors="replace")
@@ -691,6 +694,7 @@ async def generate_gif_via_codex_subscription(
     codex_home: str = "",
     proxy: str | None = None,
     timeout_sec: float = 480.0,
+    before_submit=None,
 ) -> ImageGenResult:
     """在受限隔离工作目录中调用官方 Codex CLI（workspace-write + shell_tool + view_image）合成循环 GIF。"""
     t0 = time.perf_counter()
@@ -782,6 +786,8 @@ async def generate_gif_via_codex_subscription(
                 )
 
                 args = _build_gif_command(exe, work, target_model, refs)
+                if before_submit is not None:
+                    await before_submit()
                 started_ns = time.time_ns()
                 rc, stdout_bytes, stderr_bytes = await _run_process(args, env, work, stdin=stdin_prompt.encode("utf-8"))
                 stdout_text = stdout_bytes.decode("utf-8", errors="replace")

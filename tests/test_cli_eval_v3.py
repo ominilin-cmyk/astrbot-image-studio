@@ -21,6 +21,7 @@ from astrbot_plugin_image_studio.cli_eval import (  # noqa: E402
     build_blind_ab_grid,
     build_eval_client,
     compute_critic_calibration_metrics,
+    main as cli_main,
     run_l5_calibrate,
     run_l6_blind,
     synthesize_l5_defect_samples,
@@ -196,6 +197,165 @@ class CliEvalV3Tests(unittest.TestCase):
         a2 = parser.parse_args(["--mode", "l6-blind", "--scores-json", "s.json"])
         self.assertEqual(a2.mode, "l6-blind")
         self.assertEqual(a2.scores_json, "s.json")
+
+    def test_r7_dry_run_rejected_before_client_and_network(self) -> None:
+        from unittest.mock import patch
+        import astrbot_plugin_image_studio.cli_eval as cli_eval_mod
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tp = Path(tmp)
+            v0_p = tp / "v0.png"
+            v0_p.write_bytes(_png((180, 180, 180)))
+            cases_p = tp / "cases.json"
+            cases_p.write_text(
+                json.dumps(
+                    [{"id": "c1", "v0_path": str(v0_p), "orig_prompt": "少女持笔", "fix_instruction": "修正右手五指"}],
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+
+            client_calls = 0
+            net_calls = 0
+
+            def _fail_client(**_kw):
+                nonlocal client_calls
+                client_calls += 1
+                raise AssertionError("dry-run 模式不应构造客户端")
+
+            class _FailSession:
+                def __init__(self, *a, **kw):
+                    nonlocal net_calls
+                    net_calls += 1
+                    raise AssertionError("dry-run 模式不应发起任何网络请求")
+
+            with (
+                patch.object(cli_eval_mod, "build_eval_client", side_effect=_fail_client),
+                patch("aiohttp.ClientSession", _FailSession),
+            ):
+                # 1. 默认模式（baseline）+ --dry-run
+                out1 = tp / "out_default"
+                stderr1 = io.StringIO()
+                with patch.object(sys, "stderr", stderr1):
+                    with self.assertRaises(SystemExit) as ctx1:
+                        with patch.object(sys, "argv", ["cli_eval.py", "--out", str(out1), "--dry-run"]):
+                            cli_main()
+                self.assertEqual(ctx1.exception.code, 2)
+                self.assertIn("暂不支持", stderr1.getvalue())
+                self.assertIn("未发起请求", stderr1.getvalue())
+                self.assertFalse(out1.exists())
+
+                # 2. 显式 --mode baseline --dry-run
+                out2 = tp / "out_baseline"
+                stderr2 = io.StringIO()
+                with patch.object(sys, "stderr", stderr2):
+                    with self.assertRaises(SystemExit) as ctx2:
+                        with patch.object(
+                            sys, "argv", ["cli_eval.py", "--mode", "baseline", "--out", str(out2), "--dry-run"]
+                        ):
+                            cli_main()
+                self.assertEqual(ctx2.exception.code, 2)
+                self.assertIn("未发起请求", stderr2.getvalue())
+                self.assertFalse(out2.exists())
+
+                # 3. --mode l6-blind --cases-json ... --dry-run
+                out3 = tp / "out_l6_dry"
+                stderr3 = io.StringIO()
+                with patch.object(sys, "stderr", stderr3):
+                    with self.assertRaises(SystemExit) as ctx3:
+                        with patch.object(
+                            sys,
+                            "argv",
+                            [
+                                "cli_eval.py",
+                                "--mode",
+                                "l6-blind",
+                                "--cases-json",
+                                str(cases_p),
+                                "--out",
+                                str(out3),
+                                "--dry-run",
+                            ],
+                        ):
+                            cli_main()
+                self.assertEqual(ctx3.exception.code, 2)
+                self.assertIn("未发起请求", stderr3.getvalue())
+                self.assertFalse(out3.exists())
+
+                self.assertEqual(client_calls, 0)
+                self.assertEqual(net_calls, 0)
+
+                # 4. --mode l5-calibrate --dry-run 仍正常可用且 0 请求
+                out4 = tp / "out_l5_dry"
+                stdout4 = io.StringIO()
+                with patch.object(sys, "stdout", stdout4):
+                    with patch.object(
+                        sys,
+                        "argv",
+                        ["cli_eval.py", "--mode", "l5-calibrate", "--synth-count", "3", "--out", str(out4), "--dry-run"],
+                    ):
+                        cli_main()
+                rep4 = json.loads(stdout4.getvalue().strip())
+                self.assertTrue(rep4["dry_run"])
+                self.assertEqual(rep4["sample_count"], 3)
+                self.assertEqual(client_calls, 0)
+                self.assertEqual(net_calls, 0)
+
+                # 5. --mode l6-blind --scores-json 本地算分仍正常可用且 0 请求
+                out5 = tp / "out_l6_score"
+                out5.mkdir(parents=True, exist_ok=True)
+                key_p = out5 / "blind_key.json"
+                key_p.write_text(json.dumps({"c1": {"left": "edit_v0", "right": "regen"}}), encoding="utf-8")
+                scores_p = out5 / "scores.json"
+                scores_p.write_text(json.dumps([{"id": "c1", "choice": "left"}]), encoding="utf-8")
+                stdout5 = io.StringIO()
+                with patch.object(sys, "stdout", stdout5):
+                    with patch.object(
+                        sys,
+                        "argv",
+                        [
+                            "cli_eval.py",
+                            "--mode",
+                            "l6-blind",
+                            "--blind-key-json",
+                            str(key_p),
+                            "--scores-json",
+                            str(scores_p),
+                            "--out",
+                            str(out5),
+                        ],
+                    ):
+                        cli_main()
+                rep5 = json.loads(stdout5.getvalue().strip())
+                self.assertEqual(rep5["edit_wins"], 1)
+                self.assertEqual(client_calls, 0)
+                self.assertEqual(net_calls, 0)
+
+            # 6. 正常 --mode l6-blind（无 --dry-run）一个样本仍产生 2 次模拟调用
+            gen_calls = 0
+
+            class _FakeGenClient:
+                async def generate_image(self, **kw):
+                    nonlocal gen_calls
+                    gen_calls += 1
+                    c = (200, 60, 60) if kw.get("reference_images") else (60, 60, 200)
+                    return ImageGenResult(image_bytes=_png(c), mime_type="image/png", elapsed_sec=0.01, model="img", usage={})
+
+            out6 = tp / "out_l6_normal"
+            stdout6 = io.StringIO()
+            with (
+                patch.object(cli_eval_mod, "build_eval_client", return_value=_FakeGenClient()),
+                patch.object(sys, "stdout", stdout6),
+                patch.object(
+                    sys,
+                    "argv",
+                    ["cli_eval.py", "--mode", "l6-blind", "--cases-json", str(cases_p), "--out", str(out6)],
+                ),
+            ):
+                cli_main()
+            rep6 = json.loads(stdout6.getvalue().strip())
+            self.assertEqual(rep6["pair_count"], 1)
+            self.assertEqual(gen_calls, 2)
 
 
 if __name__ == "__main__":

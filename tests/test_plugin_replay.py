@@ -1,4 +1,4 @@
-"""AstrBot Image Studio（精画工坊 v3.0.0）多平台插件回放单测（纯虚构通用样本）。"""
+"""AstrBot Image Studio（精画工坊 v3.0.1）多平台插件回放单测（纯虚构通用样本）。"""
 
 from __future__ import annotations
 

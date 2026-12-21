@@ -242,6 +242,339 @@ class FollowupResumeTests(unittest.TestCase):
 
         asyncio.run(_run())
 
+    def test_r3_punctuation_currency_equals_truncation_and_strict_rejection(self) -> None:
+        """R3：保留正文逗号/千位分隔/分号/等号、全角符号与换行、超长截断告知、非法结构化拒绝不部分写入。"""
+        import hashlib
+
+        def _sha(p: Path) -> str:
+            return hashlib.sha256(p.read_bytes()).hexdigest()
+
+        def _slide_text(prs: Presentation, idx: int) -> str:
+            return "\n".join(s.text_frame.text for s in prs.slides[idx].shapes if s.has_text_frame)
+
+        async def _run() -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                jobs = Path(tmp) / "jobs"
+                img_calls = 0
+
+                class _R3Client:
+                    async def generate_json(self, **kw):
+                        sys_p = str(kw.get("system_prompt") or "")
+                        if "视觉成品回检门禁" in sys_p:
+                            return JsonGenResult(data={"passed": True, "hard_fail_items": []}, elapsed_sec=0.01, model="m", usage={})
+                        if "PPT" in sys_p or "演示" in sys_p:
+                            return JsonGenResult(
+                                data={
+                                    "safety_blocked": False,
+                                    "deck_title": "R3多页",
+                                    "cover_bg_prompt": "封面",
+                                    "content_images": [],
+                                    "slides": [
+                                        {"layout": "title_cover", "title": "首页原题", "subtitle": "首页副题"},
+                                        {"layout": "metrics_big_numbers", "title": "二页原题", "footer": "二页原结论", "items": []},
+                                        {"layout": "timeline_or_closing", "title": "三页原题", "footer": "三页原结论", "items": []},
+                                    ],
+                                },
+                                elapsed_sec=0.01, model="m", usage={},
+                            )
+                        return JsonGenResult(
+                            data={"safety_blocked": False, "bg_image_prompt": "干净展馆", "poster_spec": {"title": "原标题", "subtitle": "原副标题"}},
+                            elapsed_sec=0.01, model="m", usage={},
+                        )
+
+                    async def generate_image(self, **kw):
+                        nonlocal img_calls
+                        img_calls += 1
+                        return ImageGenResult(image_bytes=_png(color=(150 + img_calls, 180, 200)), mime_type="image/png", elapsed_sec=0.01, model="img", usage={})
+
+                eng = ImageHarnessEngine(client=_R3Client(), jobs_root=jobs)
+
+                # --- 单页海报：全部涉及任务书表格用例 ---
+                poster0 = await eng.run(HarnessRequest(prompt="测试海报 可编辑", editable_poster=True))
+                poster_bg_sha = _sha(poster0.final_image_path)
+                calls_after_init = img_calls
+
+                for instr, expected_parts in [
+                    ("标题=春天，你好 副标题=周六见", ("春天，你好", "周六见")),
+                    ("标题=秋季音乐节，副标题=周六见", ("秋季音乐节", "周六见")),
+                    ("标题=春风；又绿江南岸", ("春风；又绿江南岸",)),
+                    ("落款=时间：2026年12月5日；地点：展厅A", ("时间：2026年12月5日", "地点：展厅A")),
+                    ("落款=2026年12月5日；地点：展厅A", ("2026年12月5日", "地点：展厅A")),
+                    ("副标题=时间：周六晚8点 地点：艺术馆", ("时间：周六晚8点 地点：艺术馆",)),
+                    ("标题=春季大促，时间：周六", ("春季大促，时间：周六",)),
+                ]:
+                    res_p = await eng.run_followup_edit_text(job_dir_name=poster0.job_dir.name, instruction=instr, is_admin=True)
+                    prs = Presentation(str(res_p.final_pptx_path))
+                    txt = _slide_text(prs, 0)
+                    for part in expected_parts:
+                        self.assertIn(part, txt, f"{instr} 实开 PPTX 未保留 {part!r}: {txt!r}")
+                    self.assertEqual(_sha(res_p.final_image_path), poster_bg_sha)
+                    self.assertEqual(img_calls, calls_after_init)
+
+                # 超长截断必须告知用户
+                res_trunc = await eng.run_followup_edit_text(
+                    job_dir_name=poster0.job_dir.name,
+                    instruction="标题=这是一段明显超过十六个字上限的超长海报标题",
+                    is_admin=True,
+                )
+                self.assertIn("截断", res_trunc.user_notice)
+                self.assertIn("16", res_trunc.user_notice)
+
+                # --- 多页可编辑 PPT：任务书表格 + 正文等号 + 全角符号换行 ---
+                ppt0 = await eng.run(HarnessRequest(prompt="R3多页 3页", mode="ppt", ppt_mode="editable_pptx", ppt_pages=3))
+                ppt_cov_sha = _sha(ppt0.final_image_path)
+                calls_after_ppt = img_calls
+
+                # 1. P2 结论含千位逗号
+                r_cur = await eng.run_followup_edit_text(job_dir_name=ppt0.job_dir.name, instruction="P2 结论=营收1,200万元", is_admin=True)
+                prs_cur = Presentation(str(r_cur.final_pptx_path))
+                self.assertIn("营收1,200万元", _slide_text(prs_cur, 1))
+                self.assertIn("首页原题", _slide_text(prs_cur, 0))
+                self.assertIn("三页原题", _slide_text(prs_cur, 2))
+                self.assertEqual(_sha(r_cur.final_image_path), ppt_cov_sha)
+
+                # 2. P2 结论含逗号
+                r_com = await eng.run_followup_edit_text(job_dir_name=ppt0.job_dir.name, instruction="P2 结论=营收增长，利润下降", is_admin=True)
+                prs_com = Presentation(str(r_com.final_pptx_path))
+                self.assertIn("营收增长，利润下降", _slide_text(prs_com, 1))
+
+                # 3. 跨页与同页继承
+                r_multi = await eng.run_followup_edit_text(job_dir_name=ppt0.job_dir.name, instruction="P2 标题=回顾 结论=稳中有进；P3 标题=展望", is_admin=True)
+                prs_multi = Presentation(str(r_multi.final_pptx_path))
+                t2 = _slide_text(prs_multi, 1)
+                t3 = _slide_text(prs_multi, 2)
+                self.assertIn("回顾", t2)
+                self.assertIn("稳中有进", t2)
+                self.assertIn("展望", t3)
+                self.assertIn("三页原结论", t3)
+                self.assertNotIn("稳中有进", t3)
+
+                # 4. 正文等号
+                r_eq = await eng.run_followup_edit_text(job_dir_name=ppt0.job_dir.name, instruction="P2 结论=ROI=3.5，客流=1,200人", is_admin=True)
+                self.assertIn("ROI=3.5，客流=1,200人", _slide_text(Presentation(str(r_eq.final_pptx_path)), 1))
+
+                # 5. 全角符号 + 换行
+                r_fw = await eng.run_followup_edit_text(job_dir_name=ppt0.job_dir.name, instruction="P2 标题＝春雨，初晴\n结论：稳步增长；P3 标题：未来可期", is_admin=True)
+                prs_fw = Presentation(str(r_fw.final_pptx_path))
+                self.assertIn("春雨，初晴", _slide_text(prs_fw, 1))
+                self.assertIn("稳步增长", _slide_text(prs_fw, 1))
+                self.assertIn("未来可期", _slide_text(prs_fw, 2))
+                self.assertEqual(img_calls, calls_after_ppt)
+
+                # --- 非法结构化指令：必须报错拒绝、不部分写入 ---
+                for bad_poster in (
+                    "标题=正常 未知字段=丢弃",
+                    "标题=正常 配色=蓝色",
+                    "正文=新内容",
+                    "标题=正常 结论=无效",
+                    "P2 标题=越界",
+                    "标题= 副标题=周六见",
+                ):
+                    with self.assertRaises(ValueError, msg=f"海报非法结构化应拒绝: {bad_poster}"):
+                        await eng.run_followup_edit_text(job_dir_name=poster0.job_dir.name, instruction=bad_poster, is_admin=True)
+
+                for bad_ppt in (
+                    "P2 正文=新内容",
+                    "P2 标题=正常 眉标=无效",
+                    "P0 标题=非法",
+                    "P2 标题=正常 P9 标题=越界",
+                ):
+                    with self.assertRaises(ValueError, msg=f"PPT非法结构化应拒绝: {bad_ppt}"):
+                        await eng.run_followup_edit_text(job_dir_name=ppt0.job_dir.name, instruction=bad_ppt, is_admin=True)
+
+        asyncio.run(_run())
+
+    def test_r3_main_entry_nonadmin_bad_structured_zero_vlm_no_quota_and_truncation_notice(self) -> None:
+        """经 main.py 入口验证：非管理员非法结构化 0 VLM/不扣配额，以及超长截断明确告知。"""
+        import sqlite3
+        from contextlib import closing
+        from types import SimpleNamespace
+
+        from astrbot.api.message_components import Plain
+        from astrbot_plugin_image_studio.main import ImageHarnessFilter, ImageHarnessPlugin
+
+        class _FakeEvent:
+            def __init__(self, text: str, sender_id: str, is_admin: bool = False):
+                self._text = text
+                self._sender = sender_id
+                self._is_admin = is_admin
+                self.is_at_or_wake_command = True
+                self._messages = [Plain(text)]
+                self.message_obj = SimpleNamespace(raw_message={})
+                self._extras = {}
+                self.stopped = False
+                self.sent = []
+
+            def get_platform_name(self): return "qq_official"
+            def get_sender_id(self): return self._sender
+            def get_self_id(self): return "bot_1"
+            def get_group_id(self): return ""
+            def is_private_chat(self): return True
+            def is_admin(self): return self._is_admin
+            def get_messages(self): return self._messages
+            def get_message_str(self): return self._text
+            def set_extra(self, k, v): self._extras[k] = v
+            def get_extra(self, k, default=None): return self._extras.get(k, default)
+            def stop_event(self): self.stopped = True
+            def plain_result(self, t): return t
+            async def send(self, payload): self.sent.append(payload)
+
+        def _sent_texts(ev: _FakeEvent) -> list[str]:
+            out = []
+            for m in ev.sent:
+                chain = getattr(m, "chain", None)
+                if chain:
+                    for c in chain:
+                        if hasattr(c, "text"):
+                            out.append(str(c.text))
+                elif isinstance(m, str):
+                    out.append(m)
+            return out
+
+        def _has_file(ev: _FakeEvent) -> bool:
+            for m in ev.sent:
+                for c in (getattr(m, "chain", None) or []):
+                    if hasattr(c, "file") or hasattr(c, "path"):
+                        return True
+            return False
+
+        def _quota_used(db_path: Path, uid: str) -> int:
+            with closing(sqlite3.connect(db_path)) as conn:
+                row = conn.execute(
+                    "SELECT used_count FROM daily_usage WHERE scope_type='followup_text' AND scope_id=?",
+                    (f"qq_official:{uid}",),
+                ).fetchone()
+                return int(row[0]) if row else 0
+
+        async def _run() -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                tp = Path(tmp)
+                jobs = tp / "jobs"
+                db_path = tp / "state.db"
+                counts = {"vlm": 0, "img": 0}
+
+                class _MainR3Client:
+                    def min_image_timeout_sec(self) -> float:
+                        return 1.0
+
+                    async def generate_json(self, **kw):
+                        counts["vlm"] += 1
+                        sys_p = str(kw.get("system_prompt") or "")
+                        if "文本内容安全复核员" in sys_p:
+                            return JsonGenResult(data={"safety_blocked": False, "safety_reason": ""}, elapsed_sec=0.01, model="m", usage={})
+                        if "视觉成品回检门禁" in sys_p:
+                            return JsonGenResult(data={"passed": True, "hard_fail_items": []}, elapsed_sec=0.01, model="m", usage={})
+                        if "PPT" in sys_p or "演示" in sys_p:
+                            return JsonGenResult(
+                                data={
+                                    "safety_blocked": False,
+                                    "deck_title": "R3入口多页",
+                                    "cover_bg_prompt": "封面",
+                                    "content_images": [],
+                                    "slides": [
+                                        {"layout": "title_cover", "title": "首页原题", "subtitle": "首页副题"},
+                                        {"layout": "metrics_big_numbers", "title": "二页原题", "footer": "二页原结论", "items": []},
+                                        {"layout": "timeline_or_closing", "title": "三页原题", "footer": "三页原结论", "items": []},
+                                    ],
+                                },
+                                elapsed_sec=0.01, model="m", usage={},
+                            )
+                        return JsonGenResult(
+                            data={"safety_blocked": False, "bg_image_prompt": "干净展馆", "poster_spec": {"title": "原标题", "subtitle": "原副标题"}},
+                            elapsed_sec=0.01, model="m", usage={},
+                        )
+
+                    async def generate_image(self, **kw):
+                        counts["img"] += 1
+                        return ImageGenResult(image_bytes=_png(color=(160, 185, 210)), mime_type="image/png", elapsed_sec=0.01, model="img", usage={})
+
+                plugin = ImageHarnessPlugin(
+                    SimpleNamespace(),
+                    config={
+                        "enabled": True,
+                        "owner_only": False,
+                        "allowed_users": ["*"],
+                        "allowed_groups": ["*"],
+                        "user_cooldown_sec": 0,
+                        "shared_state_db": str(db_path),
+                        "jobs_root": str(jobs),
+                    },
+                )
+                eng = ImageHarnessEngine(client=_MainR3Client(), jobs_root=jobs)
+                poster0 = await eng.run(HarnessRequest(prompt="入口测试海报 可编辑", editable_poster=True))
+                ppt0 = await eng.run(HarnessRequest(prompt="R3入口多页 3页", mode="ppt", ppt_mode="editable_pptx", ppt_pages=3))
+                plugin._engine = eng
+
+                for uid in ("u_bad1", "u_bad2", "u_trunc"):
+                    plugin.policy_store.record_last_job(
+                        scope_key=f"qq_official:dm:{uid}",
+                        job_id=poster0.job_id,
+                        job_dir_name=poster0.job_dir.name,
+                        render_track="editable_poster_pptx",
+                        ttl_sec=1800,
+                    )
+                plugin.policy_store.record_last_job(
+                    scope_key="qq_official:dm:u_oob",
+                    job_id=ppt0.job_id,
+                    job_dir_name=ppt0.job_dir.name,
+                    render_track="editable_pptx",
+                    ttl_sec=1800,
+                )
+
+                flt = ImageHarnessFilter()
+
+                # 1. 非管理员非法结构化字段：0 VLM、0 生图、不扣配额、不发文件、指针不变
+                for uid, text in (
+                    ("u_bad1", "改字 标题=正常 未知字段=丢弃"),
+                    ("u_bad2", "改字 标题=正常 配色=蓝色"),
+                ):
+                    v0, i0 = counts["vlm"], counts["img"]
+                    ev = _FakeEvent(text, sender_id=uid, is_admin=False)
+                    self.assertTrue(flt.filter(ev, {}))
+                    await plugin.handle_image_harness(ev)
+                    self.assertEqual(counts["vlm"], v0)
+                    self.assertEqual(counts["img"], i0)
+                    self.assertEqual(_quota_used(db_path, uid), 0)
+                    self.assertFalse(_has_file(ev))
+                    self.assertIn("已拒绝执行", "\n".join(_sent_texts(ev)))
+                    last = plugin.policy_store.get_last_job(f"qq_official:dm:{uid}")
+                    assert last is not None
+                    self.assertEqual(last["job_dir_name"], poster0.job_dir.name)
+
+                # 2. 非管理员越界页码：0 VLM、0 生图、净扣配额 0、不发文件、指针不变
+                v0, i0 = counts["vlm"], counts["img"]
+                ev_oob = _FakeEvent("改字 P9 标题=越界", sender_id="u_oob", is_admin=False)
+                self.assertTrue(flt.filter(ev_oob, {}))
+                await plugin.handle_image_harness(ev_oob)
+                self.assertEqual(counts["vlm"], v0)
+                self.assertEqual(counts["img"], i0)
+                self.assertEqual(_quota_used(db_path, "u_oob"), 0)
+                self.assertFalse(_has_file(ev_oob))
+                self.assertIn("超出范围", "\n".join(_sent_texts(ev_oob)))
+                last_oob = plugin.policy_store.get_last_job("qq_official:dm:u_oob")
+                assert last_oob is not None
+                self.assertEqual(last_oob["job_dir_name"], ppt0.job_dir.name)
+
+                # 3. 非管理员超长截断：0 生图、发文件、告知截断与 16、更新指针且实开 PPTX 为前 16 字
+                i0 = counts["img"]
+                ev_tr = _FakeEvent("改字 标题=这是一段明显超过十六个字上限的超长海报标题", sender_id="u_trunc", is_admin=False)
+                self.assertTrue(flt.filter(ev_tr, {}))
+                await plugin.handle_image_harness(ev_tr)
+                self.assertEqual(counts["img"], i0)
+                self.assertTrue(_has_file(ev_tr))
+                joined = "\n".join(_sent_texts(ev_tr))
+                self.assertIn("截断", joined)
+                self.assertIn("16", joined)
+                last_tr = plugin.policy_store.get_last_job("qq_official:dm:u_trunc")
+                assert last_tr is not None
+                self.assertNotEqual(last_tr["job_dir_name"], poster0.job_dir.name)
+                new_pptx = next((jobs / last_tr["job_dir_name"]).glob("*.pptx"))
+                prs = Presentation(str(new_pptx))
+                txt = "\n".join(s.text_frame.text for s in prs.slides[0].shapes if s.has_text_frame)
+                self.assertIn("这是一段明显超过十六个字上限的超", txt)
+
+        asyncio.run(_run())
+
 
 if __name__ == "__main__":
     unittest.main()

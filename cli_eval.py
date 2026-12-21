@@ -471,14 +471,23 @@ async def run_l6_blind(
 
 def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", default="baseline", choices=["baseline", "l5-calibrate", "l6-blind"])
+    parser.add_argument(
+        "--mode",
+        default="baseline",
+        choices=["baseline", "l5-calibrate", "l6-blind"],
+        help="评测模式（默认 baseline）；注意 --dry-run 仅支持 l5-calibrate。",
+    )
     parser.add_argument("--out", default="./eval_output")
     parser.add_argument("--resolution", default="1K", choices=["1K", "2K"])
     parser.add_argument("--env-file", default="")
     parser.add_argument("--config-json", default="")
     parser.add_argument("--samples-manifest", default="")
     parser.add_argument("--synth-count", type=int, default=12)
-    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="仅支持 --mode l5-calibrate 本地合成样本预演；其他模式指定此参数将直接报错退出且不会发起请求。",
+    )
     parser.add_argument("--cases-json", default="")
     parser.add_argument("--scores-json", default="")
     parser.add_argument("--blind-key-json", default="")
@@ -486,9 +495,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = build_arg_parser()
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if args.dry_run and args.mode != "l5-calibrate":
+        parser.error(f"模式 {args.mode} 暂不支持预演，未发起请求（--dry-run 仅支持 l5-calibrate）。")
     out_dir = Path(args.out)
     env_p = Path(args.env_file) if args.env_file else None
     cfg_p = Path(args.config_json) if args.config_json else None
