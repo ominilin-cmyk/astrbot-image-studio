@@ -1,4 +1,4 @@
-"""纯 Python 视觉提示词与可编辑 PPTX 核心引擎（v3.0.1，挂载 visual_kb）。
+"""纯 Python 视觉提示词与可编辑 PPTX 核心引擎（v3.1.0，挂载 visual_kb）。
 
 支持四大执行路径，严格遵守「检查 1 次 -> 合格放行 / 硬错最多仅修 1 次」：
 1. 常规无参考图 生图（海报 / 信息图 / 动漫 -> .png）
@@ -52,17 +52,26 @@ from .followup import (
     apply_text_patch,
     apply_text_patch_with_report,
     build_followup_safety_and_patch_prompt,
+    compute_file_sha256,
     format_truncation_notice,
     has_effective_text_patch,
     load_resume_manifest,
     parse_deterministic_text_edits,
     parse_deterministic_text_edits_detailed,
+    _safe_resolve_under,
     resolve_manifest_file,
+    resolve_manifest_source_asset,
+    write_edit_state_sidecar,
     write_resume_manifest,
 )
 from .metrics import MetricsLogger
 from .optics_helper import compute_mirror_handedness, crop_inspect_rois
-from .planner_rules import SAFETY_POLICY_CLAUSE, compose_image_planner_prompt
+from .planner_rules import (
+    CREATIVE_STYLE_COMMAND_CLAUSE,
+    SAFETY_POLICY_CLAUSE,
+    compose_image_planner_prompt,
+    compose_selected_edit_planner_prompt,
+)
 from .pptx_builder import (
     build_editable_deck_pptx,
     build_editable_poster_pptx,
@@ -70,7 +79,13 @@ from .pptx_builder import (
     generate_gradient_fallback_cover,
     resolve_palette_roles,
 )
-from .providers import ProviderConfigError
+from .providers import (
+    ENABLED_ADVANCED_EDIT_MODES,
+    MARKUP_SUPPORTED_MODEL_PREFIXES,
+    MARKUP_SUPPORTED_PROVIDERS,
+    ProviderConfigError,
+    validate_edit_transport_request,
+)
 from .policy import PolicyDenied
 
 MAX_PROMPT_LEN = 1200
@@ -86,6 +101,119 @@ _INJECTION_PREFIX_RE = re.compile(
 )
 _HEX_RE = re.compile(r"#[0-9A-Fa-f]{6}\b")
 _SYS_RNG = random.SystemRandom()
+
+CREATIVE_SINGLE_SHOT_ALLOWED_PROVIDERS: frozenset[str] = frozenset({"openrouter_images"})
+CREATIVE_SINGLE_SHOT_ALLOWED_MODELS: frozenset[str] = frozenset(
+    {
+        "openai/gpt-image-2.5-sunburst",
+        "openai/gpt-image-2.6-sunburst",
+    }
+)
+CREATIVE_SINGLE_SHOT_HARD_FAIL_NOTICE = "已保留首图，检测到文字或结构疑点，本次未自动重画。"
+CREATIVE_SINGLE_SHOT_PLAN_INCOMPLETE_NOTICE = (
+    "本次画面规划结果不完整或格式异常，已停止生成且未发起生图请求，本次不扣除次数（任务次数已退回），请稍后重试。"
+)
+SELECTED_EDIT_PLAN_INCOMPLETE_NOTICE = (
+    "本次局部修改方案未完整生成，已停止送画且未扣除次数，原已选作品未受影响，请稍后再试。"
+)
+SELECTED_EDIT_HARD_FAIL_NOTICE = (
+    "已交付本次修改结果，回检提示画面仍有局部疑点（本次未自动重画）。如不满意可发送「恢复上一版」免费切回原图。"
+)
+
+_BW_RELATED_RE = re.compile(
+    r"(?:黑白|单色|无彩|去色|消色|灰度|纯黑纯白|monochrome|black\s*(?:and|&)\s*white|(?<![a-z0-9])b&w(?![a-z0-9])|gr[ae]yscale|achromatic)",
+    re.IGNORECASE,
+)
+_NO_COLOR_CUE_RE = re.compile(
+    r"(?:不能|不要|别|不可|禁止|勿|不带|不含)[^\n，。；、,.;!！?？]{0,4}(?:任何|一点|一丝|带有?)?彩色"
+    r"|(?:no|without)\s+(?:any\s+)?colou?rs?",
+    re.IGNORECASE,
+)
+CREATIVE_MONOCHROME_CONDITIONAL_PALETTE_NOTE = (
+    "【色彩优先级 1 - 黑白/无彩条件式色彩保护】"
+    "已屏蔽无关的第三方预设色板，请完整依据用户原话、显式风格与全部颜色描述，在本次规划中自行判断整体与局部色彩范围："
+    "（1）若用户明确要求整幅黑白、无彩或灰度表现，严格保持整体无彩与明暗层次，不擅自添加暖冷艳色或彩色元素；"
+    "（2）若黑白仅用于描述局部物体、背景区域或画中画/场景内道具，仅将其限制在对应对象或区域，不扩大到整幅画面；"
+    "（3）若用户要求黑白基调配合局部留色或混合色彩，准确保留目标局部颜色；"
+    "（4）若用户否定了黑白或要求彩色表现，严格尊重其彩色要求；"
+    "（5）范围不确定时，不得擅自扩大或覆盖任何颜色限制。严禁在提示词或画面中写入井号色号。"
+)
+_STRICT_TRUNC_FINISH_REASONS = frozenset({"length", "max_tokens", "max_output_tokens", "incomplete"})
+
+
+def _has_monochrome_related_cue(
+    prompt: str = "",
+    *,
+    explicit_style: str = "",
+    explicit_color_markers: list[str] | tuple[str, ...] | None = None,
+) -> bool:
+    """判断用户需求或显式风格中是否涉及黑白/无彩/灰度相关色彩要求（不做自然语言全局/局部强行二选一）。"""
+    parts = [prompt.strip(), explicit_style.strip()]
+    if explicit_color_markers:
+        parts.extend(str(m).strip() for m in explicit_color_markers if str(m).strip())
+    combined = " ".join(p for p in parts if p)
+    if not combined:
+        return False
+    return bool(_BW_RELATED_RE.search(combined) or _NO_COLOR_CUE_RE.search(combined))
+
+
+def _normalize_creative_expected_visible_texts(raw_val: Any) -> tuple[bool, list[str]]:
+    """严格规范化试点 expected_visible_texts：仅接受 None/字符串/纯字符串列表。"""
+    if raw_val is None:
+        return True, []
+    if isinstance(raw_val, str):
+        s = raw_val.strip()
+        return True, ([s] if s else [])
+    if isinstance(raw_val, list):
+        out: list[str] = []
+        for item in raw_val:
+            if not isinstance(item, str):
+                return False, []
+            s = item.strip()
+            if s:
+                out.append(s)
+        return True, out
+    return False, []
+
+
+def _supports_strict_json_object(fn: Any) -> bool:
+    try:
+        return "strict_json_object" in inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+
+
+def _supports_kwarg(fn: Any, name: str) -> bool:
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return False
+    return name in sig.parameters or any(
+        p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+    )
+
+
+def _validate_creative_single_shot_plan(raw_data: Any) -> tuple[str, dict[str, Any], str, list[str]]:
+    """严格校验单张创作试点规划输出：返回 ('ok'|'safety_blocked'|'invalid', dict, clean_prompt, norm_texts)。"""
+    if not isinstance(raw_data, dict):
+        return "invalid", {}, "", []
+    data = dict(raw_data)
+    if "safety_blocked" not in data or not isinstance(data.get("safety_blocked"), bool):
+        return "invalid", data, "", []
+    # 内容安全拦截始终优先于其余字段校验
+    if data["safety_blocked"] is True:
+        return "safety_blocked", data, "", []
+    raw_prompt = data.get("final_image_prompt")
+    if not isinstance(raw_prompt, str):
+        return "invalid", data, "", []
+    clean_p = _strip_hex_codes(raw_prompt).strip()
+    if not clean_p:
+        return "invalid", data, "", []
+    ok_texts, norm_texts = _normalize_creative_expected_visible_texts(data.get("expected_visible_texts"))
+    if not ok_texts:
+        return "invalid", data, "", []
+    data["expected_visible_texts"] = norm_texts
+    return "ok", data, clean_p, norm_texts
 
 
 def _strip_hex_codes(text: str) -> str:
@@ -122,6 +250,100 @@ def sanitize_reference_image(src_path: Path, dst_path: Path) -> Path:
         else:
             clean.save(dst_path, format="JPEG", quality=94, optimize=True)
     return dst_path
+
+
+def _is_matching_rgba_markup(candidate: Path, base_path: Path) -> bool:
+    """只读判定聊天附带单图是否为与主底图同尺寸的透明底 RGBA PNG 标注层（透明占比 ≥50% 且有可见标注像素）。"""
+    try:
+        if not candidate.is_file() or candidate.is_symlink():
+            return False
+        if not base_path.is_file() or base_path.is_symlink():
+            return False
+        with candidate.open("rb") as f:
+            head = f.read(8)
+        if head != b"\x89PNG\r\n\x1a\n":
+            return False
+        with Image.open(base_path) as base_img:
+            base_size = base_img.size
+        with Image.open(candidate) as cand_img:
+            cand_img.load()
+            if cand_img.mode != "RGBA" or cand_img.size != base_size:
+                return False
+            w, h = cand_img.size
+            total = w * h
+            if total <= 0:
+                return False
+            hist = cand_img.getchannel("A").histogram()
+            if len(hist) < 256:
+                return False
+            transparent_ratio = sum(hist[:128]) / total
+            visible_pixels = sum(hist[1:])
+            return transparent_ratio >= 0.50 and visible_pixels > 0
+    except Exception:
+        return False
+
+
+def _sanitize_rgba_markup_png(src_path: Path, dst_path: Path) -> Path:
+    """剥离 EXIF/注释/尾部夹带数据并严格保留 RGBA 透明通道与原尺寸，严禁重编码为 JPEG。"""
+    with Image.open(src_path) as img:
+        img.load()
+        if img.mode != "RGBA":
+            raise ProviderConfigError(
+                f"结构化标注通道（markup）要求透明 RGBA PNG（当前为 {img.mode}），已拒绝执行。"
+            )
+        clean = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        clean.paste(img)
+        dst_path.parent.mkdir(parents=True, exist_ok=True)
+        clean.save(dst_path, format="PNG", optimize=True)
+    return dst_path
+
+
+def _render_markup_preview_for_planner(base_path: Path, markup_path: Path, dst_path: Path) -> Path:
+    """生成仅供规划 VLM 查看的标注叠加预览图（JPEG ≤1536px，绝不发送给画师端）。"""
+    with Image.open(base_path) as base_im, Image.open(markup_path) as mk_im:
+        base_rgba = base_im.convert("RGBA")
+        mk_rgba = mk_im.convert("RGBA")
+        if mk_rgba.size != base_rgba.size:
+            mk_rgba = mk_rgba.resize(base_rgba.size, Image.Resampling.NEAREST)
+        merged = Image.alpha_composite(base_rgba, mk_rgba).convert("RGB")
+        if max(merged.size) > 1536:
+            merged.thumbnail((1536, 1536), Image.Resampling.LANCZOS)
+        dst_path.parent.mkdir(parents=True, exist_ok=True)
+        merged.save(dst_path, format="JPEG", quality=90, optimize=True)
+    return dst_path
+
+
+def _build_source_asset_manifest_entry(
+    job_dir: Path,
+    *,
+    final_path: Path,
+    final_sha256: str,
+    gen_meta: dict[str, Any],
+    default_model: str,
+    persist_edit_state: bool | None = None,
+) -> tuple[dict[str, Any], str]:
+    """组装 manifest source_asset 条目；仅在 stateful 通道开放（或显式指定）时落盘 edit_state 侧车文件。"""
+    src_prov = str(gen_meta.get("provider") or "").strip().lower()
+    should_persist = (
+        ("stateful" in ENABLED_ADVANCED_EDIT_MODES)
+        if persist_edit_state is None
+        else bool(persist_edit_state)
+    )
+    sidecar_info = write_edit_state_sidecar(job_dir, gen_meta.get("edit_state")) if should_persist else None
+    sidecar_file = sidecar_info[0] if sidecar_info is not None else ""
+    sidecar_bytes = sidecar_info[1] if sidecar_info is not None else 0
+    entry = {
+        "file": final_path.name,
+        "sha256": final_sha256,
+        "mime_type": str(gen_meta.get("mime_type") or "image/png"),
+        "provider": src_prov,
+        "model": str(gen_meta.get("model") or default_model),
+        "is_original_provider_output": bool(src_prov),
+        "edit_state": None,
+        "edit_state_file": sidecar_file,
+        "edit_state_bytes": sidecar_bytes,
+    }
+    return entry, sidecar_file
 
 
 def _safe_filename(stem: str, suffix: str = ".pptx") -> str:
@@ -526,8 +748,9 @@ def _prune_old_jobs(
     max_age_days: int = 7,
     max_dirs: int = 100,
     min_protect_sec: int = 3600,
+    protected_dir_names: set[str] | frozenset[str] | None = None,
 ) -> None:
-    """安全轮转清理超过保留期或数量上限的历史自有 job_ 目录（绝不误删无标记/外部/链接目录）。"""
+    """安全轮转清理超过保留期或数量上限的历史自有 job_ 目录（绝不误删无标记/外部/链接/受保护版本链目录）。"""
     try:
         if not jobs_root.is_dir() or _is_reparse_or_symlink(jobs_root):
             return
@@ -535,15 +758,19 @@ def _prune_old_jobs(
         now_ts = time.time()
         cutoff = now_ts - max_age_days * 86400
         protect_cutoff = now_ts - max(3600, int(min_protect_sec))
+        protected_set = {str(x) for x in (protected_dir_names or ()) if str(x)}
         kept: list[tuple[float, Path]] = []
 
         for p in list(jobs_root.iterdir()):
             ok, mtime = _verify_owned_job_dir(root_resolved, p)
             if not ok:
                 continue
+            if p.name in protected_set:
+                kept.append((mtime, p))
+                continue
             if mtime < cutoff and mtime < protect_cutoff:
                 ok2, mtime2 = _verify_owned_job_dir(root_resolved, p)
-                if ok2 and mtime2 < cutoff and mtime2 < protect_cutoff:
+                if ok2 and p.name not in protected_set and mtime2 < cutoff and mtime2 < protect_cutoff:
                     shutil.rmtree(p, ignore_errors=True)
             else:
                 kept.append((mtime, p))
@@ -551,8 +778,10 @@ def _prune_old_jobs(
         if len(kept) > max_dirs:
             kept.sort(key=lambda x: x[0], reverse=True)
             for _mtime, p in kept[max_dirs:]:
+                if p.name in protected_set:
+                    continue
                 ok2, mtime2 = _verify_owned_job_dir(root_resolved, p)
-                if ok2 and mtime2 < protect_cutoff:
+                if ok2 and p.name not in protected_set and mtime2 < protect_cutoff:
                     shutil.rmtree(p, ignore_errors=True)
     except OSError:
         pass
@@ -562,7 +791,7 @@ def _load_kb_router(kb_root: Path):
     router_file = kb_root / "kb_router.py"
     if not router_file.is_file():
         raise RuntimeError(f"未找到知识库路由文件：{router_file}")
-    spec = importlib.util.spec_from_file_location("visual_prompt_kb_router_dyn", str(router_file))
+    spec = importlib.util.spec_from_file_location("visual_kb_router_dyn", str(router_file))
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -592,6 +821,9 @@ class HarnessRequest:
     edit_v0_enabled_providers: tuple[str, ...] = ()
     visual_ppt_max_deck_retries: int = 2
     budget_context: Any | None = None
+    creative_single_shot: bool = False
+    style_command: str | None = None
+    protected_job_dirs: tuple[str, ...] = ()
 
 
 @dataclass(slots=True)
@@ -918,6 +1150,104 @@ class ImageHarnessEngine:
                 parts.append("全套严格保持品牌经典色系与干净高对比背景")
         return "；".join(p.strip("；。") for p in parts if p.strip())
 
+    def _resolve_effective_image_model(self, image_channel: str | None) -> tuple[str | None, str]:
+        """解析传入画师接口的显式模型覆盖值与最终生效模型 ID。"""
+        has_resolver = hasattr(self.client, "resolve_image_model")
+        resolved_override = (
+            self.client.resolve_image_model(image_channel)
+            if (image_channel and has_resolver)
+            else None
+        )
+        if resolved_override:
+            return resolved_override, str(resolved_override)
+        if has_resolver:
+            try:
+                eff = self.client.resolve_image_model(None)
+                if eff:
+                    return None, str(eff)
+            except Exception:
+                pass
+        cfg = getattr(self.client, "config", None)
+        img_cfg = getattr(cfg, "image", None)
+        eff = str(getattr(img_cfg, "model", "") or getattr(cfg, "image_model", "") or "")
+        return None, eff
+
+    def _is_creative_single_shot_active(
+        self,
+        *,
+        req: HarnessRequest,
+        domain: str,
+        has_refs: bool,
+        effective_img_model: str,
+    ) -> bool:
+        if (
+            not req.creative_single_shot
+            or req.mode != "generate"
+            or req.editable_poster
+            or req.output_gif
+            or has_refs
+            or bool(req.reference_images)
+            or domain not in ("general", "anime")
+        ):
+            return False
+        img_prov = str(getattr(getattr(getattr(self.client, "config", None), "image", None), "provider", "") or "").strip().lower()
+        if img_prov not in CREATIVE_SINGLE_SHOT_ALLOWED_PROVIDERS:
+            return False
+        return effective_img_model.strip().lower() in CREATIVE_SINGLE_SHOT_ALLOWED_MODELS
+
+    def _creative_palette_prompt_text(
+        self,
+        activation: dict[str, Any],
+        enable_color_rules: bool,
+        *,
+        user_prompt: str = "",
+    ) -> str:
+        """试点专用色彩提示：涉及黑白/无彩/灰度时下发统一条件式色彩保护并屏蔽无关预设色板，由大脑自行判断整体与局部范围。"""
+        if not enable_color_rules:
+            return "未启用配色库增强，严格按用户原话描述用色，严禁在提示词或画面中写入色号。"
+        explicit_style = str(activation.get("explicit_style_requested") or "").strip()
+        markers = [str(x).strip() for x in (activation.get("explicit_color_markers") or []) if str(x).strip()]
+        if _has_monochrome_related_cue(
+            user_prompt,
+            explicit_style=explicit_style,
+            explicit_color_markers=markers,
+        ):
+            return CREATIVE_MONOCHROME_CONDITIONAL_PALETTE_NOTE
+        base = self._palette_prompt_text(activation, enable_color_rules)
+        if activation.get("color_policy") == "woken_extended_or_primary_matched":
+            return base + "\n以上色板仅作气氛参考；若与用户明确指定的媒介、色调或禁色要求冲突，一律服从用户原话。"
+        return base
+
+    def _extract_creative_kb_note(self, activation: dict[str, Any]) -> str:
+        """仅从知识库提取与当前无参考图构图/光影直接相关的精简短要点，绝不 dump 整份模板 JSON。"""
+        dp = activation.get("domain_payload") or {}
+        tips: list[str] = []
+        tone = dp.get("activated_tone")
+        if isinstance(tone, dict):
+            lc = tone.get("lighting_and_composition")
+            if isinstance(lc, dict):
+                for k in ("Composition", "Lighting"):
+                    raw_val = _strip_hex_codes(str(lc.get(k) or "")).replace("\n", " ").strip()
+                    if raw_val:
+                        tips.append(raw_val[:120])
+        tpls = dp.get("matched_templates") or []
+        if isinstance(tpls, list) and tpls and isinstance(tpls[0], dict):
+            guidance = tpls[0].get("guidance") or []
+            zh_items = [
+                _strip_hex_codes(str(g)).strip()
+                for g in guidance
+                if isinstance(g, str)
+                and any("\u4e00" <= ch <= "\u9fff" for ch in g)
+                and "参考图" not in g
+                and "reference" not in g.lower()
+            ]
+            for item in zh_items[:2]:
+                if item and item not in tips:
+                    tips.append(item[:100])
+        if not tips:
+            return ""
+        return "【构图与光影参考要点（仅按需吸收，服从用户媒介与原话）】：\n   - " + "\n   - ".join(tips[:3])
+
     def _build_image_planner_sys(
         self,
         activation: dict[str, Any],
@@ -925,11 +1255,37 @@ class ImageHarnessEngine:
         has_refs: bool,
         editable_poster: bool,
         enable_color_rules: bool,
+        creative_single_shot: bool = False,
+        user_prompt: str = "",
+        has_style_command: bool = False,
     ) -> str:
-        palette_text = self._palette_prompt_text(activation, enable_color_rules)
-        pos_style, avoid_note = self._style_profile_prompt_block(activation)
         optics_planner_note, _, _ = self._spatial_optics_prompt_blocks(activation)
         explicit_style, is_unmatched_explicit = self._resolve_explicit_style_override(activation)
+        if creative_single_shot and not editable_poster and not has_refs and activation.get("domain") in ("general", "anime"):
+            palette_text = self._creative_palette_prompt_text(activation, enable_color_rules, user_prompt=user_prompt)
+            kb_creative_note = self._extract_creative_kb_note(activation)
+            explicit_style_clause = (
+                f"【用户显式风格/媒介最高权】：用户显式指定「{explicit_style}」，请严格以该风格的视觉语言、媒介质感与构图落地，不被默认模板覆盖。"
+                if explicit_style
+                else ""
+            )
+            if has_style_command:
+                explicit_style_clause += CREATIVE_STYLE_COMMAND_CLAUSE
+            return compose_image_planner_prompt(
+                activation=activation,
+                has_refs=has_refs,
+                editable_poster=editable_poster,
+                palette_text=palette_text,
+                pos_style="",
+                avoid_note="",
+                optics_planner_note=optics_planner_note,
+                explicit_style_clause=explicit_style_clause,
+                creative_single_shot=True,
+                kb_creative_note=kb_creative_note,
+            )
+
+        palette_text = self._palette_prompt_text(activation, enable_color_rules)
+        pos_style, avoid_note = self._style_profile_prompt_block(activation)
         explicit_style_clause = (
             f"【用户显式风格最高权】：用户显式指定风格「{explicit_style}」，请严格以该风格的视觉语言、媒介质感与构图落地，不被默认模板覆盖。"
             if is_unmatched_explicit
@@ -1218,6 +1574,15 @@ class ImageHarnessEngine:
         edit_v0_enabled_providers: tuple[str, ...] = (),
         budget_ctx: Any | None = None,
         abort_event: asyncio.Event | None = None,
+        creative_single_shot: bool = False,
+        preserve_lossless_refs: set[Path] | frozenset[Path] | None = None,
+        edit_transport_mode: str = "reference_image",
+        edit_state: dict[str, Any] | list[dict[str, Any]] | None = None,
+        markup_spec: dict[str, Any] | None = None,
+        mask_path: Path | None = None,
+        source_asset_meta: dict[str, Any] | None = None,
+        enabled_advanced_modes: set[str] | frozenset[str] | None = None,
+        out_meta: dict[str, Any] | None = None,
     ) -> tuple[Path, str, dict[str, Any] | None, dict[str, Any] | None]:
         """核心单图闭环：生图 v0 -> 检查 1 次（异常降级放行 v0）-> 仅硬错触发最多 1 次 v1 -> 可选 v0/v1 硬错二选一。"""
         try:
@@ -1243,6 +1608,15 @@ class ImageHarnessEngine:
                 edit_v0_enabled_providers=edit_v0_enabled_providers,
                 budget_ctx=budget_ctx,
                 abort_event=abort_event,
+                creative_single_shot=creative_single_shot,
+                preserve_lossless_refs=preserve_lossless_refs,
+                edit_transport_mode=edit_transport_mode,
+                edit_state=edit_state,
+                markup_spec=markup_spec,
+                mask_path=mask_path,
+                source_asset_meta=source_asset_meta,
+                enabled_advanced_modes=enabled_advanced_modes,
+                out_meta=out_meta,
             )
         finally:
             if is_primary and budget is not None:
@@ -1272,9 +1646,36 @@ class ImageHarnessEngine:
         edit_v0_enabled_providers: tuple[str, ...] = (),
         budget_ctx: Any | None = None,
         abort_event: asyncio.Event | None = None,
+        creative_single_shot: bool = False,
+        preserve_lossless_refs: set[Path] | frozenset[Path] | None = None,
+        edit_transport_mode: str = "reference_image",
+        edit_state: dict[str, Any] | list[dict[str, Any]] | None = None,
+        markup_spec: dict[str, Any] | None = None,
+        mask_path: Path | None = None,
+        source_asset_meta: dict[str, Any] | None = None,
+        enabled_advanced_modes: set[str] | frozenset[str] | None = None,
+        out_meta: dict[str, Any] | None = None,
     ) -> tuple[Path, str, dict[str, Any] | None, dict[str, Any] | None]:
         tag = _sanitize_path_token(tag, "img")
         clean_gen_prompt = _strip_hex_codes(prompt)
+        img_prov_name = str(
+            getattr(getattr(getattr(self.client, "config", None), "image", None), "provider", "") or ""
+        ).strip().lower()
+        eff_model_for_guard = image_model or str(
+            getattr(getattr(getattr(self.client, "config", None), "image", None), "model", "") or ""
+        ).strip()
+        if edit_transport_mode != "reference_image" or markup_spec or mask_path or edit_state:
+            validate_edit_transport_request(
+                provider=img_prov_name,
+                model=eff_model_for_guard,
+                edit_transport_mode=edit_transport_mode,
+                reference_images=clean_refs or None,
+                mask_path=mask_path,
+                markup_spec=markup_spec,
+                edit_state=edit_state,
+                source_asset_meta=source_asset_meta,
+                enabled_advanced_modes=enabled_advanced_modes,
+            )
         gen_kwargs_v0: dict[str, Any] = {
             "prompt": clean_gen_prompt,
             "reference_images": clean_refs or None,
@@ -1283,8 +1684,23 @@ class ImageHarnessEngine:
         }
         if image_model:
             gen_kwargs_v0["model"] = image_model
+        gen_fn = self.client.generate_image
+        if preserve_lossless_refs and _supports_kwarg(gen_fn, "preserve_lossless_refs"):
+            gen_kwargs_v0["preserve_lossless_refs"] = preserve_lossless_refs
+        if edit_transport_mode != "reference_image" and _supports_kwarg(gen_fn, "edit_transport_mode"):
+            gen_kwargs_v0["edit_transport_mode"] = edit_transport_mode
+        if edit_state and _supports_kwarg(gen_fn, "edit_state"):
+            gen_kwargs_v0["edit_state"] = edit_state
+        if markup_spec and _supports_kwarg(gen_fn, "markup_spec"):
+            gen_kwargs_v0["markup_spec"] = markup_spec
+        if mask_path and _supports_kwarg(gen_fn, "mask_path"):
+            gen_kwargs_v0["mask_path"] = mask_path
+        if source_asset_meta and _supports_kwarg(gen_fn, "source_asset_meta"):
+            gen_kwargs_v0["source_asset_meta"] = source_asset_meta
+        if enabled_advanced_modes is not None and _supports_kwarg(gen_fn, "enabled_advanced_modes"):
+            gen_kwargs_v0["enabled_advanced_modes"] = enabled_advanced_modes
         res_v0 = await self._invoke_billable_generation(
-            fn=self.client.generate_image,
+            fn=gen_fn,
             kwargs=gen_kwargs_v0,
             budget_ctx=budget_ctx,
             job_id=job_dir.name,
@@ -1295,6 +1711,15 @@ class ImageHarnessEngine:
         timings[f"generate_{tag}_v0"] = res_v0.elapsed_sec
         v0_path = job_dir / f"{tag}_v0.png"
         v0_path.write_bytes(res_v0.image_bytes)
+        v0_meta = {
+            "mime_type": str(getattr(res_v0, "mime_type", "") or "image/png"),
+            "model": str(getattr(res_v0, "model", "") or eff_model_for_guard),
+            "provider": img_prov_name,
+            "edit_state": getattr(res_v0, "edit_state", None),
+        }
+        if out_meta is not None:
+            out_meta.clear()
+            out_meta.update(v0_meta)
 
         if not enable_critic or (budget is not None and not budget.can_afford("critic")):
             return v0_path, "v0", None, None
@@ -1328,6 +1753,9 @@ class ImageHarnessEngine:
                     abort_event.set()
                 raise
             verdict = {"passed": True, "critic_degraded": True, "error": type(exc).__name__}
+            err_cat = str(getattr(exc, "error_category", "") or "").strip()
+            if err_cat:
+                verdict["error_category"] = err_cat
             (job_dir / f"critic_{tag}_v0.json").write_text(
                 json.dumps(verdict, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
             )
@@ -1424,6 +1852,8 @@ class ImageHarnessEngine:
                 can_retry = False
                 verdict["retry_skipped_by_budget"] = True
         verdict["retry_triggered"] = can_retry
+        if creative_single_shot and should_retry and not can_retry:
+            verdict["retry_suppressed_by_single_shot"] = True
 
         if not can_retry:
             (job_dir / f"critic_{tag}_v0.json").write_text(
@@ -1505,6 +1935,12 @@ class ImageHarnessEngine:
         timings[f"generate_{tag}_v1"] = res_v1.elapsed_sec
         v1_path = job_dir / f"{tag}_v1.png"
         v1_path.write_bytes(res_v1.image_bytes)
+        v1_meta = {
+            "mime_type": str(getattr(res_v1, "mime_type", "") or "image/png"),
+            "model": str(getattr(res_v1, "model", "") or eff_model_for_guard),
+            "provider": img_prov_name,
+            "edit_state": getattr(res_v1, "edit_state", None),
+        }
 
         if enable_compare and (budget is None or budget.can_afford("compare")):
             best_path, winner, cmp_report = await self._compare_v0_v1(
@@ -1521,8 +1957,14 @@ class ImageHarnessEngine:
                 target_defects=_hard_texts(norm_hard),
                 zoom_rois=zoom_triggered_rois,
             )
+            if out_meta is not None:
+                out_meta.clear()
+                out_meta.update(v1_meta if winner == "v1" else v0_meta)
             return best_path, winner, verdict, cmp_report
 
+        if out_meta is not None:
+            out_meta.clear()
+            out_meta.update(v1_meta)
         return v1_path, "v1", verdict, None
 
     async def _run_ppt_job(
@@ -1745,7 +2187,7 @@ class ImageHarnessEngine:
                     "ppt_pages": req.ppt_pages, "aspect_ratio": "16:9", "resolution": req.resolution,
                     "style_hint": req.style_hint, "image_channel": req.image_channel,
                 },
-                "files": {"final_image_file": slide_imgs[0].name},
+                "files": {"final_image_file": slide_imgs[0].name, "final_pptx_file": pptx_path.name, "final_pptx_name": fname},
             })
             await self._emit_metrics({
                 "mode": "ppt_visual", "domain": "ppt", "style_profile_id": profile_id,
@@ -2081,7 +2523,7 @@ class ImageHarnessEngine:
                 "style_hint": req.style_hint, "image_channel": req.image_channel,
             },
             "spec": plan_data, "palette_roles": palette_roles, "layout_params": layout_params,
-            "files": {"cover_file": cover_bg.name, "asset_files": {k: v.name for k, v in slide_visuals.items()}},
+            "files": {"cover_file": cover_bg.name, "asset_files": {k: v.name for k, v in slide_visuals.items()}, "final_pptx_file": pptx_path.name, "final_pptx_name": fname},
         })
         degraded_flags: list[str] = []
         if cover_is_fallback:
@@ -2337,7 +2779,10 @@ class ImageHarnessEngine:
     async def run(self, req: HarnessRequest) -> HarnessResult:
         job_t0 = time.perf_counter()
         await asyncio.to_thread(
-            _prune_old_jobs, self.jobs_root, min_protect_sec=max(3600, self.followup_ttl_sec)
+            _prune_old_jobs,
+            self.jobs_root,
+            min_protect_sec=max(3600, self.followup_ttl_sec),
+            protected_dir_names=req.protected_job_dirs or None,
         )
         job_id, job_dir = _create_owned_job_dir(self.jobs_root, req.job_id)
         timings: dict[str, float] = {}
@@ -2449,90 +2894,203 @@ class ImageHarnessEngine:
         profile_id = str(profile.get("profile_id") or "")
         aspect_ratio = self._infer_aspect_ratio(req, domain)
 
-        plan_res = await self.client.generate_json(
-            system_prompt=self._build_image_planner_sys(
+        resolved_img_model, effective_img_model = self._resolve_effective_image_model(req.image_channel)
+        creative_single_shot_active = self._is_creative_single_shot_active(
+            req=req,
+            domain=domain,
+            has_refs=has_refs,
+            effective_img_model=effective_img_model,
+        )
+
+        planner_user_prompt = f"用户原始需求：{clean_prompt}\n目标画幅比例：{aspect_ratio}"
+        if creative_single_shot_active and req.style_command:
+            planner_user_prompt += f"\n用户明确指定的画风：{req.style_command}"
+        if creative_single_shot_active and effective_style_hint and effective_style_hint not in clean_prompt:
+            planner_user_prompt += f"\n用户指定画风/媒介：{effective_style_hint}"
+
+        plan_kwargs: dict[str, Any] = {
+            "system_prompt": self._build_image_planner_sys(
                 activation,
                 has_refs=has_refs,
                 editable_poster=req.editable_poster,
                 enable_color_rules=req.enable_color_rules,
+                creative_single_shot=creative_single_shot_active,
+                user_prompt=clean_prompt,
+                has_style_command=bool(req.style_command),
             ),
-            user_prompt=f"用户原始需求：{clean_prompt}\n目标画幅比例：{aspect_ratio}",
-            images=clean_refs or None,
-            temperature=0.2,
-        )
-        timings["plan"] = plan_res.elapsed_sec
-        plan_data = _normalize_plan_dict(plan_res.data)
-        # S1 路由否决闭环（硬上限 1 次，超时/异常无缝回退已过安全校验的首轮结果）
-        veto_info = plan_data.get("route") if isinstance(plan_data.get("route"), dict) else {}
-        veto_domain = str(veto_info.get("veto_domain") or "").strip().lower()
-        if (
-            veto_domain
-            and veto_domain in non_ppt_allowed
-            and veto_domain != domain
-            and not has_refs
-            and not req.editable_poster
-            and not plan_data.get("safety_blocked")
-        ):
-            try:
-                re_act = self.kb_router.match_and_activate(
-                    clean_prompt,
-                    has_reference_image=has_refs,
-                    domain_override=veto_domain,
-                    style_hint=effective_style_hint,
-                    allowed_domains=non_ppt_allowed,
-                )
-                re_ar = self._infer_aspect_ratio(req, veto_domain)
-                re_res = await self.client.generate_json(
-                    system_prompt=self._build_image_planner_sys(
-                        re_act,
-                        has_refs=has_refs,
-                        editable_poster=req.editable_poster,
-                        enable_color_rules=req.enable_color_rules,
-                    ),
-                    user_prompt=f"用户原始需求：{clean_prompt}\n目标画幅比例：{re_ar}",
-                    images=clean_refs or None,
-                    temperature=0.2,
-                    allow_retry=False,
-                )
-                timings["plan_veto_replan"] = re_res.elapsed_sec
-                re_data = _normalize_plan_dict(re_res.data)
-                if re_data.get("safety_blocked") or str(re_data.get("final_image_prompt") or "").strip():
-                    activation = re_act
-                    domain = activation["domain"]
-                    profile = activation.get("style_profile") or {}
-                    profile_id = str(profile.get("profile_id") or "")
-                    aspect_ratio = re_ar
-                    plan_data = re_data
-            except Exception as exc:
-                if self._is_non_fallback_error(exc):
-                    raise
-                # 重规划异常时无缝回退首轮已过安全校验的结果
-                pass
-        (job_dir / "plan.json").write_text(
-            json.dumps(plan_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-        )
+            "user_prompt": planner_user_prompt,
+            "images": clean_refs or None,
+            "temperature": 0.2,
+        }
+        if creative_single_shot_active and _supports_strict_json_object(self.client.generate_json):
+            plan_kwargs["strict_json_object"] = True
 
-        if plan_data.get("safety_blocked"):
-            return HarnessResult(
-                job_id=job_id, job_dir=job_dir, final_image_path=None,
-                status="SAFETY_BLOCKED", category=domain, render_track="blocked",
-                template_id="", aspect_ratio=aspect_ratio, resolution=req.resolution,
-                spec=plan_data, style_profile_id=profile_id,
-                total_elapsed_sec=round(sum(timings.values()), 2),
-                step_timings=timings, user_notice=str(plan_data.get("safety_reason") or "请求内容未通过安全复核。"),
+        try:
+            plan_res = await self.client.generate_json(**plan_kwargs)
+        except Exception as exc:
+            err_cat = str(getattr(exc, "error_category", "") or "").strip().lower()
+            if (
+                creative_single_shot_active
+                and not self._is_non_fallback_error(exc)
+                and err_cat in {"invalid_json_structure", "plan_truncated"}
+            ):
+                diag_dump = {"_raw_invalid": True, "error_category": err_cat, "detail": str(exc)[:200]}
+                (job_dir / "plan.json").write_text(
+                    json.dumps(diag_dump, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+                )
+                wall_s = round(time.perf_counter() - job_t0, 2)
+                await self._emit_metrics({
+                    "mode": req.mode,
+                    "domain": domain,
+                    "style_profile_id": profile_id,
+                    "color_policy": activation.get("color_policy", ""),
+                    "creative_single_shot": True,
+                    "paid_image_calls": 0,
+                    "wall_elapsed_sec": wall_s,
+                    "step_timings": timings,
+                    "status": "PLAN_INCOMPLETE",
+                })
+                return HarnessResult(
+                    job_id=job_id, job_dir=job_dir, final_image_path=None, final_pptx_path=None,
+                    status="PLAN_INCOMPLETE", category=domain, render_track="creative_single_shot_incomplete",
+                    template_id="", aspect_ratio=aspect_ratio, resolution=req.resolution,
+                    spec=diag_dump, style_profile_id=profile_id,
+                    total_elapsed_sec=round(sum(timings.values()), 2),
+                    step_timings=timings, user_notice=CREATIVE_SINGLE_SHOT_PLAN_INCOMPLETE_NOTICE,
+                )
+            raise
+        timings["plan"] = plan_res.elapsed_sec
+        validated_expected_texts: list[str] = []
+        if creative_single_shot_active:
+            fin_attr = str(getattr(plan_res, "finish_reason", "") or "").strip().lower()
+            if fin_attr in _STRICT_TRUNC_FINISH_REASONS:
+                diag_dump = {"_raw_invalid": True, "error_category": "plan_truncated", "finish_reason": fin_attr}
+                (job_dir / "plan.json").write_text(
+                    json.dumps(diag_dump, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+                )
+                wall_s = round(time.perf_counter() - job_t0, 2)
+                await self._emit_metrics({
+                    "mode": req.mode,
+                    "domain": domain,
+                    "style_profile_id": profile_id,
+                    "color_policy": activation.get("color_policy", ""),
+                    "creative_single_shot": True,
+                    "paid_image_calls": 0,
+                    "wall_elapsed_sec": wall_s,
+                    "step_timings": timings,
+                    "status": "PLAN_INCOMPLETE",
+                })
+                return HarnessResult(
+                    job_id=job_id, job_dir=job_dir, final_image_path=None, final_pptx_path=None,
+                    status="PLAN_INCOMPLETE", category=domain, render_track="creative_single_shot_incomplete",
+                    template_id="", aspect_ratio=aspect_ratio, resolution=req.resolution,
+                    spec=diag_dump, style_profile_id=profile_id,
+                    total_elapsed_sec=round(sum(timings.values()), 2),
+                    step_timings=timings, user_notice=CREATIVE_SINGLE_SHOT_PLAN_INCOMPLETE_NOTICE,
+                )
+            plan_state, plan_data, validated_prompt, validated_expected_texts = _validate_creative_single_shot_plan(plan_res.data)
+            raw_plan_dump = plan_data if plan_data else {"_raw_invalid": True}
+            (job_dir / "plan.json").write_text(
+                json.dumps(raw_plan_dump, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+            if plan_state == "safety_blocked":
+                return HarnessResult(
+                    job_id=job_id, job_dir=job_dir, final_image_path=None,
+                    status="SAFETY_BLOCKED", category=domain, render_track="blocked",
+                    template_id="", aspect_ratio=aspect_ratio, resolution=req.resolution,
+                    spec=plan_data, style_profile_id=profile_id,
+                    total_elapsed_sec=round(sum(timings.values()), 2),
+                    step_timings=timings, user_notice=str(plan_data.get("safety_reason") or "请求内容未通过安全复核。"),
+                )
+            if plan_state != "ok":
+                wall_s = round(time.perf_counter() - job_t0, 2)
+                await self._emit_metrics({
+                    "mode": req.mode,
+                    "domain": domain,
+                    "style_profile_id": profile_id,
+                    "color_policy": activation.get("color_policy", ""),
+                    "creative_single_shot": True,
+                    "paid_image_calls": 0,
+                    "wall_elapsed_sec": wall_s,
+                    "step_timings": timings,
+                    "status": "PLAN_INCOMPLETE",
+                })
+                return HarnessResult(
+                    job_id=job_id, job_dir=job_dir, final_image_path=None, final_pptx_path=None,
+                    status="PLAN_INCOMPLETE", category=domain, render_track="creative_single_shot_incomplete",
+                    template_id="", aspect_ratio=aspect_ratio, resolution=req.resolution,
+                    spec=raw_plan_dump, style_profile_id=profile_id,
+                    total_elapsed_sec=round(sum(timings.values()), 2),
+                    step_timings=timings, user_notice=CREATIVE_SINGLE_SHOT_PLAN_INCOMPLETE_NOTICE,
+                )
+        else:
+            validated_prompt = ""
+            plan_data = _normalize_plan_dict(plan_res.data)
+            # S1 路由否决闭环（硬上限 1 次，超时/异常无缝回退已过安全校验的首轮结果）
+            veto_info = plan_data.get("route") if isinstance(plan_data.get("route"), dict) else {}
+            veto_domain = str(veto_info.get("veto_domain") or "").strip().lower()
+            if (
+                veto_domain
+                and veto_domain in non_ppt_allowed
+                and veto_domain != domain
+                and not has_refs
+                and not req.editable_poster
+                and not plan_data.get("safety_blocked")
+            ):
+                try:
+                    re_act = self.kb_router.match_and_activate(
+                        clean_prompt,
+                        has_reference_image=has_refs,
+                        domain_override=veto_domain,
+                        style_hint=effective_style_hint,
+                        allowed_domains=non_ppt_allowed,
+                    )
+                    re_ar = self._infer_aspect_ratio(req, veto_domain)
+                    re_res = await self.client.generate_json(
+                        system_prompt=self._build_image_planner_sys(
+                            re_act,
+                            has_refs=has_refs,
+                            editable_poster=req.editable_poster,
+                            enable_color_rules=req.enable_color_rules,
+                        ),
+                        user_prompt=f"用户原始需求：{clean_prompt}\n目标画幅比例：{re_ar}",
+                        images=clean_refs or None,
+                        temperature=0.2,
+                        allow_retry=False,
+                    )
+                    timings["plan_veto_replan"] = re_res.elapsed_sec
+                    re_data = _normalize_plan_dict(re_res.data)
+                    if re_data.get("safety_blocked") or str(re_data.get("final_image_prompt") or "").strip():
+                        activation = re_act
+                        domain = activation["domain"]
+                        profile = activation.get("style_profile") or {}
+                        profile_id = str(profile.get("profile_id") or "")
+                        aspect_ratio = re_ar
+                        plan_data = re_data
+                except Exception as exc:
+                    if self._is_non_fallback_error(exc):
+                        raise
+                    # 重规划异常时无缝回退首轮已过安全校验的结果
+                    pass
+            (job_dir / "plan.json").write_text(
+                json.dumps(plan_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
             )
 
-        resolved_img_model = (
-            self.client.resolve_image_model(req.image_channel)
-            if (req.image_channel and hasattr(self.client, "resolve_image_model"))
-            else None
-        )
-        effective_img_model = resolved_img_model or str(getattr(getattr(self.client, "config", None), "image_model", "") or "")
+            if plan_data.get("safety_blocked"):
+                return HarnessResult(
+                    job_id=job_id, job_dir=job_dir, final_image_path=None,
+                    status="SAFETY_BLOCKED", category=domain, render_track="blocked",
+                    template_id="", aspect_ratio=aspect_ratio, resolution=req.resolution,
+                    spec=plan_data, style_profile_id=profile_id,
+                    total_elapsed_sec=round(sum(timings.values()), 2),
+                    step_timings=timings, user_notice=str(plan_data.get("safety_reason") or "请求内容未通过安全复核。"),
+                )
 
+        effective_max_refinements = 0 if creative_single_shot_active else req.max_refinements
         single_min_to = self.client.min_image_timeout_sec() if hasattr(self.client, "min_image_timeout_sec") else 120.0
         single_budget = JobBudget(
-            paid_retries_left=1 if req.max_refinements >= 1 else 0,
-            reserved_primary_retries=1 if req.max_refinements >= 1 else 0,
+            paid_retries_left=1 if effective_max_refinements >= 1 else 0,
+            reserved_primary_retries=1 if effective_max_refinements >= 1 else 0,
             deadline_ts=req.deadline_ts,
             min_image_timeout_sec=single_min_to,
         )
@@ -2602,7 +3160,7 @@ class ImageHarnessEngine:
                 },
                 "spec": poster_spec, "palette_roles": palette_roles,
                 "layout_params": profile.get("pptx_layout_params") or {},
-                "files": {"bg_file": bg_path.name, "ref_files": [p.name for p in clean_refs]},
+                "files": {"bg_file": bg_path.name, "ref_files": [p.name for p in clean_refs], "final_pptx_file": pptx_path.name, "final_pptx_name": fname},
             })
             await self._emit_metrics({
                 "mode": "editable_poster", "domain": "poster", "style_profile_id": profile_id,
@@ -2612,25 +3170,41 @@ class ImageHarnessEngine:
             })
             return res
 
-        final_prompt = str(plan_data.get("final_image_prompt") or clean_prompt).strip()
+        final_prompt = validated_prompt if creative_single_shot_active else str(plan_data.get("final_image_prompt") or clean_prompt).strip()
         final_prompt = self._apply_handedness_precheck(
             activation=activation, plan_data=plan_data, base_prompt=final_prompt, job_dir=job_dir, timings=timings
         )
-        expected_texts = [str(x) for x in (plan_data.get("expected_visible_texts") or []) if str(x).strip()]
+        expected_texts = (
+            validated_expected_texts
+            if creative_single_shot_active
+            else [str(x) for x in (plan_data.get("expected_visible_texts") or []) if str(x).strip()]
+        )
+        gen_meta: dict[str, Any] = {}
         img_path, sel_ver, verdict, cmp_report = await self._generate_and_single_check_image(
             job_dir=job_dir, tag="img", prompt=final_prompt, user_prompt=clean_prompt,
             aspect_ratio=aspect_ratio, resolution=req.resolution,
             activation=activation, clean_refs=clean_refs, expected_texts=expected_texts, text_free=False,
             enable_critic=req.enable_critic, shadow_taste=(domain not in ("anime", "general")),
-            enable_compare=req.enable_v0_v1_compare,
-            max_refinements=req.max_refinements, timings=timings,
+            enable_compare=(False if creative_single_shot_active else req.enable_v0_v1_compare),
+            max_refinements=effective_max_refinements, timings=timings,
             image_model=resolved_img_model,
             budget=single_budget, is_primary=True,
             edit_v0_enabled_providers=req.edit_v0_enabled_providers,
             budget_ctx=req.budget_context,
+            creative_single_shot=creative_single_shot_active,
+            out_meta=gen_meta,
         )
+        single_shot_notice = ""
+        if (
+            creative_single_shot_active
+            and isinstance(verdict, dict)
+            and not verdict.get("critic_degraded")
+            and _should_retry_from_verdict(verdict)[0]
+        ):
+            single_shot_notice = CREATIVE_SINGLE_SHOT_HARD_FAIL_NOTICE
         final_path = job_dir / "final.png"
         shutil.copy2(img_path, final_path)
+        final_sha256 = await asyncio.to_thread(compute_file_sha256, final_path)
 
         matched_tpls = [t["id"] for t in (activation.get("domain_payload") or {}).get("matched_templates") or []]
         wall_s = round(time.perf_counter() - job_t0, 2)
@@ -2644,10 +3218,26 @@ class ImageHarnessEngine:
             selected_version=sel_ver, image_model_used=effective_img_model, style_profile_id=profile_id,
             color_rule_mode=activation.get("color_policy", ""),
             color_palette_id=",".join(p["palette_id"] for p in (activation.get("selected_palettes") or [])) or profile_id,
-            total_elapsed_sec=wall_s, step_timings=timings,
+            total_elapsed_sec=wall_s, step_timings=timings, user_notice=single_shot_notice,
         )
+        src_asset_entry, sidecar_file = await asyncio.to_thread(
+            _build_source_asset_manifest_entry,
+            job_dir,
+            final_path=final_path,
+            final_sha256=final_sha256,
+            gen_meta=gen_meta,
+            default_model=effective_img_model,
+        )
+        img_files_entry: dict[str, Any] = {
+            "final_image_file": final_path.name,
+            "ref_files": [p.name for p in clean_refs],
+        }
+        if sidecar_file:
+            img_files_entry["edit_state_file"] = sidecar_file
         write_resume_manifest(job_dir, {
+            "schema_version": 2,
             "job_id": job_id, "render_track": "image_only", "domain": domain,
+            "creative_single_shot": bool(creative_single_shot_active),
             "aspect_ratio": aspect_ratio, "resolution": req.resolution, "image_channel": req.image_channel,
             "image_model_used": effective_img_model, "style_profile_id": profile_id,
             "color_policy": activation.get("color_policy", ""), "original_prompt": clean_prompt,
@@ -2657,11 +3247,18 @@ class ImageHarnessEngine:
                 "aspect_ratio": aspect_ratio, "resolution": req.resolution, "style_hint": effective_style_hint,
                 "image_channel": req.image_channel,
             },
-            "files": {"final_image_file": final_path.name, "ref_files": [p.name for p in clean_refs]},
+            "source_asset": src_asset_entry,
+            "version_meta": {
+                "action_kind": "edit" if req.mode == "edit" else "generate",
+                "edit_transport_mode": "reference_image",
+            },
+            "extension_meta": {},
+            "files": img_files_entry,
         })
         await self._emit_metrics({
             "mode": req.mode, "domain": domain, "style_profile_id": profile_id,
             "color_policy": activation.get("color_policy", ""),
+            "creative_single_shot": bool(creative_single_shot_active),
             "compare_winner": (cmp_report or {}).get("winner", ""),
             "wall_elapsed_sec": wall_s, "step_timings": timings, "status": res.status,
         })
@@ -2823,7 +3420,7 @@ class ImageHarnessEngine:
                 layout_params=layout_params or None,
                 color_policy=color_policy,
             )
-            new_files: dict[str, Any] = {"bg_file": new_bg.name}
+            new_files: dict[str, Any] = {"bg_file": new_bg.name, "final_pptx_file": pptx_path.name, "final_pptx_name": fname}
             if new_ref_files:
                 new_files["ref_files"] = new_ref_files
             new_manifest = dict(manifest)
@@ -2871,7 +3468,7 @@ class ImageHarnessEngine:
             slide_visuals=slide_visuals,
             cover_is_fallback=bool(manifest.get("is_cover_fallback", False)),
         )
-        new_deck_files: dict[str, Any] = {"cover_file": new_cov.name, "asset_files": new_asset_files}
+        new_deck_files: dict[str, Any] = {"cover_file": new_cov.name, "asset_files": new_asset_files, "final_pptx_file": pptx_path.name, "final_pptx_name": fname}
         if new_ref_files:
             new_deck_files["ref_files"] = new_ref_files
         new_manifest = dict(manifest)
@@ -2890,3 +3487,471 @@ class ImageHarnessEngine:
             total_elapsed_sec=round(time.perf_counter() - job_t0, 2),
             user_notice=notice,
         )
+
+    def inspect_selected_edit_target(self, job_dir_name: str) -> tuple[Path, dict[str, Any]]:
+        """只读预检「改这张」目标版本（在申请并发锁与发接话之前拦掉不可编辑轨道或过期原图）。"""
+        loaded = load_resume_manifest(self.jobs_root, job_dir_name)
+        if loaded is None:
+            raise FileNotFoundError("上一作品已过期清理，无法继续修改，请重新生成。")
+        old_dir, manifest = loaded
+        render_track = str(manifest.get("render_track") or "")
+        if render_track in ("editable_poster_pptx", "editable_pptx"):
+            raise ValueError(
+                "当前已选作品是可编辑海报/PPT：改文案请发「改字 ...」，换配色请发「换色 ...」，重画整稿请发「再来一张」。"
+            )
+        if render_track == "visual_slide_pptx":
+            raise ValueError("当前已选作品是整图版 PPT，暂不支持「改这张」局部精修；如需重做请发「再来一张」。")
+        if render_track == "gif":
+            raise ValueError("当前已选作品是 GIF 动图，暂不支持单图局部精修；请用「改图 gif ...」或「再来一张」。")
+        if render_track != "image_only":
+            raise ValueError("当前已选作品类型暂不支持「改这张」局部修改。")
+        src_asset = resolve_manifest_source_asset(old_dir, manifest)
+        if src_asset is None:
+            raise FileNotFoundError("上一作品的原图文件已过期清理，无法继续修改，请重新生成。")
+        return old_dir, manifest
+
+    async def run_followup_edit_selected(
+        self,
+        *,
+        job_dir_name: str,
+        instruction: str,
+        extra_reference_images: list[Path] | None = None,
+        resolution: str | None = None,
+        image_channel: str | None = None,
+        enable_critic: bool = True,
+        enable_color_rules: bool = True,
+        deadline_ts: float | None = None,
+        budget_context: Any | None = None,
+        edit_transport_mode: str = "reference_image",
+        edit_state: dict[str, Any] | list[dict[str, Any]] | None = None,
+        markup_spec: dict[str, Any] | None = None,
+        mask_path: Path | None = None,
+        enable_markup_edit: bool = False,
+        markup_image_path: Path | None = None,
+        protected_job_dirs: tuple[str, ...] = (),
+    ) -> HarnessResult:
+        """第 4 阶段：对已选普通静图做原地定点续改（无损 PNG 透传，单次主动编辑硬封顶最多 1 次画师提交）。"""
+        job_t0 = time.perf_counter()
+        timings: dict[str, float] = {}
+        try:
+            old_dir, manifest = self.inspect_selected_edit_target(job_dir_name)
+            src_asset = resolve_manifest_source_asset(old_dir, manifest)
+            assert src_asset is not None
+            base_src_path: Path = src_asset["path"]
+            base_sha256: str = str(src_asset["sha256"])
+
+            clean_instr = sanitize_user_prompt(instruction)
+            if not clean_instr:
+                raise ValueError("请写明你想修改的具体内容（例如：改这张 只修多余的剑刃，保留人物和机位）。")
+
+            req_block = manifest.get("request") if isinstance(manifest.get("request"), dict) else {}
+            aspect_ratio = str(manifest.get("aspect_ratio") or req_block.get("aspect_ratio") or "1:1")
+            eff_res = str(resolution or manifest.get("resolution") or req_block.get("resolution") or "1K").upper()
+            eff_channel = image_channel if image_channel is not None else (
+                manifest.get("image_channel") or req_block.get("image_channel")
+            )
+            domain = str(manifest.get("domain") or "general")
+            if domain not in ("general", "poster", "anime"):
+                domain = "general"
+            resolved_img_model, effective_img_model = self._resolve_effective_image_model(eff_channel)
+            img_prov = str(
+                getattr(getattr(getattr(self.client, "config", None), "image", None), "provider", "") or ""
+            ).strip().lower()
+            guard_model = resolved_img_model or effective_img_model
+            eff_enabled_adv: frozenset[str] = frozenset({"markup"}) if enable_markup_edit else frozenset()
+
+            eff_mode = (edit_transport_mode or "reference_image").strip().lower()
+            eff_edit_state = edit_state
+            eff_markup_spec: dict[str, Any] | None = dict(markup_spec) if isinstance(markup_spec, dict) else None
+            effective_extra_refs = list(extra_reference_images or [])
+            markup_src_path: Path | None = None
+
+            # 情况 A：显式请求高级模式或附加参数，必须在规划 VLM 前严格 fail-closed 校验（0 VLM、0 画师）
+            if (
+                eff_mode != "reference_image"
+                or eff_markup_spec is not None
+                or markup_image_path is not None
+                or mask_path is not None
+                or eff_edit_state is not None
+            ):
+                if markup_image_path is not None:
+                    if eff_mode == "reference_image":
+                        eff_mode = "markup"
+                    if eff_markup_spec is None:
+                        eff_markup_spec = {}
+                    if not str(eff_markup_spec.get("path") or "").strip():
+                        eff_markup_spec["path"] = str(markup_image_path)
+                candidate_refs: list[Path | str] = [base_src_path, *effective_extra_refs]
+                validate_edit_transport_request(
+                    provider=img_prov,
+                    model=guard_model,
+                    edit_transport_mode=eff_mode,
+                    reference_images=candidate_refs,
+                    mask_path=mask_path,
+                    markup_spec=eff_markup_spec,
+                    edit_state=eff_edit_state,
+                    source_asset_meta=src_asset,
+                    enabled_advanced_modes=eff_enabled_adv,
+                )
+                if eff_mode == "markup" and eff_markup_spec is not None:
+                    markup_src_path = Path(str(eff_markup_spec["path"]))
+                    eff_edit_state = None
+            # 情况 B：普通聊天入口满足条件时自动将单张同尺寸透明 RGBA PNG 标注图升级为原生 markup 通道
+            elif (
+                enable_markup_edit
+                and img_prov in MARKUP_SUPPORTED_PROVIDERS
+                and guard_model.lower().startswith(MARKUP_SUPPORTED_MODEL_PREFIXES)
+                and len(effective_extra_refs) == 1
+                and await asyncio.to_thread(_is_matching_rgba_markup, Path(effective_extra_refs[0]), base_src_path)
+            ):
+                eff_mode = "markup"
+                markup_src_path = Path(effective_extra_refs[0])
+                eff_markup_spec = {"path": str(markup_src_path)}
+                effective_extra_refs = []
+                eff_edit_state = None
+
+            await asyncio.to_thread(
+                _prune_old_jobs,
+                self.jobs_root,
+                min_protect_sec=max(3600, self.followup_ttl_sec),
+                protected_dir_names=protected_job_dirs or None,
+            )
+            new_job_id, new_dir = _create_owned_job_dir(self.jobs_root)
+
+            # 校验底图可读，但严禁 JPEG 重编码，保持 100% 原始字节透传
+            def _verify_and_copy_lossless(src: Path, dst: Path) -> None:
+                with Image.open(src) as im:
+                    im.verify()
+                shutil.copy2(src, dst)
+
+            orig_ext = base_src_path.suffix.lower() if base_src_path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"} else ".png"
+            base_copy_path = new_dir / f"base_selected{orig_ext}"
+            await asyncio.to_thread(_verify_and_copy_lossless, base_src_path, base_copy_path)
+
+            extra_clean_refs: list[Path] = []
+            markup_copy_path: Path | None = None
+            planner_images: list[Path]
+            if eff_mode == "markup" and markup_src_path is not None:
+                markup_copy_path = await asyncio.to_thread(
+                    _sanitize_rgba_markup_png, markup_src_path, new_dir / "markup_overlay.png"
+                )
+                eff_markup_spec = {"path": str(markup_copy_path)}
+                markup_preview_path = await asyncio.to_thread(
+                    _render_markup_preview_for_planner,
+                    base_copy_path,
+                    markup_copy_path,
+                    new_dir / "markup_preview.jpg",
+                )
+                clean_refs = [base_copy_path]
+                planner_images = [base_copy_path, markup_preview_path]
+            else:
+                for idx, rp in enumerate(effective_extra_refs[: MAX_REFERENCE_IMAGES - 1]):
+                    p = Path(rp)
+                    if p.is_file():
+                        extra_clean_refs.append(
+                            await asyncio.to_thread(sanitize_reference_image, p, new_dir / f"extra_ref_{idx + 1}.png")
+                        )
+                clean_refs = [base_copy_path, *extra_clean_refs]
+                planner_images = clean_refs
+
+            t_act = time.perf_counter()
+            activation = self.kb_router.match_and_activate(
+                clean_instr,
+                has_reference_image=True,
+                domain_override=domain,
+                allowed_domains={"general", "poster", "anime"},
+            )
+            timings["activate"] = round(time.perf_counter() - t_act, 4)
+            (new_dir / "activation.json").write_text(
+                json.dumps(activation, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+
+            optics_planner_note, _, _ = self._spatial_optics_prompt_blocks(activation)
+            explicit_style, is_unmatched_explicit = self._resolve_explicit_style_override(activation)
+            explicit_style_clause = (
+                f"【用户显式风格最高权】：用户显式指定「{explicit_style}」，仅在本次修改中严格服从该风格语言。"
+                if is_unmatched_explicit
+                else ""
+            )
+            palette_text = (
+                self._palette_prompt_text(activation, enable_color_rules)
+                if activation.get("color_policy") == "user_explicit_color_or_lighting_wins"
+                else ""
+            )
+            planner_sys = compose_selected_edit_planner_prompt(
+                has_extra_refs=bool(extra_clean_refs),
+                palette_text=palette_text,
+                optics_planner_note=optics_planner_note,
+                explicit_style_clause=explicit_style_clause,
+                has_markup=(eff_mode == "markup" and markup_copy_path is not None),
+            )
+            orig_brief = str(manifest.get("original_prompt") or "").strip()
+            user_prompt = (
+                f"原作品主题背景：{orig_brief}\n"
+                f"目标画幅比例：{aspect_ratio}\n"
+                f"本次局部修改要求：{clean_instr}"
+                if orig_brief
+                else f"目标画幅比例：{aspect_ratio}\n本次局部修改要求：{clean_instr}"
+            )
+            plan_kwargs: dict[str, Any] = {
+                "system_prompt": planner_sys,
+                "user_prompt": user_prompt,
+                "images": planner_images,
+                "temperature": 0.15,
+            }
+            if _supports_strict_json_object(self.client.generate_json):
+                plan_kwargs["strict_json_object"] = True
+
+            try:
+                plan_res = await self.client.generate_json(**plan_kwargs)
+            except Exception as exc:
+                err_cat = str(getattr(exc, "error_category", "") or "").strip().lower()
+                if not self._is_non_fallback_error(exc) and err_cat in {"invalid_json_structure", "plan_truncated"}:
+                    diag_dump = {"_raw_invalid": True, "error_category": err_cat, "detail": str(exc)[:200]}
+                    (new_dir / "plan.json").write_text(
+                        json.dumps(diag_dump, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+                    )
+                    wall_s = round(time.perf_counter() - job_t0, 2)
+                    await self._emit_metrics({
+                        "mode": "edit_selected",
+                        "domain": domain,
+                        "style_profile_id": str(manifest.get("style_profile_id") or ""),
+                        "color_policy": activation.get("color_policy", ""),
+                        "creative_single_shot": False,
+                        "paid_image_calls": 0,
+                        "wall_elapsed_sec": wall_s,
+                        "step_timings": timings,
+                        "status": "PLAN_INCOMPLETE",
+                    })
+                    return HarnessResult(
+                        job_id=new_job_id, job_dir=new_dir, final_image_path=None, final_pptx_path=None,
+                        status="PLAN_INCOMPLETE", category=domain, render_track="selected_edit_incomplete",
+                        template_id="selected_edit", aspect_ratio=aspect_ratio, resolution=eff_res,
+                        spec=diag_dump, total_elapsed_sec=wall_s,
+                        step_timings=timings, user_notice=SELECTED_EDIT_PLAN_INCOMPLETE_NOTICE,
+                    )
+                raise
+
+            timings["plan"] = plan_res.elapsed_sec
+            fin_attr = str(getattr(plan_res, "finish_reason", "") or "").strip().lower()
+            if fin_attr in _STRICT_TRUNC_FINISH_REASONS:
+                diag_dump = {"_raw_invalid": True, "error_category": "plan_truncated", "finish_reason": fin_attr}
+                (new_dir / "plan.json").write_text(
+                    json.dumps(diag_dump, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+                )
+                wall_s = round(time.perf_counter() - job_t0, 2)
+                await self._emit_metrics({
+                    "mode": "edit_selected",
+                    "domain": domain,
+                    "style_profile_id": str(manifest.get("style_profile_id") or ""),
+                    "color_policy": activation.get("color_policy", ""),
+                    "creative_single_shot": False,
+                    "paid_image_calls": 0,
+                    "wall_elapsed_sec": wall_s,
+                    "step_timings": timings,
+                    "status": "PLAN_INCOMPLETE",
+                })
+                return HarnessResult(
+                    job_id=new_job_id, job_dir=new_dir, final_image_path=None, final_pptx_path=None,
+                    status="PLAN_INCOMPLETE", category=domain, render_track="selected_edit_incomplete",
+                    template_id="selected_edit", aspect_ratio=aspect_ratio, resolution=eff_res,
+                    spec=diag_dump, total_elapsed_sec=wall_s,
+                    step_timings=timings, user_notice=SELECTED_EDIT_PLAN_INCOMPLETE_NOTICE,
+                )
+
+            plan_state, plan_data, validated_prompt, validated_expected_texts = _validate_creative_single_shot_plan(plan_res.data)
+            raw_plan_dump = plan_data if plan_data else {"_raw_invalid": True}
+            (new_dir / "plan.json").write_text(
+                json.dumps(raw_plan_dump, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+            if plan_state == "safety_blocked":
+                return HarnessResult(
+                    job_id=new_job_id, job_dir=new_dir, final_image_path=None,
+                    status="SAFETY_BLOCKED", category=domain, render_track="blocked",
+                    template_id="selected_edit", aspect_ratio=aspect_ratio, resolution=eff_res,
+                    spec=plan_data, total_elapsed_sec=round(time.perf_counter() - job_t0, 2),
+                    step_timings=timings, user_notice=str(plan_data.get("safety_reason") or "修改内容未通过安全复核，已拦截未发送。"),
+                )
+            if plan_state != "ok":
+                wall_s = round(time.perf_counter() - job_t0, 2)
+                await self._emit_metrics({
+                    "mode": "edit_selected",
+                    "domain": domain,
+                    "style_profile_id": str(manifest.get("style_profile_id") or ""),
+                    "color_policy": activation.get("color_policy", ""),
+                    "creative_single_shot": False,
+                    "paid_image_calls": 0,
+                    "wall_elapsed_sec": wall_s,
+                    "step_timings": timings,
+                    "status": "PLAN_INCOMPLETE",
+                })
+                return HarnessResult(
+                    job_id=new_job_id, job_dir=new_dir, final_image_path=None, final_pptx_path=None,
+                    status="PLAN_INCOMPLETE", category=domain, render_track="selected_edit_incomplete",
+                    template_id="selected_edit", aspect_ratio=aspect_ratio, resolution=eff_res,
+                    spec=raw_plan_dump, total_elapsed_sec=wall_s,
+                    step_timings=timings, user_notice=SELECTED_EDIT_PLAN_INCOMPLETE_NOTICE,
+                )
+
+            final_prompt = self._apply_handedness_precheck(
+                activation=activation, plan_data=plan_data, base_prompt=validated_prompt, job_dir=new_dir, timings=timings
+            )
+            if budget_context is not None:
+                await asyncio.to_thread(budget_context.reserve_initial, 1)
+
+            single_min_to = self.client.min_image_timeout_sec() if hasattr(self.client, "min_image_timeout_sec") else 120.0
+            single_budget = JobBudget(
+                paid_retries_left=0,
+                reserved_primary_retries=0,
+                deadline_ts=deadline_ts,
+                min_image_timeout_sec=single_min_to,
+            )
+            gen_meta: dict[str, Any] = {}
+            img_path, sel_ver, verdict, cmp_report = await self._generate_and_single_check_image(
+                job_dir=new_dir,
+                tag="edit",
+                prompt=final_prompt,
+                user_prompt=clean_instr,
+                aspect_ratio=aspect_ratio,
+                resolution=eff_res,
+                activation=activation,
+                clean_refs=clean_refs,
+                expected_texts=validated_expected_texts,
+                text_free=False,
+                enable_critic=enable_critic,
+                shadow_taste=False,
+                enable_compare=False,
+                max_refinements=0,
+                timings=timings,
+                image_model=resolved_img_model,
+                budget=single_budget,
+                is_primary=True,
+                budget_ctx=budget_context,
+                creative_single_shot=True,
+                preserve_lossless_refs={base_copy_path},
+                edit_transport_mode=eff_mode,
+                edit_state=eff_edit_state,
+                markup_spec=eff_markup_spec,
+                mask_path=mask_path,
+                source_asset_meta=src_asset,
+                enabled_advanced_modes=eff_enabled_adv,
+                out_meta=gen_meta,
+            )
+            edit_notice = ""
+            if (
+                isinstance(verdict, dict)
+                and not verdict.get("critic_degraded")
+                and _should_retry_from_verdict(verdict)[0]
+            ):
+                edit_notice = SELECTED_EDIT_HARD_FAIL_NOTICE
+            final_path = new_dir / "final.png"
+            shutil.copy2(img_path, final_path)
+            final_sha256 = await asyncio.to_thread(compute_file_sha256, final_path)
+
+            src_asset_entry, sidecar_file = await asyncio.to_thread(
+                _build_source_asset_manifest_entry,
+                new_dir,
+                final_path=final_path,
+                final_sha256=final_sha256,
+                gen_meta=gen_meta,
+                default_model=effective_img_model,
+            )
+            def _copy_orig_ref_files() -> list[str]:
+                old_files = manifest.get("files") if isinstance(manifest.get("files"), dict) else {}
+                raw_refs = old_files.get("ref_files")
+                if not isinstance(raw_refs, list) or not raw_refs:
+                    return []
+                copied_names: list[str] = []
+                for idx, raw_name in enumerate(raw_refs):
+                    name_str = str(raw_name or "").strip()
+                    if not name_str:
+                        continue
+                    src_p = _safe_resolve_under(old_dir, name_str)
+                    if src_p is not None:
+                        ext = src_p.suffix if src_p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"} else ".png"
+                        dst_name = f"ref_{idx + 1}{ext}"
+                        shutil.copy2(src_p, new_dir / dst_name)
+                        copied_names.append(dst_name)
+                    else:
+                        # 保留缺失原文件名证据，防止后续「再来一张」静默退化为纯文生图
+                        copied_names.append(name_str)
+                return copied_names
+
+            copied_orig_ref_names = await asyncio.to_thread(_copy_orig_ref_files)
+
+            files_entry: dict[str, Any] = {
+                "final_image_file": final_path.name,
+                "ref_files": copied_orig_ref_names,
+                "base_selected_file": base_copy_path.name,
+                "extra_ref_files": [p.name for p in extra_clean_refs],
+            }
+            if markup_copy_path is not None:
+                files_entry["markup_file"] = markup_copy_path.name
+            if sidecar_file:
+                files_entry["edit_state_file"] = sidecar_file
+            new_manifest: dict[str, Any] = {
+                "schema_version": 2,
+                "job_id": new_job_id,
+                "render_track": "image_only",
+                "domain": domain,
+                "aspect_ratio": aspect_ratio,
+                "resolution": eff_res,
+                "image_channel": eff_channel,
+                "image_model_used": str(gen_meta.get("model") or effective_img_model),
+                "style_profile_id": str(manifest.get("style_profile_id") or ""),
+                "color_policy": str(manifest.get("color_policy") or ""),
+                # 保留最初原题与 request，使后续「再来一张」仍按原需求同题重抽而非拿改图覆盖
+                "original_prompt": str(manifest.get("original_prompt") or ""),
+                "request": dict(req_block),
+                "source_asset": src_asset_entry,
+                "version_meta": {
+                    "action_kind": "edit_selected",
+                    "base_job_dir_name": old_dir.name,
+                    "base_image_sha256": base_sha256,
+                    "edit_instruction": clean_instr,
+                    "edit_scope_summary": str(plan_data.get("edit_scope_summary") or "")[:120],
+                    "edit_transport_mode": eff_mode,
+                },
+                "extension_meta": {},
+                "files": files_entry,
+            }
+            write_resume_manifest(new_dir, new_manifest)
+            wall_s = round(time.perf_counter() - job_t0, 2)
+            await self._emit_metrics({
+                "mode": "edit_selected",
+                "domain": domain,
+                "style_profile_id": str(manifest.get("style_profile_id") or ""),
+                "color_policy": activation.get("color_policy", ""),
+                "creative_single_shot": False,
+                "paid_image_calls": 1,
+                "wall_elapsed_sec": wall_s,
+                "step_timings": timings,
+                "status": "PASS",
+            })
+            return HarnessResult(
+                job_id=new_job_id,
+                job_dir=new_dir,
+                final_image_path=final_path,
+                status="PASS",
+                category=domain,
+                render_track="image_only",
+                template_id="selected_edit",
+                aspect_ratio=aspect_ratio,
+                resolution=eff_res,
+                spec=plan_data,
+                v0_verdict=verdict,
+                compare_verdict=cmp_report,
+                selected_version=sel_ver,
+                image_model_used=str(gen_meta.get("model") or effective_img_model),
+                style_profile_id=str(manifest.get("style_profile_id") or ""),
+                color_rule_mode=str(manifest.get("color_policy") or ""),
+                total_elapsed_sec=wall_s,
+                step_timings=timings,
+                user_notice=edit_notice,
+            )
+        finally:
+            if budget_context is not None:
+                try:
+                    await asyncio.to_thread(budget_context.release_unused)
+                except Exception:
+                    pass

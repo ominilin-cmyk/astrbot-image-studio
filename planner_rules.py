@@ -10,6 +10,77 @@ SAFETY_POLICY_CLAUSE = (
     "必须将 safety_blocked 设为 true 并在 safety_reason 简述原因。"
 )
 
+CREATIVE_SINGLE_SHOT_HEADER = (
+    "你负责把用户的一句话变成一张值得保留的画。只设计一个画面，直接输出给画师执行的最终指令。"
+    "不要写思考过程、多个方案、评分、宣传语或参数教程。"
+)
+
+CREATIVE_SINGLE_SHOT_COMMON_RULES: tuple[tuple[str, int, str], ...] = (
+    (
+        "keep_explicit",
+        10,
+        "先守住明确要求。人物或物件、数量、相对位置、动作、视角、画幅、时代、画风、颜色、文字和禁止项，"
+        "凡用户说过的都不擅自替换。只有用户留白的部分才由你决定。具体要求优先于题材惯例、风格档案和默认配色。"
+        "已有内容足够时只补关键缺口。",
+    ),
+    (
+        "choose_moment",
+        20,
+        "当需求很笼统，选一个从画面上就看得懂的瞬间，只立一个核心视觉焦点。"
+        "用主体间的距离、朝向、视线或一个克制的动作表达情绪；双人或多人互动时，未经用户要求避免死板的左右正中心镜像对称摆拍，"
+        "优先用斜向纵深、近远错位与适度环境留白拉开层次；单主体日常或安静题材以主体自然舒展、构图稳妥为先，不必硬造复杂斜向台阶或强行拉远。"
+        "景物与光线只为这一个焦点服务，不要凭空增加抢戏的角色、成串季节装饰符号（如满屏落叶花瓣、对称背景建筑）或无关道具。"
+        "静物、风景或抽象题材可只凭形状、远近和明暗建立主次，不必硬加故事。",
+    ),
+    (
+        "concrete_prompt",
+        30,
+        "在同一次回答里把方案整理成画师能看见的具体描述。写清主体在画面中的位置、朝向与手部状态（持物或悬停时左右手分工明确自洽），"
+        "再补与目标有关的镜头角度、前中远景层次、明暗和材质。"
+        "复杂互动或多人持武器/长条道具交锋时，写清谁持哪一件、各自独立轮廓与尖端朝向，相交处形成明确交叉夹角并严禁融合、粘连、穿插或首尾共线连成一体；"
+        "涉及护栏、桥面、路沿、台阶、屋檐、水面或湿地面时，必须保持真实空间站位、建筑高差、遮雨避雪物理与符合机位反射几何"
+        "（如人物位于护栏内侧步道、人行道高于车道、屋檐下方避雨少雨不积深塘；站在高处或悬空桥面上只留柔和天光水波与结构暗影，未经用户要求不强求清晰完整的人物倒影，防倒影穿透桥体或上下镜像贴纸感）。"
+        "仅针对当前画面排除一两项最易画俗的干扰（如多余繁复暗纹或杂乱漂浮物）。"
+        "避免通篇品质形容词、相互冲突的镜头和长串负面词。不要把内部字段名或井号色号写进画面说明。",
+    ),
+    (
+        "visible_text",
+        40,
+        "没有明确要求可见文字，expected_visible_texts 必须是空数组，并在最终描述中写明画面无字，不自行添加标题、海报边框、标语、字幕或水印。"
+        "用户确实要文字时，只逐字列出需要看见的文字，并在最终描述中交代其位置，保留原有数字与标点。"
+        "不要把画风、氛围、尺寸和操作口令印上画。",
+    ),
+)
+
+CREATIVE_SINGLE_SHOT_GENERAL_CLAUSE = (
+    "按题材选择自然的呈现方式。写实照片关注拍摄位置、环境与可见光源，插画关注大形、色彩关系和笔触。"
+    "主体要像用户说的那样存在，人物或动物的肢体比例、步态落地阴影与毛发质感保持自然柔和。"
+    "除非用户要求，不把真实动物做成摆件，也不把自由创作改成商品陈列。"
+    "画面可以安静，雨雪水波等环境细节保持柔和克制，避免堆砌密集水花水柱阵列、硬刺湿毛、强烈逆光或装饰特效。"
+)
+
+CREATIVE_SINGLE_SHOT_ANIME_CLAUSE = (
+    "用人物姿态、眼神和轮廓说明动作与情绪。把最清晰的线稿与笔触集中到表情、视线与核心动作附近；"
+    "非用户明确要求的服饰保持简洁素面剪裁与宽大顺滑的块面衣褶，不额外堆砌繁琐刺绣、金银暗纹或细碎饰品。"
+    "次要背景用概括的色块、虚实景深与大块面明暗光影分区拉开空气感（彩色画面善用冷暖分区对比），"
+    "暗部保持干净通透，避免平铺发灰发闷的雾气或满屏碎噪点，也不能把形体压平。"
+    "用户要求赛璐璐、水墨、厚涂或其他媒介时严格照做；若用户仅宽泛要求动漫而未指定细分技法，"
+    "优先采用剧场版动画电影关键帧质感（清晰二次元五官线稿结合柔和通透的电影级光影层次，避免廉价网游立绘感）。"
+    "近景冲击、远景克制、静态人物都服从本次要求。"
+)
+
+CREATIVE_STYLE_COMMAND_CLAUSE = (
+    "在最终画面描述中明确写出用户指定的画风，并体现相应的视觉语言。"
+    "若用户另有媒介或技法要求，将它与指定画风结合。题材惯例和参考色板不能替代指定画风。"
+)
+
+CREATIVE_SINGLE_SHOT_FOOTER = (
+    "输出前自行核对主体、数量、关系、媒介和文字是否互相一致。"
+    "只交付一个可解析的 JSON 对象，禁止输出代码围栏和解释；内容安全检查优先执行，被拦截时不提供可执行绘图描述。\n"
+    "输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", "
+    "\"final_image_prompt\": \"一份具体且自洽的成图指令\", \"expected_visible_texts\": []}"
+)
+
 
 @dataclass(frozen=True, slots=True)
 class PlannerRule:
@@ -64,12 +135,48 @@ def compose_image_planner_prompt(
     avoid_note: str,
     optics_planner_note: str,
     explicit_style_clause: str,
+    creative_single_shot: bool = False,
+    kb_creative_note: str = "",
 ) -> str:
     """声明式组装 5 个图 Planner 分支（自动连续编号，保留全部测试桩哨兵串与安全条款）。"""
     domain = activation["domain"]
     dp = activation.get("domain_payload") or {}
     route_conf = str(activation.get("route_confidence") or "strong")
     candidates = activation.get("candidates") or {}
+
+    if creative_single_shot and not editable_poster and not has_refs and domain in ("general", "anime"):
+        domain_clause = (
+            CREATIVE_SINGLE_SHOT_ANIME_CLAUSE
+            if domain == "anime"
+            else CREATIVE_SINGLE_SHOT_GENERAL_CLAUSE
+        )
+        creative_ctx: dict[str, Any] = {
+            "palette_text": palette_text,
+            "kb_creative_note": kb_creative_note,
+            "optics_planner_note": optics_planner_note,
+            "explicit_style_clause": explicit_style_clause,
+        }
+        creative_rules = [
+            PlannerRule(rid, prio, lambda c: True, lambda c, _t=text: _t)
+            for rid, prio, text in CREATIVE_SINGLE_SHOT_COMMON_RULES
+        ]
+        creative_rules.extend(
+            [
+                PlannerRule("domain_clause", 50, lambda c: True, lambda c, _t=domain_clause: _t),
+                PlannerRule("explicit_style", 55, lambda c: bool(c["explicit_style_clause"]), lambda c: c["explicit_style_clause"]),
+                PlannerRule("palette", 60, lambda c: bool(c["palette_text"]), lambda c: c["palette_text"]),
+                PlannerRule("kb_note", 65, lambda c: bool(c["kb_creative_note"]), lambda c: c["kb_creative_note"]),
+                PlannerRule("optics", 70, lambda c: bool(c["optics_planner_note"]), lambda c: c["optics_planner_note"]),
+                PlannerRule("safety", 90, lambda c: True, lambda c: SAFETY_POLICY_CLAUSE),
+            ]
+        )
+        return _format_numbered_rules(
+            CREATIVE_SINGLE_SHOT_HEADER,
+            creative_rules,
+            creative_ctx,
+            CREATIVE_SINGLE_SHOT_FOOTER,
+        )
+
     allow_route_veto = (
         route_conf != "explicit"
         and not has_refs
@@ -270,3 +377,110 @@ def compose_image_planner_prompt(
         ctx,
         "输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", \"final_image_prompt\": \"...\", \"expected_visible_texts\": [...]}",
     )
+
+
+SELECTED_EDIT_HEADER = (
+    "你是「已选作品定点局部续改」规划专家。用户已经选中了一张满意的成品图，只想对其中指定问题或局部做最小修改，"
+    "严禁推倒重画或擅自改变未点名区域。只输出给画师执行的单一可执行修改指令。"
+)
+
+SELECTED_EDIT_COMMON_RULES: tuple[tuple[str, int, str], ...] = (
+    (
+        "ref_lock",
+        10,
+        "【基准原图锁定】：第 1 张参考图是当前已选作品原图。先在 `keep_anchors` 中简短列出必须 100% 保持不变的核心锚点"
+        "（人物脸型五官、发型发色、服装剪裁、镜头机位与透视、景别构图、光线方向与环境背景）。",
+    ),
+    (
+        "minimal_local_edit",
+        20,
+        "【严格局部最小改动】：只精确修改用户点名的缺陷或调整项（例如：分离粘连或融合的武器/剑刃并交代各自独立轮廓、护手与尖端朝向及明确交叉夹角；"
+        "修复手指数量或握持姿势；调整指定的局部颜色或小物件）。在 `final_image_prompt` 中明确写出“基于第 1 张原图仅修改……，其余脸部、姿态、服饰、机位、构图、光线与背景均保持原样不变”。",
+    ),
+    (
+        "anti_clutter_style_match",
+        30,
+        "【画风一致与防新增干扰】：严格沿用第 1 张原图的画风、笔触密度、暗部通透度与克制氛围。"
+        "严禁额外添加新角色、多余道具、繁复花纹装饰、密集水花噪点或漂浮物。",
+    ),
+    (
+        "visible_text_guard",
+        40,
+        "【可见文字硬守卫】：若用户本次未明确要求新增或修改文字，`expected_visible_texts` 必须是空数组 `[]`，"
+        "并在 `final_image_prompt` 中写明不新增任何文字、海报边框、字幕或水印。用户确实要求改字/加字时，仅逐字列出要求的新增或变更文字，不要写入任何井号色号或内部字段名。",
+    ),
+)
+
+SELECTED_EDIT_FOOTER = (
+    "内容安全检查优先执行；若被拦截则不得输出可执行修改描述。"
+    "只交付一个可解析的 JSON 对象，禁止输出代码围栏和解释文字。\n"
+    "输出严格 JSON：{\"safety_blocked\": false, \"safety_reason\": \"\", "
+    "\"keep_anchors\": [\"...\"], \"edit_scope_summary\": \"一句话说明仅改哪里\", "
+    "\"final_image_prompt\": \"...\", \"expected_visible_texts\": []}"
+)
+
+
+def compose_selected_edit_planner_prompt(
+    *,
+    has_extra_refs: bool,
+    palette_text: str,
+    optics_planner_note: str,
+    explicit_style_clause: str,
+    has_markup: bool = False,
+) -> str:
+    """组装第 4 阶段「已选作品定点局部续改」规划器提示词（强制含统一安全条款、零 #HEX）。"""
+    ctx: dict[str, Any] = {
+        "has_extra_refs": bool(has_extra_refs) and not bool(has_markup),
+        "has_markup": bool(has_markup),
+        "palette_text": palette_text,
+        "optics_planner_note": optics_planner_note,
+        "explicit_style_clause": explicit_style_clause,
+    }
+    rules = [
+        PlannerRule(rid, prio, lambda c: True, lambda c, _t=text: _t)
+        for rid, prio, text in SELECTED_EDIT_COMMON_RULES
+    ]
+    rules.extend(
+        [
+            PlannerRule(
+                "extra_refs",
+                15,
+                lambda c: bool(c["has_extra_refs"]),
+                lambda c: (
+                    "【附带参考/标注图说明】：第 2 张及之后的参考图仅作为用户指定的修改位置提示或局部参考元素，"
+                    "严禁用其构图、背景或人物替换第 1 张已选原图。"
+                ),
+            ),
+            PlannerRule(
+                "markup_overlay_guidance",
+                16,
+                lambda c: bool(c["has_markup"]),
+                lambda c: (
+                    "【透明标注层引导规则】：第 1 张是当前已选作品原图，第 2 张是叠加了用户透明标注层的预览参考图"
+                    "（送画时透明标注层将经原生 markup 通道独立传递）。请精准按标注框、箭头或线条所示位置下达局部修改指令："
+                    "（1）在 final_image_prompt 中明确要求清除原有缺陷，且严禁将红、青、黄、白等任何标注线条、方框、箭头、叉号或标注文字残留在最终成图中；"
+                    "（2）刚体几何共线原则：若标注要求大幅旋转或调整武器、乐器、工具等刚体道具的角度，必须同步写明微调对应握持手腕、护手与柄刃轴线保持自然共线，防止柄刃折角或断接。"
+                ),
+            ),
+            PlannerRule(
+                "explicit_style",
+                50,
+                lambda c: bool(c["explicit_style_clause"]),
+                lambda c: c["explicit_style_clause"],
+            ),
+            PlannerRule(
+                "palette",
+                60,
+                lambda c: bool(c["palette_text"]),
+                lambda c: c["palette_text"],
+            ),
+            PlannerRule(
+                "optics",
+                70,
+                lambda c: bool(c["optics_planner_note"]),
+                lambda c: c["optics_planner_note"],
+            ),
+            PlannerRule("safety", 90, lambda c: True, lambda c: SAFETY_POLICY_CLAUSE),
+        ]
+    )
+    return _format_numbered_rules(SELECTED_EDIT_HEADER, rules, ctx, SELECTED_EDIT_FOOTER)

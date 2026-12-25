@@ -11,13 +11,14 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
+import hashlib
 import io
 import ipaddress
 import os
 import socket
 import tempfile
 from pathlib import Path
-from typing import Iterable
+from typing import Any, Iterable
 from urllib.parse import unquote, urljoin, urlparse, urlsplit
 
 import aiohttp
@@ -40,18 +41,22 @@ class ReferenceLoadError(RuntimeError):
     pass
 
 
-def _iter_image_parts(chain: Iterable) -> list:
-    found: list = []
+def _iter_image_parts_tagged(chain: Iterable) -> list[tuple[Any, bool]]:
+    found: list[tuple[Any, bool]] = []
     for part in chain or []:
         cls_name = type(part).__name__
         if (AstrImage is not None and isinstance(part, AstrImage)) or cls_name == "Image":
-            found.append(part)
+            found.append((part, False))
         elif (Reply is not None and isinstance(part, Reply)) or cls_name == "Reply":
             nested = getattr(part, "chain", None) or []
             for sub in nested:
                 if (AstrImage is not None and isinstance(sub, AstrImage)) or type(sub).__name__ == "Image":
-                    found.append(sub)
+                    found.append((sub, True))
     return found[:MAX_REFS]
+
+
+def _iter_image_parts(chain: Iterable) -> list:
+    return [p for p, _ in _iter_image_parts_tagged(chain)]
 
 
 def has_empty_reply_without_images(chain: Iterable) -> bool:
@@ -94,6 +99,11 @@ def _decode_bytes_to_file(raw: bytes, dst: Path) -> Path:
     except Exception as exc:
         raise ReferenceLoadError("参考图格式无法识别或已损坏。") from exc
     return dst
+
+
+def _decode_bytes_to_file_with_sha(raw: bytes, dst: Path) -> tuple[Path, str]:
+    raw_sha = hashlib.sha256(raw).hexdigest()
+    return _decode_bytes_to_file(raw, dst), raw_sha
 
 
 def _is_blocked_ip(ip_text: str) -> bool:
@@ -148,7 +158,7 @@ async def _validate_public_http_url(url: str) -> None:
             raise ReferenceLoadError("不允许下载内网或受限地址的参考图。")
 
 
-async def _download_http_image(url: str, dst: Path) -> Path:
+async def _download_http_image_with_sha(url: str, dst: Path) -> tuple[Path, str]:
     current_url = url
     timeout = aiohttp.ClientTimeout(total=15.0)
     async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
@@ -170,20 +180,25 @@ async def _download_http_image(url: str, dst: Path) -> Path:
                     if total > MAX_DOWNLOAD_BYTES:
                         raise ReferenceLoadError("参考图体积超过 15MB 限制。")
                     chunks.append(chunk)
-                return await asyncio.to_thread(_decode_bytes_to_file, b"".join(chunks), dst)
+                return await asyncio.to_thread(_decode_bytes_to_file_with_sha, b"".join(chunks), dst)
     raise ReferenceLoadError("参考图链接重定向次数过多。")
 
 
-async def extract_reference_images(chain: Iterable, work_dir: Path | None = None) -> list[Path]:
-    parts = _iter_image_parts(chain)
-    if not parts:
+async def _download_http_image(url: str, dst: Path) -> Path:
+    saved_path, _ = await _download_http_image_with_sha(url, dst)
+    return saved_path
+
+
+async def extract_reference_images_detailed(chain: Iterable, work_dir: Path | None = None) -> list[dict[str, Any]]:
+    tagged_parts = _iter_image_parts_tagged(chain)
+    if not tagged_parts:
         return []
 
     target_dir = work_dir or Path(tempfile.mkdtemp(prefix="harness_refs_"))
     target_dir.mkdir(parents=True, exist_ok=True)
-    saved: list[Path] = []
+    saved: list[dict[str, Any]] = []
 
-    for idx, part in enumerate(parts):
+    for idx, (part, from_reply) in enumerate(tagged_parts):
         dst = target_dir / f"in_ref_{idx + 1}.png"
         candidates = [
             getattr(part, "path", None),
@@ -200,7 +215,8 @@ async def extract_reference_images(chain: Iterable, work_dir: Path | None = None
                 raw_bytes = base64.b64decode(b64, validate=True)
             except (ValueError, binascii.Error) as exc:
                 raise ReferenceLoadError("参考图 Base64 数据损坏或无效。") from exc
-            saved.append(await asyncio.to_thread(_decode_bytes_to_file, raw_bytes, dst))
+            saved_path, raw_sha = await asyncio.to_thread(_decode_bytes_to_file_with_sha, raw_bytes, dst)
+            saved.append({"path": saved_path, "from_reply": from_reply, "raw_sha256": raw_sha})
             continue
         if raw_val.startswith("data:image/") and ";base64," in raw_val:
             _, _, b64 = raw_val.partition(";base64,")
@@ -208,17 +224,20 @@ async def extract_reference_images(chain: Iterable, work_dir: Path | None = None
                 raw_bytes = base64.b64decode(b64.strip(), validate=True)
             except (ValueError, binascii.Error) as exc:
                 raise ReferenceLoadError("参考图 Base64 数据损坏或无效。") from exc
-            saved.append(await asyncio.to_thread(_decode_bytes_to_file, raw_bytes, dst))
+            saved_path, raw_sha = await asyncio.to_thread(_decode_bytes_to_file_with_sha, raw_bytes, dst)
+            saved.append({"path": saved_path, "from_reply": from_reply, "raw_sha256": raw_sha})
             continue
 
         local_path = _file_uri_to_path(raw_val)
         if local_path is not None and local_path.is_file():
             raw_local = await asyncio.to_thread(local_path.read_bytes)
-            saved.append(await asyncio.to_thread(_decode_bytes_to_file, raw_local, dst))
+            saved_path, raw_sha = await asyncio.to_thread(_decode_bytes_to_file_with_sha, raw_local, dst)
+            saved.append({"path": saved_path, "from_reply": from_reply, "raw_sha256": raw_sha})
             continue
 
         if raw_val.startswith(("http://", "https://")):
-            saved.append(await _download_http_image(raw_val, dst))
+            saved_path, raw_sha = await _download_http_image_with_sha(raw_val, dst)
+            saved.append({"path": saved_path, "from_reply": from_reply, "raw_sha256": raw_sha})
             continue
 
         converter = getattr(part, "convert_to_file_path", None)
@@ -228,9 +247,15 @@ async def extract_reference_images(chain: Iterable, work_dir: Path | None = None
                 conv_path = _file_uri_to_path(str(converted or "").strip())
                 if conv_path is not None and conv_path.is_file():
                     raw_conv = await asyncio.to_thread(conv_path.read_bytes)
-                    saved.append(await asyncio.to_thread(_decode_bytes_to_file, raw_conv, dst))
+                    saved_path, raw_sha = await asyncio.to_thread(_decode_bytes_to_file_with_sha, raw_conv, dst)
+                    saved.append({"path": saved_path, "from_reply": from_reply, "raw_sha256": raw_sha})
                     continue
             except Exception:
                 pass
 
     return saved
+
+
+async def extract_reference_images(chain: Iterable, work_dir: Path | None = None) -> list[Path]:
+    items = await extract_reference_images_detailed(chain, work_dir=work_dir)
+    return [item["path"] for item in items]

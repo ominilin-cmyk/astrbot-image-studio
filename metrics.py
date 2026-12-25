@@ -16,6 +16,7 @@ ALLOWED_METRIC_KEYS: frozenset[str] = frozenset(
         "style_profile_id",
         "color_policy",
         "optics_cards",
+        "creative_single_shot",
         "paid_image_calls",
         "retry_strategy",
         "compare_winner",

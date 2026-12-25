@@ -1,4 +1,4 @@
-"""AstrBot Image Studio（精画工坊 v3.0.1）插件主入口。
+"""AstrBot Image Studio（精画工坊 v3.1.0）插件主入口。
 
 特点：
 - 轻量免本地模型：不依赖本地显卡、Docker 或 ComfyUI，零侵入现有聊天、人格或其他生图插件；
@@ -31,19 +31,30 @@ from .delivery import (
     GIF_ACK_LINES,
     HELP_TEXT,
     PPT_HELP_TEXT,
+    TransportUnavailableError,
     send_ack,
     send_final_file,
     send_final_image,
     send_text,
 )
 from .followup import (
+    ACTION_KIND_LABELS,
+    compute_file_sha256,
+    format_version_list_text,
     load_resume_manifest,
     parse_deterministic_text_edits,
     parse_deterministic_text_edits_detailed,
     rebuild_parsed_intent_from_manifest,
+    resolve_manifest_deliverable,
     resolve_manifest_ref_files,
+    resolve_manifest_source_asset,
 )
-from .harness import HarnessRequest, ImageHarnessEngine, _clamp_visual_ppt_deck_retries
+from .harness import (
+    HarnessRequest,
+    ImageHarnessEngine,
+    _clamp_visual_ppt_deck_retries,
+    _is_matching_rgba_markup,
+)
 from .intent import ParsedIntent, parse_followup_intent, parse_intent, parse_ppt_command_rest
 from .metrics import MetricsLogger
 from .policy import ImageBudgetContext, PolicyConfig, PolicyDenied, SharedPolicyStore
@@ -53,7 +64,12 @@ from .providers import (
     UnifiedModelClient,
     build_unified_config_from_plugin_cfg,
 )
-from .references import ReferenceLoadError, extract_reference_images, has_empty_reply_without_images
+from .references import (
+    ReferenceLoadError,
+    extract_reference_images,
+    extract_reference_images_detailed,
+    has_empty_reply_without_images,
+)
 
 PLUGIN_NAME = "astrbot_plugin_image_studio"
 PLUGIN_REPO = "https://github.com/ominilin-cmyk/astrbot-image-studio"
@@ -296,8 +312,8 @@ class ImageHarnessFilter(filter.CustomFilter):
 @register(
     PLUGIN_NAME,
     "ominilin-cmyk",
-    "面向不想部署本地模型用户的轻量 AstrBot 云端视觉插件（10 仓视觉知识库、按需空间光学核对与手性硬算、局部放大复检、可编辑海报/PPTX、OpenRouter 2.5/2.6 双通道与双引擎 GIF、多厂商 API 自由混搭）",
-    "3.0.1",
+    "面向不想部署本地模型用户的轻量 AstrBot 云端视觉插件（10 仓视觉知识库、按需空间光学核对与手性硬算、局部放大复检、可编辑海报/PPTX、单张创作规划试点、已选作品续改与版本回退、OpenRouter 2.5/2.6 双通道与双引擎 GIF）",
+    "3.1.0",
     PLUGIN_REPO,
 )
 class ImageHarnessPlugin(Star):
@@ -383,6 +399,59 @@ class ImageHarnessPlugin(Star):
             self._engine_sig = sig
         return self._engine
 
+    async def _record_completed_work(
+        self,
+        *,
+        selected_edit_enabled: bool,
+        scope_key: str,
+        result: Any,
+        action_kind: str,
+        new_chain: bool,
+        parent_version_no: int | None = None,
+        expected_chain_id: str | None = None,
+        seed_legacy_base: dict[str, Any] | None = None,
+        summary: str = "",
+    ) -> None:
+        ttl_sec = self._safe_int(self.cfg.get("followup_ttl_sec", 1800), 1800)
+        if not selected_edit_enabled:
+            await asyncio.to_thread(
+                self.policy_store.record_last_job,
+                scope_key=scope_key,
+                job_id=result.job_id,
+                job_dir_name=result.job_dir.name,
+                render_track=result.render_track,
+                ttl_sec=ttl_sec,
+            )
+            return
+        orig_sha = ""
+        img_p = getattr(result, "final_image_path", None)
+        pptx_p = getattr(result, "final_pptx_path", None)
+        if (
+            pptx_p is None
+            and result.render_track not in {"editable_poster_pptx", "editable_pptx", "visual_slide_pptx", "gif"}
+            and img_p is not None
+            and Path(img_p).is_file()
+        ):
+            try:
+                orig_sha = await asyncio.to_thread(compute_file_sha256, Path(img_p))
+            except OSError:
+                orig_sha = ""
+        await asyncio.to_thread(
+            self.policy_store.record_work_version,
+            scope_key=scope_key,
+            job_id=result.job_id,
+            job_dir_name=result.job_dir.name,
+            render_track=result.render_track,
+            action_kind=action_kind,
+            summary=summary,
+            original_sha256=orig_sha,
+            new_chain=new_chain,
+            parent_version_no=parent_version_no,
+            expected_chain_id=expected_chain_id,
+            seed_legacy_base=seed_legacy_base,
+            ttl_sec=ttl_sec,
+        )
+
     @filter.custom_filter(ImageHarnessFilter, priority=245050)
     async def handle_image_harness(self, event: AstrMessageEvent):
         if not self.cfg.get("enabled", True):
@@ -395,6 +464,8 @@ class ImageHarnessPlugin(Star):
         parsed: ParsedIntent | None = event.get_extra("image_harness_intent")
         if parsed is None:
             return
+        selected_edit_enabled = bool(self.cfg.get("enable_selected_edit", False))
+        is_fresh_generate_intent = parsed.kind == "generate"
 
         user_id = str(event.get_sender_id() or "")
         group_id = str(event.get_group_id() or "")
@@ -403,9 +474,14 @@ class ImageHarnessPlugin(Star):
         effective_admin = is_admin or bool(user_id and user_id in policy_cfg.admin_user_ids)
         scope_key = f"{platform}:{group_id or 'dm'}:{user_id}"
 
-        # P1-A：对续改类口令在 stop_event() 之前先做无副作用权限与上一单预检；无权限/无记录/已过期直接放行给日常聊天
+        # P1-A：对续改类口令在 stop_event() 之前先做无副作用开关/权限/上一单预检；未启用/无权限/无记录/已过期直接放行给日常聊天
         followup_last_job: dict[str, Any] | None = None
         if parsed.kind == "followup":
+            if (
+                parsed.followup_action in {"edit_selected", "revert_prev", "select_version", "list_versions"}
+                and not selected_edit_enabled
+            ):
+                return
             try:
                 self.policy_store.check_permission(
                     policy_cfg,
@@ -415,7 +491,10 @@ class ImageHarnessPlugin(Star):
                 )
             except PolicyDenied:
                 return
-            followup_last_job = await asyncio.to_thread(self.policy_store.get_last_job, scope_key)
+            if selected_edit_enabled:
+                followup_last_job = await asyncio.to_thread(self.policy_store.get_active_work_version, scope_key)
+            else:
+                followup_last_job = await asyncio.to_thread(self.policy_store.get_last_job, scope_key)
             if followup_last_job is None:
                 return
 
@@ -432,13 +511,105 @@ class ImageHarnessPlugin(Star):
             await send_text(event, str(exc))
             return
 
-        # A1 续改分支处理
+        # A1 续改与第 4 阶段（原地续改 / 版本回退 / 选版 / 查看版本）分支处理
         followup_staged_refs: list[Path] = []
+        is_regen_followup = False
+        is_selected_edit_followup = False
+        selected_edit_instruction = ""
+        selected_edit_base_job_dir = ""
+        selected_edit_base_path: Path | None = None
+        selected_edit_base_sha256 = ""
+        selected_edit_base_version_no: int | None = None
+        selected_edit_base_chain_id: str | None = None
+        selected_edit_seed_legacy: dict[str, Any] | None = None
+        selected_edit_resolution: str | None = None
+        selected_edit_channel: str | None = None
+
         if parsed.kind == "followup":
             assert followup_last_job is not None
             action = parsed.followup_action or ""
-            if action in ("edit_text", "recolor"):
+
+            if action == "list_versions":
+                chain_info = await asyncio.to_thread(self.policy_store.list_work_versions, scope_key)
+                if chain_info is None:
+                    await send_text(event, "当前没有可查看的历史版本。")
+                    return
+                await send_text(event, format_version_list_text(chain_info))
+                return
+
+            if action in ("revert_prev", "select_version"):
                 lock_tok: str | None = None
+                target_ver: dict[str, Any] | None = None
+                try:
+                    await asyncio.to_thread(
+                        self.policy_store.check_and_touch_followup_cooldown,
+                        platform=platform, user_id=user_id, is_admin=effective_admin,
+                    )
+                    lock_tok = self.policy_store.acquire_followup_lock(scope_key)
+                    target_ver = await asyncio.to_thread(
+                        self.policy_store.resolve_target_work_version,
+                        scope_key,
+                        version_no=parsed.version_target,
+                        revert_prev=(action == "revert_prev"),
+                    )
+                    loaded_t = load_resume_manifest(self._resolve_jobs_root(), target_ver["job_dir_name"])
+                    if loaded_t is None:
+                        await send_text(event, f"第 {target_ver['version_no']} 版的原文件已过期清理，当前选中版本保持不变。")
+                        return
+                    t_dir, t_mf = loaded_t
+                    deliv_path, deliv_kind, deliv_name = resolve_manifest_deliverable(t_dir, t_mf)
+                    if deliv_path is None:
+                        await send_text(event, f"第 {target_ver['version_no']} 版的成品文件已缺失，当前选中版本保持不变。")
+                        return
+                    if deliv_kind == "pptx":
+                        await send_final_file(event, deliv_path, platform=platform, file_name=deliv_name)
+                    else:
+                        await send_final_image(event, deliv_path, platform=platform)
+                    await asyncio.to_thread(
+                        self.policy_store.commit_work_version_selection,
+                        scope_key,
+                        chain_id=target_ver["chain_id"],
+                        target_version_no=int(target_ver["version_no"]),
+                        ttl_sec=self._safe_int(self.cfg.get("followup_ttl_sec", 1800), 1800),
+                    )
+                    v_label = ACTION_KIND_LABELS.get(str(target_ver.get("action_kind") or ""), "历史版本")
+                    if target_ver.get("already_active"):
+                        confirm_msg = f"当前已处于第 {target_ver['version_no']} 版（{v_label}），已重新发送原成品（未消耗生图次数）。"
+                    else:
+                        verb = "恢复至" if action == "revert_prev" else "切换至"
+                        confirm_msg = f"已{verb}第 {target_ver['version_no']} 版（{v_label}），本次未消耗生图次数。"
+                    try:
+                        await send_text(event, confirm_msg)
+                    except Exception as notify_exc:
+                        logger.warning("[精画工坊] 版本切换提示发送失败：%s", type(notify_exc).__name__)
+                except TransportUnavailableError as exc:
+                    logger.warning("[精画工坊] 版本切换成品提交前通道不可用，不更新指针：%s", exc)
+                    await send_text(event, "目标版本文件已找到，但当前文件发送通道暂不可用，当前版本保持不变，请稍后再试。")
+                except DeliveryUnconfirmedError as exc:
+                    logger.warning("[精画工坊] 版本切换成品投递未确认，推进指针且不重发：%s", exc)
+                    if target_ver is not None:
+                        try:
+                            await asyncio.to_thread(
+                                self.policy_store.commit_work_version_selection,
+                                scope_key,
+                                chain_id=target_ver["chain_id"],
+                                target_version_no=int(target_ver["version_no"]),
+                                ttl_sec=self._safe_int(self.cfg.get("followup_ttl_sec", 1800), 1800),
+                            )
+                        except Exception:
+                            pass
+                except (PolicyDenied, FileNotFoundError, ValueError) as exc:
+                    await send_text(event, str(exc))
+                except Exception as exc:
+                    logger.warning("[精画工坊] 版本切换异常：%s", type(exc).__name__, exc_info=True)
+                    await send_text(event, "版本切换失败，当前版本保持不变，请稍后再试。")
+                finally:
+                    if lock_tok:
+                        self.policy_store.release_followup_lock(scope_key, lock_tok)
+                return
+
+            if action in ("edit_text", "recolor"):
+                lock_tok = None
                 text_quota_day: str | None = None
                 f_res = None
                 try:
@@ -475,26 +646,33 @@ class ImageHarnessPlugin(Star):
                         event, f_res.final_pptx_path, platform=platform,
                         file_name=f_res.final_pptx_name or f_res.final_pptx_path.name,
                     )
-                    await asyncio.to_thread(
-                        self.policy_store.record_last_job,
-                        scope_key=scope_key, job_id=f_res.job_id, job_dir_name=f_res.job_dir.name,
-                        render_track=f_res.render_track,
-                        ttl_sec=self._safe_int(self.cfg.get("followup_ttl_sec", 1800), 1800),
+                    await self._record_completed_work(
+                        selected_edit_enabled=selected_edit_enabled,
+                        scope_key=scope_key,
+                        result=f_res,
+                        action_kind=action,
+                        new_chain=False,
+                        summary=parsed.prompt[:32],
                     )
                     if f_res.user_notice:
                         try:
                             await send_text(event, f_res.user_notice)
                         except Exception as notify_exc:
                             logger.warning("[精画工坊] 续改提醒发送失败：%s", type(notify_exc).__name__)
+                except TransportUnavailableError as exc:
+                    logger.warning("[精画工坊] 续改成品提交前通道不可用，不推进指针：%s", exc)
+                    await send_text(event, "续改成品已生成，但当前文件发送通道暂不可用，请稍后再试。")
                 except DeliveryUnconfirmedError as exc:
                     logger.warning("[精画工坊] 续改成品投递未确认，禁止退费并推进指针：%s", exc)
                     if f_res is not None:
                         try:
-                            await asyncio.to_thread(
-                                self.policy_store.record_last_job,
-                                scope_key=scope_key, job_id=f_res.job_id, job_dir_name=f_res.job_dir.name,
-                                render_track=f_res.render_track,
-                                ttl_sec=self._safe_int(self.cfg.get("followup_ttl_sec", 1800), 1800),
+                            await self._record_completed_work(
+                                selected_edit_enabled=selected_edit_enabled,
+                                scope_key=scope_key,
+                                result=f_res,
+                                action_kind=action,
+                                new_chain=False,
+                                summary=parsed.prompt[:32],
                             )
                         except Exception:
                             pass
@@ -518,18 +696,52 @@ class ImageHarnessPlugin(Star):
                         self.policy_store.release_followup_lock(scope_key, lock_tok)
                 return
 
-            # regen（再来一张 / 续改 重画）：从 manifest 重建 ParsedIntent 走同一主路径
-            loaded_mf = load_resume_manifest(self._resolve_jobs_root(), followup_last_job["job_dir_name"])
-            if loaded_mf is None:
-                await send_text(event, "上一作品已过期清理，无法直接再来一张，请重新发送完整生图指令。")
-                return
-            old_jdir, manifest = loaded_mf
-            old_refs, missing_refs = resolve_manifest_ref_files(old_jdir, manifest)
-            if missing_refs:
-                await send_text(event, "上一作品的原参考图已过期缺失，为避免退化为纯文生图已取消重画，请重新发图改图。")
-                return
-            followup_staged_refs = old_refs
-            parsed = rebuild_parsed_intent_from_manifest(manifest, tweak=parsed.prompt)
+            if action == "edit_selected":
+                # 先只读校验目标轨道与原图存在，避免对海报/PPT/GIF 或过期原图浪费并发锁、冷却或接话
+                try:
+                    engine = self._get_engine()
+                    base_old_dir, base_manifest = engine.inspect_selected_edit_target(followup_last_job["job_dir_name"])
+                except (FileNotFoundError, ValueError) as exc:
+                    await send_text(event, str(exc))
+                    return
+                base_src_info = resolve_manifest_source_asset(base_old_dir, base_manifest)
+                is_selected_edit_followup = True
+                selected_edit_instruction = parsed.prompt
+                selected_edit_base_job_dir = str(followup_last_job["job_dir_name"])
+                selected_edit_base_path = base_src_info["path"] if base_src_info else None
+                selected_edit_base_sha256 = str((base_src_info or {}).get("sha256") or "")
+                if followup_last_job.get("is_legacy"):
+                    selected_edit_base_version_no = None
+                    selected_edit_base_chain_id = None
+                    selected_edit_seed_legacy = {
+                        "job_id": str(followup_last_job.get("job_id") or ""),
+                        "job_dir_name": str(followup_last_job.get("job_dir_name") or ""),
+                        "render_track": str(followup_last_job.get("render_track") or "image_only"),
+                        "summary": str(base_manifest.get("original_prompt") or "")[:32],
+                        "original_sha256": selected_edit_base_sha256,
+                        "created_at": float(followup_last_job.get("created_at") or time.time()),
+                    }
+                else:
+                    raw_vno = int(followup_last_job.get("version_no") or 0)
+                    selected_edit_base_version_no = raw_vno if raw_vno > 0 else None
+                    selected_edit_base_chain_id = str(followup_last_job.get("chain_id") or "") or None
+                    selected_edit_seed_legacy = None
+                selected_edit_resolution = parsed.resolution
+                selected_edit_channel = parsed.image_channel
+            else:
+                # regen（再来一张 / 续改 重画）：从 manifest 重建 ParsedIntent 走同一主路径
+                loaded_mf = load_resume_manifest(self._resolve_jobs_root(), followup_last_job["job_dir_name"])
+                if loaded_mf is None:
+                    await send_text(event, "上一作品已过期清理，无法直接再来一张，请重新发送完整生图指令。")
+                    return
+                old_jdir, manifest = loaded_mf
+                old_refs, missing_refs = resolve_manifest_ref_files(old_jdir, manifest)
+                if missing_refs:
+                    await send_text(event, "上一作品的原参考图已过期缺失，为避免退化为纯文生图已取消重画，请重新发图改图。")
+                    return
+                followup_staged_refs = old_refs
+                is_regen_followup = True
+                parsed = rebuild_parsed_intent_from_manifest(manifest, tweak=parsed.prompt)
 
         if parsed.kind == "help":
             custom_help = str(self.cfg.get("help_text") or "").strip()
@@ -552,6 +764,12 @@ class ImageHarnessPlugin(Star):
         staging_dir = Path(tempfile.mkdtemp(prefix="image_studio_stage_"))
         lease_id: str | None = None
         last_result: Any = None
+        record_action_kind = "generate"
+        record_new_chain = True
+        record_parent_no: int | None = None
+        record_expected_chain_id: str | None = None
+        record_seed_legacy_base: dict[str, Any] | None = None
+        record_summary = ""
         try:
             chain = event.get_messages()
             is_wechat = platform in {"wechat_native", "weixin_oc"}
@@ -578,7 +796,62 @@ class ImageHarnessPlugin(Star):
                     await send_text(event, str(exc))
                     return
 
-            if followup_staged_refs:
+            if is_selected_edit_followup:
+                try:
+                    await asyncio.to_thread(
+                        self.policy_store.preflight_check,
+                        policy_cfg,
+                        platform=platform,
+                        user_id=user_id,
+                        group_id=group_id,
+                        is_admin=effective_admin,
+                    )
+                except PolicyDenied as exc:
+                    await send_text(event, str(exc))
+                    return
+                ref_items = await extract_reference_images_detailed(chain, work_dir=staging_dir)
+                direct_refs = [it["path"] for it in ref_items if not it["from_reply"]]
+                reply_items = [it for it in ref_items if it["from_reply"]]
+                accepted_reply_refs: list[Path] = []
+                if reply_items:
+                    chain_info = await asyncio.to_thread(self.policy_store.list_work_versions, scope_key)
+                    sha_to_ver_no: dict[str, int] = {}
+                    for ver in ((chain_info or {}).get("versions") or []):
+                        v_sha = str(ver.get("original_sha256") or "").strip()
+                        if v_sha and v_sha not in sha_to_ver_no:
+                            sha_to_ver_no[v_sha] = int(ver.get("version_no") or 0)
+                    active_no = int((followup_last_job or {}).get("version_no") or 1)
+                    markup_enabled = bool(self.cfg.get("enable_markup_edit", False))
+                    for it in reply_items:
+                        if (
+                            markup_enabled
+                            and len(ref_items) == 1
+                            and selected_edit_base_path is not None
+                            and await asyncio.to_thread(_is_matching_rgba_markup, it["path"], selected_edit_base_path)
+                        ):
+                            accepted_reply_refs.append(it["path"])
+                            continue
+                        r_sha = str(it.get("raw_sha256") or "")
+                        if selected_edit_base_sha256 and r_sha == selected_edit_base_sha256:
+                            # 引用图即当前选中版原图，自动去重不重复送画
+                            continue
+                        matched_no = sha_to_ver_no.get(r_sha, 0)
+                        if matched_no > 0 and matched_no != active_no:
+                            await send_text(
+                                event,
+                                f"检测到你引用的是第 {matched_no} 版，但当前选中的是第 {active_no} 版。"
+                                f"为避免改错底图，本次未扣费；请先发送「选第{matched_no}版」（或「查看版本」）后再发「改这张 ...」。",
+                            )
+                            return
+                        await send_text(
+                            event,
+                            f"「改这张」默认修改当前已选中的第 {active_no} 版，不支持通过引用其他图片来切换底图（本次未扣费）。"
+                            "如需修改历史版本，请先发「查看版本」再发「选第N版」；如需基于任意图片改图，请使用「改图 ...」；"
+                            "如需附带参考图，请把参考图与「改这张 ...」放在同一条消息里发送。",
+                        )
+                        return
+                refs = [*direct_refs, *accepted_reply_refs]
+            elif followup_staged_refs:
                 refs = []
                 for idx_r, src_r in enumerate(followup_staged_refs):
                     dst_r = staging_dir / f"followup_ref_{idx_r + 1}{src_r.suffix or '.png'}"
@@ -604,6 +877,7 @@ class ImageHarnessPlugin(Star):
                     else (900 if (parsed.kind == "ppt" or (parsed.output_gif and not parsed.editable_poster)) else 600)
                 )
             )
+            run_timeout = max(dynamic_ttl - 30, 60)
             try:
                 lease_id = await asyncio.to_thread(
                     self.policy_store.reserve,
@@ -612,7 +886,7 @@ class ImageHarnessPlugin(Star):
                     user_id=user_id,
                     group_id=group_id,
                     is_admin=effective_admin,
-                    lease_ttl_sec=dynamic_ttl,
+                    lease_ttl_sec=run_timeout + 180,
                 )
             except PolicyDenied as exc:
                 await send_text(event, str(exc))
@@ -627,40 +901,102 @@ class ImageHarnessPlugin(Star):
                 await send_ack(event, self._str_list("gif_ack_lines") or GIF_ACK_LINES)
             else:
                 await send_ack(event, self._str_list("ack_lines"))
-
-            run_timeout = max(dynamic_ttl - 30, 60)
             budget_ctx = ImageBudgetContext(
                 store=self.policy_store,
                 lease_id=lease_id,
                 global_daily_limit=policy_cfg.global_daily_limit,
-                expires_at=time.time() + dynamic_ttl,
+                expires_at=time.time() + run_timeout + 180,
             )
-            req = HarnessRequest(
-                prompt=parsed.prompt,
-                mode="ppt" if parsed.kind == "ppt" else ("edit" if parsed.kind == "edit" else "generate"),
-                category_hint=parsed.category_hint,
-                editable_poster=parsed.editable_poster,
-                output_gif=parsed.output_gif and not parsed.editable_poster,
-                ppt_mode=parsed.ppt_mode,
-                ppt_pages=parsed.ppt_pages,
-                aspect_ratio=parsed.aspect_ratio,
-                resolution=parsed.resolution or str(self.cfg.get("default_resolution") or "1K"),
-                reference_images=refs,
-                enable_critic=bool(self.cfg.get("enable_critic", True)),
-                enable_color_rules=bool(self.cfg.get("enable_color_rules", True)),
-                enable_v0_v1_compare=bool(self.cfg.get("enable_v0_v1_compare", False)),
-                max_refinements=int(self.cfg.get("max_refinements", 1)),
-                style_hint=parsed.style_hint,
-                image_channel=parsed.image_channel,
-                deadline_ts=time.monotonic() + run_timeout,
-                edit_v0_enabled_providers=self._str_list("edit_v0_enabled_providers"),
-                visual_ppt_max_deck_retries=_clamp_visual_ppt_deck_retries(
-                    self.cfg.get("visual_ppt_max_deck_retries", 2)
-                ),
-                budget_context=budget_ctx,
-            )
-            result = await asyncio.wait_for(engine.run(req), timeout=run_timeout)
+            protected_dirs = tuple(await asyncio.to_thread(self.policy_store.get_protected_job_dir_names))
+
+            if is_selected_edit_followup:
+                result = await asyncio.wait_for(
+                    engine.run_followup_edit_selected(
+                        job_dir_name=selected_edit_base_job_dir,
+                        instruction=selected_edit_instruction,
+                        extra_reference_images=refs or None,
+                        resolution=selected_edit_resolution,
+                        image_channel=selected_edit_channel,
+                        enable_critic=bool(self.cfg.get("enable_critic", True)),
+                        enable_color_rules=bool(self.cfg.get("enable_color_rules", True)),
+                        deadline_ts=time.monotonic() + run_timeout,
+                        budget_context=budget_ctx,
+                        enable_markup_edit=bool(self.cfg.get("enable_markup_edit", False)),
+                        protected_job_dirs=protected_dirs,
+                    ),
+                    timeout=run_timeout,
+                )
+            else:
+                creative_single_shot_eligible = bool(
+                    self.cfg.get("enable_creative_single_shot", False)
+                    and is_fresh_generate_intent
+                    and parsed.kind == "generate"
+                    and not parsed.editable_poster
+                    and not parsed.output_gif
+                    and not refs
+                )
+                req = HarnessRequest(
+                    prompt=parsed.prompt,
+                    mode="ppt" if parsed.kind == "ppt" else ("edit" if parsed.kind == "edit" else "generate"),
+                    category_hint=parsed.category_hint,
+                    editable_poster=parsed.editable_poster,
+                    output_gif=parsed.output_gif and not parsed.editable_poster,
+                    ppt_mode=parsed.ppt_mode,
+                    ppt_pages=parsed.ppt_pages,
+                    aspect_ratio=parsed.aspect_ratio,
+                    resolution=parsed.resolution or str(self.cfg.get("default_resolution") or "1K"),
+                    reference_images=refs,
+                    enable_critic=bool(self.cfg.get("enable_critic", True)),
+                    enable_color_rules=bool(self.cfg.get("enable_color_rules", True)),
+                    enable_v0_v1_compare=bool(self.cfg.get("enable_v0_v1_compare", False)),
+                    max_refinements=int(self.cfg.get("max_refinements", 1)),
+                    style_hint=parsed.style_hint,
+                    style_command=parsed.style_command,
+                    image_channel=parsed.image_channel,
+                    deadline_ts=time.monotonic() + run_timeout,
+                    edit_v0_enabled_providers=self._str_list("edit_v0_enabled_providers"),
+                    visual_ppt_max_deck_retries=_clamp_visual_ppt_deck_retries(
+                        self.cfg.get("visual_ppt_max_deck_retries", 2)
+                    ),
+                    budget_context=budget_ctx,
+                    creative_single_shot=creative_single_shot_eligible,
+                    protected_job_dirs=protected_dirs,
+                )
+                result = await asyncio.wait_for(engine.run(req), timeout=run_timeout)
             last_result = result
+
+            if is_selected_edit_followup:
+                record_action_kind = "edit_selected"
+                record_new_chain = False
+                record_parent_no = selected_edit_base_version_no
+                record_expected_chain_id = selected_edit_base_chain_id
+                record_seed_legacy_base = selected_edit_seed_legacy
+                record_summary = selected_edit_instruction[:32]
+            elif is_regen_followup:
+                record_action_kind = "regen"
+                record_new_chain = False
+                record_parent_no = 0
+                record_summary = parsed.prompt[:32]
+            elif parsed.kind == "ppt":
+                record_action_kind = "ppt"
+                record_new_chain = True
+                record_parent_no = None
+                record_summary = parsed.prompt[:32]
+            elif parsed.output_gif and not parsed.editable_poster:
+                record_action_kind = "gif"
+                record_new_chain = True
+                record_parent_no = None
+                record_summary = parsed.prompt[:32]
+            elif parsed.kind == "edit":
+                record_action_kind = "edit"
+                record_new_chain = True
+                record_parent_no = None
+                record_summary = parsed.prompt[:32]
+            else:
+                record_action_kind = "generate"
+                record_new_chain = True
+                record_parent_no = None
+                record_summary = parsed.prompt[:32]
 
             if result.status == "PLAN_INCOMPLETE":
                 await asyncio.to_thread(
@@ -720,13 +1056,16 @@ class ImageHarnessPlugin(Star):
                 cfg=policy_cfg,
             )
             lease_id = None
-            await asyncio.to_thread(
-                self.policy_store.record_last_job,
+            await self._record_completed_work(
+                selected_edit_enabled=selected_edit_enabled,
                 scope_key=scope_key,
-                job_id=result.job_id,
-                job_dir_name=result.job_dir.name,
-                render_track=result.render_track,
-                ttl_sec=int(self.cfg.get("followup_ttl_sec", 1800)),
+                result=result,
+                action_kind=record_action_kind,
+                new_chain=record_new_chain,
+                parent_version_no=record_parent_no,
+                expected_chain_id=record_expected_chain_id,
+                seed_legacy_base=record_seed_legacy_base,
+                summary=record_summary,
             )
             if result.user_notice:
                 try:
@@ -745,6 +1084,24 @@ class ImageHarnessPlugin(Star):
                 result.color_palette_id or "-",
                 result.total_elapsed_sec,
             )
+        except TransportUnavailableError as exc:
+            logger.warning("[精画工坊] 成品提交前文件通道不可用，不推进指针：%s", exc)
+            if lease_id:
+                await asyncio.to_thread(
+                    self.policy_store.release,
+                    lease_id,
+                    refund=False,
+                    platform=platform,
+                    user_id=user_id,
+                    group_id=group_id,
+                    api_failed=False,
+                    cfg=policy_cfg,
+                )
+                lease_id = None
+            await send_text(
+                event,
+                "PPTX 成品已生成，但当前文件发送通道暂不可用，请稍后再试。",
+            )
         except DeliveryUnconfirmedError as exc:
             logger.warning("[精画工坊] 成品投递未确认，禁止自动重发或退费：%s", exc)
             if lease_id:
@@ -760,13 +1117,16 @@ class ImageHarnessPlugin(Star):
                 )
                 lease_id = None
             if last_result is not None and getattr(last_result, "job_dir", None) is not None:
-                await asyncio.to_thread(
-                    self.policy_store.record_last_job,
+                await self._record_completed_work(
+                    selected_edit_enabled=selected_edit_enabled,
                     scope_key=scope_key,
-                    job_id=last_result.job_id,
-                    job_dir_name=last_result.job_dir.name,
-                    render_track=last_result.render_track,
-                    ttl_sec=self._safe_int(self.cfg.get("followup_ttl_sec", 1800), 1800),
+                    result=last_result,
+                    action_kind=record_action_kind,
+                    new_chain=record_new_chain,
+                    parent_version_no=record_parent_no,
+                    expected_chain_id=record_expected_chain_id,
+                    seed_legacy_base=record_seed_legacy_base,
+                    summary=record_summary,
                 )
         except PolicyDenied as exc:
             consumed = 0

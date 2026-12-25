@@ -4,14 +4,18 @@
 
 # AstrBot Image Studio
 
-AstrBot Image Studio (`v3.0.1`) is a **lightweight, zero-GPU cloud visual plugin** for [AstrBot](https://github.com/AstrBotDevs/AstrBot) v4 (`>=4.0.0, <5`) — built for users who **do not want to run local models, GPUs, Docker containers, or ComfyUI/WebUI node graphs**.
+AstrBot Image Studio (`v3.1.0`) is a **lightweight, zero-GPU cloud visual plugin** for [AstrBot](https://github.com/AstrBotDevs/AstrBot) v4 (`>=4.0.0, <5`) — built for users who **do not want to run local models, GPUs, Docker containers, or ComfyUI/WebUI node graphs**.
 
 Instead of forwarding a raw one-line prompt straight to a model, it wraps your cloud APIs with a thin Python harness to handle four everyday outputs in QQ and WeChat: **static images & posters (`.png`)**, **reference-guided edits (up to 4 images)**, **editable PowerPoint drafts (`.pptx`)**, and **looping GIFs (`.gif`)**. Across typical day-to-day prompts, it aims to cover roughly **~60%–70% of routine local-workflow utility** (an empirical estimate without a formal benchmark; actual ceilings depend heavily on the chosen cloud model).
 
 > [!WARNING]
 > **Use at Your Own Risk (Personal Subscription / Bridge Routes)**: Legacy support for personal ChatGPT subscription routes (`codex_subscription` via Codex CLI and local `openai_responses` subscription bridges) is retained solely for backward compatibility and is **no longer recommended**. Driving a personal subscription through an automated bot or third-party bridge may be treated by the provider as non-compliant usage and can result in severe, unpredictable account enforcement — ranging from rate limits and feature restrictions to sudden suspension, deactivation, or permanent loss of the account and remaining subscription value — with no guarantee of notice or recovery, even for private `owner_only: true` use. **Standard official or aggregator API keys (OpenRouter, DeepSeek, Google Gemini, Alibaba DashScope, OpenAI API, etc.) are strongly recommended.** If you still intend to use any personal subscription or bridge route, **you do so entirely at your own risk and bear sole responsibility for all consequences**; never use a primary or irreplaceable account.
 
-- **New in `v3.0.1` — Billing, safety classification, PPTX notice & isolation fixes (covered by 118 offline unit tests)**:
+- **New in `v3.1.0` — Opt-in creative single-shot planner, selected-work editing & version rollback (all new toggles default to `false`)**:
+  - **Creative single-shot planning (`enable_creative_single_shot: false`)**: for fresh, reference-free `general` or `anime` static images using OpenRouter GPT Image 2.5/2.6 Sunburst, replaces verbose legacy templates with a focused single-shot creative planner (spatial depth, reflection geometry, weapon-topology separation, monochrome conditional protection, explicit style-word passthrough, strict top-level JSON validation, and zero automatic redraws — at most 1 painter submission per job).
+  - **Selected-work editing & version chain rollback (`enable_selected_edit: false`)**: adds `改这张 <局部要求>` (lossless PNG reference passthrough, reply-to-old-version guard, max 1 painter call per active edit), `查看版本`, `恢复上一版`, and `选第N版` (zero-cost pointer rollback backed by SQLite `work_chains` / `work_versions` with cleanup protection for active version directories).
+  - **Optional native transparent markup layer (`enable_markup_edit: false`)**: strict fail-closed validation and routing for OpenRouter `openai/gpt-image-2.6*` transparent RGBA PNG markup overlays (mutually exclusive with encrypted multi-turn `edit_state`; never silently switches providers).
+- **Previous `v3.0.1` — Billing, safety classification, PPTX notice & isolation fixes**:
   - **Unique billing operation IDs & editable PPT asset deduplication**: assigns monotonic internal operation IDs instead of relying on raw planner asset labels, rejects duplicate charge attempts before making paid requests, and deduplicates editable PPTX `content_images` IDs so sanitized collisions cannot overwrite files or undercount usage.
   - **Per-slide editable PPTX missing-visual notices**: audits every `split_image_text` slide against its actual independent asset (missing manifest entries, empty prompts, mismatched references, failures, and time budget exhaustion) and notifies users with affected slide numbers when falling back to a cover image or text-only layout.
   - **Safer follow-up text edits (`改字`)**: preserves punctuation and multi-amount strings accurately without falsely rejecting common poster fields.
@@ -28,7 +32,7 @@ Instead of forwarding a raw one-line prompt straight to a model, it wraps your c
 - **On-demand spatial & optics pre/post-processing**: zero overhead on ordinary prompts. On mirror, water-reflection, hand-grip, cushion-contact, or miniature/papercraft prompts, it activates concise physics checklists, computes **3D reflection-matrix handedness locally** (`<1 ms`, zero extra API calls), runs an optional **1:1 zoomed ROI Critic re-check** (only when initial full-image review passes with valid ROIs; fail-open on timeout/error), and passes optical hard checks into `v0`/`v1` blind comparison.
 - **Bounded single-retry loop & strict safety guards**: `activate -> generate v0 -> shadow-graded review -> at most 1 targeted fix v1`; ships completely blank with `owner_only: true`, `gif_admin_only: true` (and Codex sandbox GIF is hard-enforced admin-only regardless of config), `allow_retry=False` on billable image requests, and strict custom-gateway key isolation.
 
-**当前版本 3.0.1** · **中文译名：AstrBot 精画工坊** · [开源协议 MIT](LICENSE) · [第三方归属与致谢](THIRD_PARTY_NOTICES.md) · [一眼看懂功能](#overview) · [定位与能力边界](#positioning) · [核心机制与光学增强](#architecture) · [API 通道与风险警告](#providers) · [口令速查](#usage) · [手动安装](#manual-install) · [配置项总表](#config)
+**当前版本 3.1.0** · **中文译名：AstrBot 精画工坊** · [开源协议 MIT](LICENSE) · [第三方归属与致谢](THIRD_PARTY_NOTICES.md) · [一眼看懂功能](#overview) · [定位与能力边界](#positioning) · [核心机制与光学增强](#architecture) · [API 通道与风险警告](#providers) · [口令速查](#usage) · [手动安装](#manual-install) · [配置项总表](#config)
 
 <a id="install-with-ai"></a>
 
@@ -41,7 +45,7 @@ Give either prompt to an AI assistant that can run commands on your computer.
 **English**
 
 ```text
-Help me install (or upgrade) AstrBot Image Studio (plugin v3.0.1) on this computer: https://github.com/ominilin-cmyk/astrbot-image-studio
+Help me install (or upgrade) AstrBot Image Studio (plugin v3.1.0) on this computer: https://github.com/ominilin-cmyk/astrbot-image-studio
 1. Read the README first, verify my existing AstrBot is v4 (>=4.0.0, <5), and locate AstrBot's data/plugins directory and Python environment.
 2. Clone or update the repo into the exact folder name data/plugins/astrbot_plugin_image_studio (matching metadata.yaml) without modifying other plugins, persona configs, or my existing WebUI plugin config if upgrading.
 3. Install requirements.txt (aiohttp, Pillow, python-pptx) into AstrBot's Python environment. No GPU, Docker, Blender, or extra packages are needed (spatial optics uses stdlib + Pillow only and activates automatically on demand).
@@ -63,7 +67,7 @@ Help me install (or upgrade) AstrBot Image Studio (plugin v3.0.1) on this comput
 **中文**
 
 ```text
-请帮我在这台电脑上安装（或升级）AstrBot Image Studio（精画工坊插件 v3.0.1）：https://github.com/ominilin-cmyk/astrbot-image-studio
+请帮我在这台电脑上安装（或升级）AstrBot Image Studio（精画工坊插件 v3.1.0）：https://github.com/ominilin-cmyk/astrbot-image-studio
 1. 请先读 README，确认我本机的 AstrBot 版本为 v4（>=4.0.0, <5），并定位 AstrBot 的 data/plugins 目录与运行所用的 Python 环境。
 2. 将仓库安装或更新到标准目录名 data/plugins/astrbot_plugin_image_studio（与 metadata.yaml 一致）；不要改动其他插件或人格配置，若是升级不要覆盖我已有的 WebUI 插件配置。
 3. 在 AstrBot 对应的 Python 环境中安装 requirements.txt（aiohttp、Pillow、python-pptx）。无需显卡、Docker、Blender 或其他额外包（空间光学前后处理仅用标准库 + Pillow，默认按需自动触发）。
@@ -99,6 +103,7 @@ Help me install (or upgrade) AstrBot Image Studio (plugin v3.0.1) on this comput
 | **多页可编辑 PPT 初稿** | `@机器人 生成PPT <主题与页数>` | `.pptx` | 默认母版共享可编辑多页初稿（最多 15 页）；带 `整图版` 则每页封装整图（最多 6 页） |
 | **循环 GIF 动图（多后端）** | `生图` / `改图` 中带独立词 `gif` | `.gif` | OpenRouter 2.6 / OpenAI 2.6 原生文生 GIF API，或 Codex CLI 沙箱分层微动 |
 | **续改不重画（A1 零生图精修）** | `改字 ...` / `换色 <色系>` / `再来一张` / `续改 重画 ...` | `.pptx` / 原类型 | 可编辑海报/PPT 改字与换色 **0 生图调用、底图不变**；按用户与群聊严格隔离，默认 30 分钟内有效 |
+| **已选作品原地续改与版本回退（试点开关）** | `改这张 <局部要求>` / `查看版本` / `恢复上一版` / `选第N版` | `.png` / 原类型 | 需管理员开启 `enable_selected_edit`；基于当前选中版无损透传原图定点修改（单次最多 1 次画师提交），切版/回退 0 费用且受目录清理保护 |
 
 > 仅依赖 3 个常规 Python 包，无需 Blender、无需 PyTorch、无需额外下载 GB 级权重；空白安装后零配置即可响应用来验收的 `生图帮助`。
 
@@ -237,6 +242,9 @@ Help me install (or upgrade) AstrBot Image Studio (plugin v3.0.1) on this comput
    - **原参数重画**（正常走日预算与并发校验；保留原参考图与参数）：
      - `再来一张`
      - `续改 重画 整体光线更温暖柔和`
+8. **已选作品原地续改与版本回退**（默认关闭，需管理员开启 `enable_selected_edit`）：
+   - `改这张 只修多余的剑刃，保留人物和机位`（仅限当前选中普通静图；若误引用旧版图片会提醒先选版防改错底图，单次最多 1 次画师提交）
+   - `查看版本` / `恢复上一版` / `选第N版`（0 费用在有效版本链内切换，不消耗生图次数）
 
 ---
 
@@ -283,6 +291,9 @@ Help me install (or upgrade) AstrBot Image Studio (plugin v3.0.1) on this comput
 | `vlm_thinking_level` / `default_resolution` / `image_quality` | `medium` / `1K` / `auto` | 思考档位（自动透传 Gemini / OpenRouter / OpenAI / DeepSeek 官方端点）、默认分辨率与 OpenAI/OpenRouter 质量档位 |
 | `codex_path` / `codex_home` | `""` / `""` | 可选：Codex CLI 路径与登录目录（仅高风险 `codex_subscription` 生效） |
 | `enable_color_rules` | `true` | 是否启用内置 10 仓 `visual_kb` 色彩与构图增强 |
+| `enable_creative_single_shot` | `false` | 管理员试点开关：单张创作规划试点（仅新发起无参考图 `general`/`anime` 且 OpenRouter GPT Image 2.5/2.6 Sunburst 静图生效；严格 JSON 校验、每任务最多 1 次画师提交、硬错不自动重画） |
+| `enable_selected_edit` | `false` | 管理员试点开关：已选作品原地续改与版本回退（支持 `改这张` / `查看版本` / `恢复上一版` / `选第N版`；关闭时全部放行普通聊天） |
+| `enable_markup_edit` | `false` | 管理员试点开关：OpenRouter `openai/gpt-image-2.6*` 原生透明 RGBA PNG 标注层（`markup`）引导编辑（仅 `enable_selected_edit` 开启且满足严格格式校验时生效，与加密多轮状态互斥，绝不静默换厂商） |
 | `enable_critic` / `max_refinements` | `true` / `1` | 影子分级单次视觉质量回检与最大修正次数（命中光学硬错卡时含按需局部 1:1 放大复检；内容安全检查前置在规划阶段） |
 | `visual_ppt_max_deck_retries` | `2` | 整图版 PPT 全稿重试总上限（`0–6`；`v3.0.0` 默认由旧版每页 1 次收敛为全稿 2 次） |
 | `edit_v0_enabled_providers` | `[]` | 允许对 `local` 局部硬错启用 `edit-v0` 编辑式修复的画师协议白名单（默认空列表关闭） |
@@ -305,12 +316,12 @@ Help me install (or upgrade) AstrBot Image Studio (plugin v3.0.1) on this comput
 - **本地隐私白名单遥测披露（默认开启，可关闭）**：`enable_metrics_log` 默认为 `true`，仅在本地插件数据目录写入 `metrics.jsonl`（单文件超 5MB 自动滚动，写入失败静默降级不阻塞主流程）。字段采用严格白名单，仅记录任务模式、赛道、状态枚举与耗时数值，**绝不记录任何提示词、用户 ID、群号、昵称或参考图内容，也不会向任何外部服务器上报**；如需关闭，在 WebUI 将 `enable_metrics_log` 设为 `false` 即可。
 
 ### 验证边界（区分实测与离线 mock）
-- **已离线全量单测验证（`118/118 PASS`）**：AstrBot `v4.30.3` 宿主回放、强弱词双层路由与声明式规则单源、色板防错配、密钥隔离、OpenRouter `2.5`/`2.6` 通道词解析、`reasoning_effort` 透传与 400 降级、跨午夜退款、`.pptx` 导出与静态布局 lint、像素级底图感知自适应排版（`layout_probe.py`）、信号量内时间预算与并发致命异常取消、A1 续改不重画闭环（多字段改字/换色/参考图继承/fail-closed 安全复核/`DeliveryUnconfirmedError` 指针推进）、空间光学核对卡与手性矩阵硬算、`cli_eval.py` 的 L5/L6 离线流程，以及 `v3.0.1` 新增的配图计费唯一性与重名防覆盖、可编辑 PPT 缺图与封面替代提醒、多后端原始 HTTP 安全/鉴权分类（含 OpenRouter 官方 Guardrail HTTP 403 提示词注入拦截）、GIF 密钥隔离与任务目录归属安全清理回归测试。
+- **已离线全量单测验证（`158/158 PASS`）**：AstrBot `v4.30.4` 宿主回放、强弱词双层路由与声明式规则单源、色板防错配、密钥隔离、OpenRouter `2.5`/`2.6` 通道词解析、`reasoning_effort` 透传与 400 降级、跨午夜退款、`.pptx` 导出与静态布局 lint、像素级底图感知自适应排版（`layout_probe.py`）、信号量内时间预算与并发致命异常取消、A1 续改不重画闭环（多字段改字/换色/参考图继承/fail-closed 安全复核/`DeliveryUnconfirmedError` 指针推进）、空间光学核对卡与手性矩阵硬算、`cli_eval.py` 的 L5/L6 离线流程、`v3.0.1` 的配图计费防重与多后端安全/鉴权分类，以及 `v3.1.0` 新增的单张创作规划试点（严格顶层 JSON 校验、前置画风口令透传、黑白条件式色彩保护、无后置无字正则强塞）与已选作品原地续改/版本链回退（含透明 `markup` 校验与版本目录清理保护）回归测试。
 - **已端到端真图 / 真接口验证**：
   - **OpenRouter 通道（`v2.4.0` 起）**：`openai/gpt-6.2-sol` 规划与视觉回检、`openai/gpt-image-2.5-sunburst` 文生图、`openai/gpt-image-2.6-sunburst` 带参考图改图、`openai/gpt-image-2.6-flare` 文生原生 GIF（`200 OK`）；
   - **DeepSeek 官方通道**：`deepseek-flash`（V4.1 Flash 1017）多模态识图、`reasoning_effort` 思考档位与结构化 JSON 输出；
-  - **其他已验证能力**：常规生图/海报/信息图、可编辑 `.pptx`、Gemini 原生通道、Codex CLI 沙箱 GIF、空间光学核对卡离线真图。
-- **暂仅通过离线 mock / 契约验证**：`v3.0.1` 新增的配图计费防重、PPT 缺图提醒、多后端安全/鉴权异常分支及扣费保护、`v3.0.0` 新增的 A1 续改线上真机交互、`layout_probe` 真实多图批量审美标定、`edit-v0` 线上盲评放量、`cli_eval.py` L5/L6 在线多后端标定实验、OpenRouter 带参考图生成 GIF、OpenAI 官方直连 `openai_images_26` 原生 GIF API、以及空间光学局部 1:1 放大复检的真实在线多模态 ROI 框选精度，欢迎实测反馈。
+  - **其他已验证能力**：常规生图/海报/信息图、可编辑 `.pptx`、Gemini 原生通道、Codex CLI 沙箱 GIF、空间光学核对卡离线真图、`enable_creative_single_shot` 跨题材盲评对照。
+- **暂仅通过离线 mock / 契约验证**：`enable_markup_edit` 原生透明标注层线上真机交互、`stateful` 加密多轮编辑状态通道、`v3.0.1` 新增的配图计费防重与多后端安全/鉴权异常分支、`layout_probe` 真实多图批量审美标定、`edit-v0` 线上盲评放量、`cli_eval.py` L5/L6 在线多后端标定实验、OpenRouter 带参考图生成 GIF、OpenAI 官方直连 `openai_images_26` 原生 GIF API、以及空间光学局部 1:1 放大复检的真实在线多模态 ROI 框选精度，欢迎实测反馈。
 
 ```bash
 # 建议在临时工作目录运行，避免导入 astrbot 时在插件目录内生成临时 data/ 文件夹

@@ -676,6 +676,7 @@ class ImageGenResult:
     elapsed_sec: float
     model: str
     usage: dict[str, Any]
+    edit_state: dict[str, Any] | list[dict[str, Any]] | None = None
 
 
 @dataclass(slots=True)

@@ -1,8 +1,8 @@
 name: astrbot_plugin_image_studio
 display_name: 精画工坊 (Image Studio)
-desc: AstrBot 精画工坊 v3.0.1（适配 AstrBot v4）：面向不想部署本地模型/显卡/ComfyUI 用户的轻量云端视觉插件，覆盖常规生图、参考图精改、底图感知自适应可编辑海报与多页 .pptx 初稿、A1 续改不重画（改字/换色/再来一张）、多后端循环 GIF，内置 10 仓宽松协议视觉知识库与按需空间光学物理增强；支持 OpenRouter 2.5/2.6 双通道与 DeepSeek / Gemini / 阿里云百炼 / OpenAI 自由混搭（保留 Codex CLI / 订阅桥兼容但标注高风控风险）。
+desc: AstrBot 精画工坊 v3.1.0（适配 AstrBot v4）：面向不想部署本地模型/显卡/ComfyUI 用户的轻量云端视觉插件，覆盖常规生图、参考图精改、底图感知自适应可编辑海报与多页 .pptx 初稿、A1 续改不重画（改字/换色/再来一张）、单张创作规划试点与已选作品续改/版本回退、多后端循环 GIF，内置 10 仓宽松协议视觉知识库与按需空间光学物理增强；支持 OpenRouter 2.5/2.6 双通道与 DeepSeek / Gemini / 阿里云百炼 / OpenAI 自由混搭（保留 Codex CLI / 订阅桥兼容但标注高风控风险）。
 author: ominilin-cmyk
-version: 3.0.1
+version: 3.1.0
 repo: https://github.com/ominilin-cmyk/astrbot-image-studio
 support_platforms:
   - qq_official

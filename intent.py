@@ -67,7 +67,9 @@ class ParsedIntent:
     style_hint: str | None = None
     output_gif: bool = False
     image_channel: str | None = None
-    followup_action: str | None = None  # "edit_text" | "recolor" | "regen"
+    followup_action: str | None = None  # "edit_text" | "recolor" | "regen" | "edit_selected" | "revert_prev" | "select_version" | "list_versions"
+    style_command: str | None = None  # 仅记录从正文移除的画风口令，区别于风格：… 和自动分类
+    version_target: int | None = None  # 用于 选第N版 / 切回第N版 / 恢复第N版
 
 
 def parse_intent(raw_text: str) -> ParsedIntent | None:
@@ -87,6 +89,7 @@ def parse_intent(raw_text: str) -> ParsedIntent | None:
     resolution: str | None = None
     aspect_ratio: str | None = None
     style_hint: str | None = None
+    style_command: str | None = None
     output_gif: bool = False
     image_channel: str | None = None
 
@@ -127,6 +130,7 @@ def parse_intent(raw_text: str) -> ParsedIntent | None:
                 if head in {"q版", "Q版"}:
                     rest = f"{head} {tail}"
                     break
+                style_command = head
                 rest = tail
                 tokens_consumed += 1
                 continue
@@ -175,6 +179,7 @@ def parse_intent(raw_text: str) -> ParsedIntent | None:
         resolution=resolution,
         aspect_ratio=aspect_ratio,
         style_hint=style_hint,
+        style_command=style_command,
         output_gif=output_gif,
         image_channel=image_channel,
     )
@@ -213,6 +218,10 @@ def parse_ppt_command_rest(rest_text: str) -> ParsedIntent | None:
     )
 
 
+_FOLLOWUP_REVERT_PREV_RE = re.compile(r"^/?(?:恢复|回退)上一版$")
+_FOLLOWUP_LIST_VERSIONS_RE = re.compile(r"^/?(?:查看版本|版本列表)$")
+_FOLLOWUP_SELECT_VERSION_RE = re.compile(r"^/?(?:选|切回|恢复)(?:第\s*([1-9]\d{0,2})\s*版|[vV]([1-9]\d{0,2}))$")
+_FOLLOWUP_EDIT_SELECTED_RE = re.compile(r"^/?改这张(?=$|[\s:：])(.*)$", re.DOTALL)
 _FOLLOWUP_REGEN_EXACT_RE = re.compile(r"^/?再来一张$")
 _FOLLOWUP_REGEN_TWEAK_RE = re.compile(r"^/?续改[\s:：]+重画(?=$|[\s:：])(.*)$", re.DOTALL)
 _FOLLOWUP_EDIT_TEXT_RE = re.compile(r"^/?(?:改字|续改)[\s:：]+(.+)$", re.DOTALL)
@@ -220,10 +229,57 @@ _FOLLOWUP_RECOLOR_RE = re.compile(r"^/?换色[\s:：]+(.+)$", re.DOTALL)
 
 
 def parse_followup_intent(raw_text: str) -> ParsedIntent | None:
-    """解析 A1 续改口令（裸发无后续内容直接放行；「再来一张」全句锚定）。"""
+    """解析 A1 续改口令与第 4 阶段续改/版本回退口令（裸发无后续内容直接放行；整句锚定防误伤聊天）。"""
     text = (raw_text or "").strip()
     if not text:
         return None
+    if _FOLLOWUP_REVERT_PREV_RE.fullmatch(text):
+        return ParsedIntent(kind="followup", followup_action="revert_prev", prompt="")
+    if _FOLLOWUP_LIST_VERSIONS_RE.fullmatch(text):
+        return ParsedIntent(kind="followup", followup_action="list_versions", prompt="")
+    m_sv = _FOLLOWUP_SELECT_VERSION_RE.fullmatch(text)
+    if m_sv:
+        target_str = m_sv.group(1) or m_sv.group(2)
+        return ParsedIntent(
+            kind="followup",
+            followup_action="select_version",
+            prompt="",
+            version_target=int(target_str),
+        )
+    m_es = _FOLLOWUP_EDIT_SELECTED_RE.match(text)
+    if m_es:
+        rest = m_es.group(1).lstrip(" \t\r\n:：")
+        if not rest:
+            return None
+        image_channel: str | None = None
+        resolution: str | None = None
+        tokens_consumed = 0
+        while tokens_consumed < 2 and rest:
+            parts = rest.split(maxsplit=1)
+            head = parts[0].strip()
+            tail = parts[1].lstrip() if len(parts) == 2 else ""
+            mapped_channel = CHANNEL_TOKEN_MAP.get(head.lower())
+            if mapped_channel and image_channel is None:
+                image_channel = mapped_channel
+                rest = tail
+                tokens_consumed += 1
+                continue
+            if RES_RE.match(head) and resolution is None:
+                resolution = head.upper()
+                rest = tail
+                tokens_consumed += 1
+                continue
+            break
+        rest = rest.strip()
+        if not rest:
+            return None
+        return ParsedIntent(
+            kind="followup",
+            followup_action="edit_selected",
+            prompt=rest,
+            resolution=resolution,
+            image_channel=image_channel,
+        )
     if _FOLLOWUP_REGEN_EXACT_RE.fullmatch(text):
         return ParsedIntent(kind="followup", followup_action="regen", prompt="")
     m_rt = _FOLLOWUP_REGEN_TWEAK_RE.match(text)

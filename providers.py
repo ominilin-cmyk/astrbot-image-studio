@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
 import io
 import ipaddress
 import json
@@ -71,6 +72,73 @@ _OPENAI_SAFETY_FINISH_REASONS = frozenset(
         "image_prohibited_content",
     }
 )
+_TRUNCATED_FINISH_REASONS = frozenset({"length", "max_tokens", "max_output_tokens", "incomplete"})
+_STRICT_FENCE_RE = re.compile(r"^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n?[ \t]*```$", re.IGNORECASE)
+_GEMINI_SAFETY_FINISH_REASONS = frozenset(
+    {
+        "SAFETY",
+        "PROHIBITED_CONTENT",
+        "RECITATION",
+        "BLOCKLIST",
+        "SPII",
+        "IMAGE_SAFETY",
+        "IMAGE_PROHIBITED_CONTENT",
+    }
+)
+
+
+def _extract_strict_json_object(raw_text: str) -> dict[str, Any]:
+    """严格解析顶层 JSON 对象：禁止子串截取，仅允许可选的一层完整代码围栏。"""
+    text = (raw_text or "").strip()
+    if not text:
+        raise ProviderAPIError(
+            "模型未返回有效 JSON 对象：空内容",
+            retryable=False,
+            counts_for_circuit=False,
+            error_category="invalid_json_structure",
+        )
+    if text.startswith("```"):
+        m = _STRICT_FENCE_RE.fullmatch(text)
+        if not m:
+            raise ProviderAPIError(
+                "模型返回了未闭合或格式异常的代码围栏 JSON",
+                retryable=False,
+                counts_for_circuit=False,
+                error_category="invalid_json_structure",
+            )
+        inner = m.group(1).strip()
+        if "```" in inner:
+            raise ProviderAPIError(
+                "模型返回了嵌套代码围栏，无法确认为单一 JSON 对象",
+                retryable=False,
+                counts_for_circuit=False,
+                error_category="invalid_json_structure",
+            )
+        text = inner
+    if not (text.startswith("{") and text.endswith("}")):
+        raise ProviderAPIError(
+            f"模型未返回顶层 JSON 对象：{text[:120]}",
+            retryable=False,
+            counts_for_circuit=False,
+            error_category="invalid_json_structure",
+        )
+    try:
+        obj = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ProviderAPIError(
+            f"模型返回的 JSON 对象语法错误：{text[:120]}",
+            retryable=False,
+            counts_for_circuit=False,
+            error_category="invalid_json_structure",
+        ) from exc
+    if not isinstance(obj, dict):
+        raise ProviderAPIError(
+            f"模型返回顶层类型非对象：{type(obj).__name__}",
+            retryable=False,
+            counts_for_circuit=False,
+            error_category="invalid_json_structure",
+        )
+    return obj
 
 VALID_VLM_PROVIDERS = {"gemini_native", "openai_compat", "openai_responses"}
 VALID_IMAGE_PROVIDERS = {
@@ -82,6 +150,12 @@ VALID_IMAGE_PROVIDERS = {
     "openai_responses_image",
 }
 VALID_GIF_PROVIDERS = {"auto", "codex_subscription", "openai_images_26", "openrouter_images_26"}
+VALID_EDIT_TRANSPORT_MODES = frozenset({"reference_image", "markup", "stateful"})
+ENABLED_ADVANCED_EDIT_MODES: frozenset[str] = frozenset()
+MARKUP_SUPPORTED_PROVIDERS: frozenset[str] = frozenset({"openrouter_images"})
+MARKUP_SUPPORTED_MODEL_PREFIXES: tuple[str, ...] = ("openai/gpt-image-2.6",)
+MAX_MARKUP_PNG_BYTES = 15 * 1024 * 1024
+MAX_LOSSLESS_PNG_BYTES = 15 * 1024 * 1024
 DEFAULT_GIF_API_MODEL = "gpt-image-2.6-flare"
 DEFAULT_OPENROUTER_IMAGE_25 = "openai/gpt-image-2.5-sunburst"
 DEFAULT_OPENROUTER_IMAGE_25_FLARE = "openai/gpt-image-2.5-flare"
@@ -364,8 +438,234 @@ def _normalize_dashscope_url(api_base: str) -> str:
     return f"{base}/api/v1/services/aigc/multimodal-generation/generation"
 
 
-def _encode_image_data_uri(image_path: Path | str, *, max_side: int = 1536) -> tuple[str, bytes, str]:
+def _is_lossless_ref_path(img_path: Path | str, preserve_lossless_refs: set[Path] | frozenset[Path] | None) -> bool:
+    if not preserve_lossless_refs:
+        return False
+    try:
+        cand = Path(img_path).resolve()
+    except OSError:
+        return False
+    for ref in preserve_lossless_refs:
+        try:
+            if Path(ref).resolve() == cand:
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def _is_valid_edit_state(val: Any) -> bool:
+    if isinstance(val, dict) and bool(val):
+        return True
+    if isinstance(val, list) and bool(val) and all(isinstance(x, dict) for x in val):
+        return True
+    return False
+
+
+def _extract_optional_edit_state(
+    first_item: dict[str, Any], resp_data: dict[str, Any]
+) -> dict[str, Any] | list[dict[str, Any]] | None:
+    for cand in (
+        first_item.get("image_edit_details"),
+        resp_data.get("image_edit_details"),
+        first_item.get("edit_state"),
+        resp_data.get("edit_state"),
+    ):
+        if _is_valid_edit_state(cand):
+            return cand
+    return None
+
+
+def _inspect_markup_png(markup_path: Path, base_path: Path) -> tuple[int, int]:
+    """严格校验 markup 透明标注图：非软链 PNG、RGBA 模式、与主底图像素尺寸完全相等、且含透明背景与可见标注像素。"""
+    if not base_path.is_file() or base_path.is_symlink():
+        raise ProviderConfigError("结构化标注通道（markup）缺少有效的主底图文件，已拒绝执行。")
+    try:
+        with Image.open(base_path) as base_img:
+            base_img.load()
+            base_size = base_img.size
+    except Exception as exc:
+        raise ProviderConfigError("结构化标注通道（markup）主底图无法解析，已拒绝执行。") from exc
+
+    if not markup_path.is_file() or markup_path.is_symlink():
+        raise ProviderConfigError("结构化标注通道（markup）标注文件不存在或非法，已拒绝执行。")
+    try:
+        raw = markup_path.read_bytes()
+    except OSError as exc:
+        raise ProviderConfigError("结构化标注通道（markup）标注文件读取失败，已拒绝执行。") from exc
+    if not raw or len(raw) > MAX_MARKUP_PNG_BYTES:
+        raise ProviderConfigError("结构化标注通道（markup）标注文件为空或超过 15MB 上限，已拒绝执行。")
+    if not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ProviderConfigError("结构化标注通道（markup）要求 PNG 格式透明标注图，已拒绝执行。")
+
+    try:
+        with Image.open(io.BytesIO(raw)) as mk_img:
+            mk_img.load()
+            if mk_img.mode != "RGBA":
+                raise ProviderConfigError(
+                    f"结构化标注通道（markup）要求透明 RGBA 模式 PNG（当前为 {mk_img.mode}），已拒绝执行。"
+                )
+            if mk_img.size != base_size:
+                raise ProviderConfigError(
+                    f"结构化标注通道（markup）标注图尺寸 {mk_img.size[0]}×{mk_img.size[1]} "
+                    f"与主底图尺寸 {base_size[0]}×{base_size[1]} 不一致，已拒绝执行。"
+                )
+            alpha_min, alpha_max = mk_img.getchannel("A").getextrema()
+            if alpha_min >= 255:
+                raise ProviderConfigError("结构化标注通道（markup）标注图缺乏透明背景（alpha 全为 255），已拒绝执行。")
+            if alpha_max <= 0:
+                raise ProviderConfigError("结构化标注通道（markup）标注图全空（alpha 全为 0），已拒绝执行。")
+            return mk_img.size
+    except ProviderConfigError:
+        raise
+    except Exception as exc:
+        raise ProviderConfigError("结构化标注通道（markup）标注 PNG 已损坏或无法解码，已拒绝执行。") from exc
+
+
+def _encode_markup_png_data_uri(markup_path: Path | str, *, max_side: int = 2048) -> str:
+    """无损编码透明 RGBA PNG 标注层为 data URI（严禁转 JPEG 丢失透明通道）。"""
+    path = Path(markup_path)
+    if not path.is_file() or path.is_symlink():
+        raise ProviderConfigError("结构化标注通道（markup）标注文件不存在或非法，已拒绝执行。")
+    raw = path.read_bytes()
+    if not raw.startswith(b"\x89PNG\r\n\x1a\n") or len(raw) > MAX_MARKUP_PNG_BYTES:
+        raise ProviderConfigError("结构化标注通道（markup）标注文件不是合法且未超限的 PNG，已拒绝执行。")
+    with Image.open(io.BytesIO(raw)) as img:
+        img.load()
+        if img.mode != "RGBA":
+            raise ProviderConfigError(f"结构化标注通道（markup）要求 RGBA PNG（当前为 {img.mode}），已拒绝执行。")
+        if max(img.size) <= max_side:
+            b64 = base64.b64encode(raw).decode("ascii")
+            return f"data:image/png;base64,{b64}"
+        scaled = img.copy()
+        scaled.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        scaled.save(buf, format="PNG", optimize=True)
+        b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+        return f"data:image/png;base64,{b64}"
+
+
+def validate_edit_transport_request(
+    *,
+    provider: str,
+    model: str,
+    edit_transport_mode: str = "reference_image",
+    reference_images: list[Path | str] | None = None,
+    mask_path: Path | str | None = None,
+    markup_spec: dict[str, Any] | None = None,
+    edit_state: dict[str, Any] | list[dict[str, Any]] | None = None,
+    source_asset_meta: dict[str, Any] | None = None,
+    enabled_advanced_modes: set[str] | frozenset[str] | None = None,
+) -> None:
+    """校验第 4 阶段三条编辑通道边界，严禁不合法混用、伪造状态配对或静默换厂商/重画。"""
+    mode = (edit_transport_mode or "reference_image").strip().lower()
+    if mode not in VALID_EDIT_TRANSPORT_MODES:
+        raise ProviderConfigError(f"不支持的编辑传输模式：edit_transport_mode={mode}")
+
+    allowed_adv = (
+        ENABLED_ADVANCED_EDIT_MODES
+        if enabled_advanced_modes is None
+        else frozenset(str(x).strip().lower() for x in enabled_advanced_modes)
+    )
+    prov = (provider or "").strip().lower()
+    eff_model = (model or "").strip()
+    refs = list(reference_images or [])
+    has_mask_or_markup = bool(mask_path) or bool(markup_spec)
+
+    if mode == "reference_image":
+        if edit_state and has_mask_or_markup:
+            raise ProviderConfigError("连续编辑状态（edit_state）禁止与蒙版或标注（mask/markup）同传，已拒绝执行。")
+        return
+
+    if mode == "stateful":
+        if has_mask_or_markup or len(refs) > 1:
+            raise ProviderConfigError(
+                "连续加密状态编辑（stateful）禁止与蒙版、标注或额外参考图同传，已拒绝执行。"
+            )
+        if not refs:
+            raise ProviderConfigError("连续加密状态编辑（stateful）缺少原始底图文件，已拒绝执行。")
+        meta = source_asset_meta if isinstance(source_asset_meta, dict) else {}
+        if meta.get("is_original_provider_output") is not True:
+            raise ProviderConfigError(
+                "连续加密状态编辑（stateful）要求底图必须是后端原始返回文件（非重压/合成图），已拒绝执行。"
+            )
+        meta_prov = str(meta.get("provider") or "").strip().lower()
+        meta_model = str(meta.get("model") or "").strip()
+        if not meta_prov or meta_prov != prov:
+            raise ProviderConfigError(
+                "连续加密状态编辑（stateful）要求与原图同源画师协议，禁止跨厂商切换，已拒绝执行。"
+            )
+        if not meta_model or meta_model != eff_model:
+            raise ProviderConfigError(
+                "连续加密状态编辑（stateful）要求与原图使用相同画师模型，已拒绝执行。"
+            )
+        eff_state = edit_state if _is_valid_edit_state(edit_state) else meta.get("edit_state")
+        if not _is_valid_edit_state(eff_state):
+            raise ProviderConfigError("连续加密状态编辑（stateful）缺少有效 edit_state 状态对象，已拒绝执行。")
+        expected_sha = str(meta.get("sha256") or "").strip().lower()
+        if not expected_sha:
+            raise ProviderConfigError("连续加密状态编辑（stateful）缺少原始底图 SHA-256 校验值，已拒绝执行。")
+        ref_path = Path(refs[0])
+        if not ref_path.is_file():
+            raise ProviderConfigError("连续加密状态编辑（stateful）底图文件不存在，已拒绝执行。")
+        actual_sha = hashlib.sha256(ref_path.read_bytes()).hexdigest().lower()
+        if actual_sha != expected_sha:
+            raise ProviderConfigError(
+                "连续加密状态编辑（stateful）检测到原图字节与记录的 SHA-256 不一致（可能已重压或改动），已拒绝执行。"
+            )
+        if "stateful" not in allowed_adv:
+            raise ProviderConfigError(
+                "连续加密状态编辑通道（stateful）尚未经实测开放，已拒绝执行，不会自动换厂商或重画。"
+            )
+        return
+
+    # mode == "markup"
+    if _is_valid_edit_state(edit_state) or bool(mask_path):
+        raise ProviderConfigError("结构化标注通道（markup）禁止与 edit_state 或 mask_path 同传，已拒绝执行。")
+    if prov not in MARKUP_SUPPORTED_PROVIDERS:
+        raise ProviderConfigError(
+            f"当前画师协议（{prov or 'unknown'}）不支持结构化标注通道（markup），已拒绝执行，不会自动换厂商。"
+        )
+    if not eff_model.lower().startswith(MARKUP_SUPPORTED_MODEL_PREFIXES):
+        raise ProviderConfigError(
+            f"当前画师模型（{eff_model or 'unknown'}）不支持 OpenRouter markup 通道（仅支持 openai/gpt-image-2.6 系列），已拒绝执行，不会自动换模型或重画。"
+        )
+    if "markup" not in allowed_adv:
+        raise ProviderConfigError(
+            "结构化标注通道（markup）尚未启用（请先开启 enable_markup_edit 试点开关），已拒绝执行，不会自动换厂商或重画。"
+        )
+    if len(refs) != 1:
+        raise ProviderConfigError("结构化标注通道（markup）要求且仅允许传入 1 张主底图参考图，已拒绝执行。")
+    raw_mp = (markup_spec or {}).get("path") if isinstance(markup_spec, dict) else None
+    if not raw_mp or not str(raw_mp).strip():
+        raise ProviderConfigError("结构化标注通道（markup）缺少有效的透明 RGBA PNG 标注文件路径，已拒绝执行。")
+    _inspect_markup_png(Path(str(raw_mp)), Path(refs[0]))
+
+
+def _encode_image_data_uri(
+    image_path: Path | str,
+    *,
+    max_side: int = 1536,
+    preserve_lossless_png: bool = False,
+) -> tuple[str, bytes, str]:
     path = Path(image_path)
+    if preserve_lossless_png:
+        orig_bytes = path.read_bytes()
+        if orig_bytes.startswith(b"\x89PNG\r\n\x1a\n") and len(orig_bytes) <= MAX_LOSSLESS_PNG_BYTES:
+            with Image.open(io.BytesIO(orig_bytes)) as img:
+                img.load()
+                if max(img.size) <= max_side:
+                    b64 = base64.b64encode(orig_bytes).decode("ascii")
+                    return f"data:image/png;base64,{b64}", orig_bytes, "image/png"
+                if img.mode not in ("RGB", "RGBA"):
+                    img = img.convert("RGB")
+                img = img.copy()
+                img.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+                buf = io.BytesIO()
+                img.save(buf, format="PNG", optimize=True)
+                raw_bytes = buf.getvalue()
+            b64 = base64.b64encode(raw_bytes).decode("ascii")
+            return f"data:image/png;base64,{b64}", raw_bytes, "image/png"
     with Image.open(path) as img:
         if img.mode not in ("RGB", "RGBA"):
             img = img.convert("RGB")
@@ -981,10 +1281,23 @@ class UnifiedModelClient:
         thinking_level: str | None = "auto",
         timeout_sec: float = 60.0,
         allow_retry: bool = True,
+        strict_json_object: bool = False,
     ) -> JsonGenResult:
         prov = self.config.vlm.provider
         if prov == "gemini_native":
             assert self._gemini_vlm is not None
+            if strict_json_object:
+                return await self._generate_json_gemini_strict(
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    images=images,
+                    model=model,
+                    temperature=temperature,
+                    max_output_tokens=max_output_tokens,
+                    thinking_level=thinking_level,
+                    timeout_sec=timeout_sec,
+                    allow_retry=allow_retry,
+                )
             return await self._gemini_vlm.generate_json(
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
@@ -1007,6 +1320,7 @@ class UnifiedModelClient:
                 thinking_level=thinking_level,
                 timeout_sec=max(timeout_sec, 90.0) if allow_retry else timeout_sec,
                 allow_retry=allow_retry,
+                strict_json_object=strict_json_object,
             )
         if prov == "openai_responses":
             return await self._generate_json_openai_responses(
@@ -1017,8 +1331,100 @@ class UnifiedModelClient:
                 thinking_level=thinking_level,
                 timeout_sec=max(timeout_sec, 120.0) if allow_retry else timeout_sec,
                 allow_retry=allow_retry,
+                strict_json_object=strict_json_object,
             )
         raise ProviderConfigError(f"未知规划/质检协议：{prov}")
+
+    async def _generate_json_gemini_strict(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        images: list[Path | str] | None = None,
+        model: str | None = None,
+        temperature: float = 0.2,
+        max_output_tokens: int = 8192,
+        thinking_level: str | None = "auto",
+        timeout_sec: float = 60.0,
+        allow_retry: bool = True,
+    ) -> JsonGenResult:
+        """在不修改 gemini_client.py 的前提下，为试点提供严格顶层 JSON 对象与截断校验。"""
+        from .gemini_client import THINKING_MODEL_TAGS, _encode_image_part
+
+        assert self._gemini_vlm is not None
+        target_model = model or self._gemini_vlm.config.vlm_model
+        parts: list[dict[str, Any]] = []
+        for img_path in images or []:
+            parts.append(await asyncio.to_thread(_encode_image_part, img_path))
+        parts.append({"text": user_prompt})
+
+        cfg_thinking = (self._gemini_vlm.config.vlm_thinking_level or "").strip().lower()
+        if cfg_thinking == "none":
+            effective_thinking = None
+        elif thinking_level == "auto":
+            effective_thinking = cfg_thinking if cfg_thinking in VALID_THINKING_LEVELS else None
+        else:
+            lvl = (thinking_level or "").strip().lower()
+            effective_thinking = lvl if lvl in VALID_THINKING_LEVELS else None
+
+        supports_thinking = bool(effective_thinking and any(tag in target_model.lower() for tag in THINKING_MODEL_TAGS))
+        effective_max_tokens = max(max_output_tokens, 8192 if effective_thinking in {"medium", "high"} else 4096) if supports_thinking else max_output_tokens
+        gen_cfg: dict[str, Any] = {
+            "temperature": temperature,
+            "maxOutputTokens": effective_max_tokens,
+            "responseMimeType": "application/json",
+        }
+        if supports_thinking and effective_thinking:
+            gen_cfg["thinkingConfig"] = {"thinkingLevel": effective_thinking}
+        payload: dict[str, Any] = {
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
+            "contents": [{"role": "user", "parts": parts}],
+            "generationConfig": gen_cfg,
+        }
+        t0 = time.perf_counter()
+        resp = await self._gemini_vlm._post_generate_content(target_model, payload, timeout_sec=timeout_sec, allow_retry=allow_retry)
+        candidates = resp.get("candidates") or []
+        if not candidates:
+            block_reason = (resp.get("promptFeedback") or {}).get("blockReason")
+            is_safety = bool(block_reason)
+            raise ProviderAPIError(
+                f"模型未返回候选结果（blockReason={block_reason}）",
+                retryable=False,
+                counts_for_circuit=False,
+                safety_blocked=is_safety,
+                error_category="safety" if is_safety else "upstream",
+            )
+        finish = candidates[0].get("finishReason")
+        finish_u = str(finish or "").strip().upper()
+        prompt_block = (resp.get("promptFeedback") or {}).get("blockReason")
+        if finish_u in _GEMINI_SAFETY_FINISH_REASONS or bool(prompt_block):
+            raise ProviderAPIError(
+                f"模型因内容安全拒绝输出（finishReason={finish or prompt_block}）",
+                retryable=False,
+                counts_for_circuit=False,
+                safety_blocked=True,
+                error_category="safety",
+            )
+        if finish_u == "MAX_TOKENS":
+            raise ProviderAPIError(
+                f"模型规划输出被截断（finishReason={finish}）",
+                retryable=False,
+                counts_for_circuit=False,
+                error_category="plan_truncated",
+            )
+        cand_parts = (candidates[0].get("content") or {}).get("parts") or []
+        raw_text = "\n".join(
+            p.get("text", "")
+            for p in cand_parts
+            if isinstance(p, dict) and not p.get("thought") and isinstance(p.get("text"), str)
+        ).strip()
+        data = _extract_strict_json_object(raw_text)
+        return JsonGenResult(
+            data=data,
+            elapsed_sec=round(time.perf_counter() - t0, 2),
+            model=target_model,
+            usage=resp.get("usageMetadata") or {},
+        )
 
     async def _generate_json_openai_compat(
         self,
@@ -1032,6 +1438,7 @@ class UnifiedModelClient:
         thinking_level: str | None = "auto",
         timeout_sec: float,
         allow_retry: bool = True,
+        strict_json_object: bool = False,
     ) -> JsonGenResult:
         base = _normalize_openai_v1_base(self.config.vlm.api_base)
         url = f"{base}/chat/completions"
@@ -1154,7 +1561,24 @@ class UnifiedModelClient:
                     error_category="safety",
                 )
 
+            if strict_json_object and (
+                finish_l in _TRUNCATED_FINISH_REASONS or native_l in _TRUNCATED_FINISH_REASONS
+            ):
+                raise ProviderAPIError(
+                    f"模型规划输出被截断（finish_reason={finish or native_finish}）",
+                    retryable=False,
+                    counts_for_circuit=False,
+                    error_category="plan_truncated",
+                )
+
             if not raw_text:
+                if strict_json_object:
+                    raise ProviderAPIError(
+                        f"模型返回空内容（finish_reason={finish}）",
+                        retryable=False,
+                        counts_for_circuit=False,
+                        error_category="invalid_json_structure",
+                    )
                 last_err = ProviderAPIError(
                     f"模型返回空内容（finish_reason={finish}）",
                     retryable=True,
@@ -1164,7 +1588,7 @@ class UnifiedModelClient:
                     continue
                 raise last_err
             try:
-                data = _extract_json_object(raw_text)
+                data = _extract_strict_json_object(raw_text) if strict_json_object else _extract_json_object(raw_text)
                 return JsonGenResult(
                     data=data,
                     elapsed_sec=round(time.perf_counter() - t0, 2),
@@ -1172,6 +1596,8 @@ class UnifiedModelClient:
                     usage=resp.get("usage") or {},
                 )
             except ProviderAPIError as exc:
+                if strict_json_object:
+                    raise
                 last_err = exc
                 if allow_retry and idx + 1 < len(attempts):
                     continue
@@ -1188,6 +1614,7 @@ class UnifiedModelClient:
         thinking_level: str | None,
         timeout_sec: float,
         allow_retry: bool = True,
+        strict_json_object: bool = False,
     ) -> JsonGenResult:
         base = _normalize_openai_v1_base(self.config.vlm.api_base)
         url = f"{base}/responses"
@@ -1257,10 +1684,20 @@ class UnifiedModelClient:
                 safety_blocked=True,
                 error_category="safety",
             )
+        if strict_json_object and (
+            str(resp.get("status") or "").strip().lower() == "incomplete"
+            or inc_reason in _TRUNCATED_FINISH_REASONS
+        ):
+            raise ProviderAPIError(
+                f"Responses 规划输出被截断（status={resp.get('status')}, reason={inc_reason}）",
+                retryable=False,
+                counts_for_circuit=False,
+                error_category="plan_truncated",
+            )
         if not raw_text:
             raise ProviderAPIError("Responses 接口未返回文本内容", retryable=True, error_category="transient")
 
-        data = _extract_json_object(raw_text)
+        data = _extract_strict_json_object(raw_text) if strict_json_object else _extract_json_object(raw_text)
         return JsonGenResult(
             data=data,
             elapsed_sec=round(time.perf_counter() - t0, 2),
@@ -1343,8 +1780,27 @@ class UnifiedModelClient:
         model: str | None = None,
         timeout_sec: float = 120.0,
         before_submit: Any | None = None,
+        preserve_lossless_refs: set[Path] | frozenset[Path] | None = None,
+        edit_transport_mode: str = "reference_image",
+        edit_state: dict[str, Any] | list[dict[str, Any]] | None = None,
+        markup_spec: dict[str, Any] | None = None,
+        mask_path: Path | str | None = None,
+        source_asset_meta: dict[str, Any] | None = None,
+        enabled_advanced_modes: set[str] | frozenset[str] | None = None,
     ) -> ImageGenResult:
         prov = self.config.image.provider
+        eff_model = model or self.config.image.model
+        validate_edit_transport_request(
+            provider=prov,
+            model=eff_model,
+            edit_transport_mode=edit_transport_mode,
+            reference_images=reference_images,
+            mask_path=mask_path,
+            markup_spec=markup_spec,
+            edit_state=edit_state,
+            source_asset_meta=source_asset_meta,
+            enabled_advanced_modes=enabled_advanced_modes,
+        )
         if prov == "gemini_native":
             assert self._gemini_img is not None
             return await self._gemini_img.generate_image(
@@ -1362,9 +1818,10 @@ class UnifiedModelClient:
                 reference_images=reference_images,
                 aspect_ratio=aspect_ratio,
                 resolution=resolution,
-                model=model or self.config.image.model,
+                model=eff_model,
                 timeout_sec=max(timeout_sec, 120.0),
                 before_submit=before_submit,
+                preserve_lossless_refs=preserve_lossless_refs,
             )
         if prov == "openrouter_images":
             return await self._generate_image_openrouter(
@@ -1372,9 +1829,12 @@ class UnifiedModelClient:
                 reference_images=reference_images,
                 aspect_ratio=aspect_ratio,
                 resolution=resolution,
-                model=model or self.config.image.model,
+                model=eff_model,
                 timeout_sec=max(timeout_sec, 150.0),
                 before_submit=before_submit,
+                preserve_lossless_refs=preserve_lossless_refs,
+                edit_transport_mode=edit_transport_mode,
+                markup_spec=markup_spec,
             )
         if prov == "dashscope_qwen":
             return await self._generate_image_dashscope(
@@ -1505,6 +1965,9 @@ class UnifiedModelClient:
         model: str,
         timeout_sec: float,
         before_submit: Any | None = None,
+        preserve_lossless_refs: set[Path] | frozenset[Path] | None = None,
+        edit_transport_mode: str = "reference_image",
+        markup_spec: dict[str, Any] | None = None,
     ) -> ImageGenResult:
         base = _normalize_openai_v1_base(self.config.image.api_base or DEFAULT_BASES["openrouter_images"])
         url = f"{base}/images"
@@ -1525,12 +1988,22 @@ class UnifiedModelClient:
             "response_format": "b64_json",
             "output_format": "png",
         }
+        mode = (edit_transport_mode or "reference_image").strip().lower()
         if reference_images:
+            refs_iter = list(reference_images)[:1] if mode == "markup" else list(reference_images)[:16]
             refs_payload: list[dict[str, Any]] = []
-            for img_path in list(reference_images)[:16]:
-                data_uri, _, _ = await asyncio.to_thread(_encode_image_data_uri, img_path, max_side=2048)
+            for img_path in refs_iter:
+                keep_png = _is_lossless_ref_path(img_path, preserve_lossless_refs)
+                data_uri, _, _ = await asyncio.to_thread(
+                    _encode_image_data_uri, img_path, max_side=2048, preserve_lossless_png=keep_png
+                )
                 refs_payload.append({"type": "image_url", "image_url": {"url": data_uri}})
             payload["input_references"] = refs_payload
+        if mode == "markup":
+            markup_path = Path(str((markup_spec or {}).get("path") or ""))
+            markup_uri = await asyncio.to_thread(_encode_markup_png_data_uri, markup_path, max_side=2048)
+            payload["markup"] = {"type": "image_url", "image_url": {"url": markup_uri}}
+            payload.pop("image_edit_details", None)
 
         t0 = time.perf_counter()
         if before_submit is not None:
@@ -1563,6 +2036,7 @@ class UnifiedModelClient:
             elapsed_sec=round(time.perf_counter() - t0, 2),
             model=model,
             usage=data.get("usage") or {},
+            edit_state=_extract_optional_edit_state(first, data),
         )
 
     async def _generate_gif_openrouter_26(
@@ -1872,6 +2346,7 @@ class UnifiedModelClient:
         model: str,
         timeout_sec: float,
         before_submit: Any | None = None,
+        preserve_lossless_refs: set[Path] | frozenset[Path] | None = None,
     ) -> ImageGenResult:
         base = _normalize_openai_v1_base(self.config.image.api_base)
         size = OPENAI_IMAGE_SIZES.get(aspect_ratio or "3:4", "1024x1536")
@@ -1886,7 +2361,10 @@ class UnifiedModelClient:
             form.add_field("size", size)
             form.add_field("quality", quality)
             for idx, img_path in enumerate(reference_images):
-                _, raw_bytes, mime = await asyncio.to_thread(_encode_image_data_uri, img_path, max_side=2048)
+                keep_png = _is_lossless_ref_path(img_path, preserve_lossless_refs)
+                _, raw_bytes, mime = await asyncio.to_thread(
+                    _encode_image_data_uri, img_path, max_side=2048, preserve_lossless_png=keep_png
+                )
                 ext = "png" if mime == "image/png" else "jpg"
                 field_name = "image[]" if len(reference_images) > 1 or "gpt-image" in model.lower() else "image"
                 form.add_field(field_name, raw_bytes, filename=f"ref_{idx + 1}.{ext}", content_type=mime)
@@ -1963,6 +2441,7 @@ class UnifiedModelClient:
             elapsed_sec=round(time.perf_counter() - t0, 2),
             model=model,
             usage=data.get("usage") or {},
+            edit_state=_extract_optional_edit_state(first, data),
         )
 
     async def _generate_image_dashscope(

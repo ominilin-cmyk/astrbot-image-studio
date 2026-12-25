@@ -31,6 +31,10 @@ QQ_MAX_IMAGE_BYTES = int(9.5 * 1024 * 1024)
 MAX_PPTX_BYTES = 20 * 1024 * 1024
 
 
+class TransportUnavailableError(RuntimeError):
+    """提交前确定性通道不可用（未提交至发送后端，不会重复发件）。"""
+
+
 class DeliveryUnconfirmedError(RuntimeError):
     """成图或文件已进入发送阶段但回执未确认，禁止自动重发或退还额度。"""
 
@@ -48,7 +52,7 @@ GIF_ACK_LINES = (
     "收到动图需求，正在逐帧合成处理，请稍等一下。",
 )
 
-HELP_TEXT = """精画工坊（AstrBot Image Studio v3.0）使用说明：
+HELP_TEXT = """精画工坊（AstrBot Image Studio v3.1）使用说明：
 
 【触发前提】
 - 私聊：直接发送「生图 ...」「改图 ...」或「生图帮助」即可。
@@ -79,7 +83,11 @@ HELP_TEXT = """精画工坊（AstrBot Image Studio v3.0）使用说明：
    改字 标题=秋季音乐节 副标题=周六晚见
    改字 P2 标题=核心亮点 结论=简洁清晰
    换色 暖金（或 黑金 / 深蓝 / 青绿 / 莫兰迪 / 活力橙 / 吉卜力 / 和田三造）
-   再来一张（或 续改 重画 整体更明亮一点）"""
+   再来一张（或 续改 重画 整体更明亮一点）
+
+7. 已选作品原地续改与版本回退（管理员开启 `enable_selected_edit` 后生效，基于当前选中版）：
+   改这张 <局部修改要求>（单次主动编辑最多 1 次画师提交）
+   查看版本 / 恢复上一版 / 选第N版（0 费用切换历史版本）"""
 
 PPT_HELP_TEXT = "请在「@机器人 生成PPT 」后面写明主题或页数要求（例如：@机器人 生成PPT 2026春季新品推介方案 6页）。"
 
@@ -151,9 +159,15 @@ def _sanitize_file_name(name: str, fallback: str = "演示文稿.pptx") -> str:
     return cleaned
 
 
-async def send_ack(event, custom_lines: Iterable[str] | None = None) -> None:
+async def send_ack(
+    event,
+    custom_lines: Iterable[str] | None = None,
+    *,
+    fallback_lines: Iterable[str] = ACK_LINES,
+) -> None:
     choices = [s.strip() for s in (custom_lines or ()) if isinstance(s, str) and s.strip()]
-    line = random.choice(choices or ACK_LINES)
+    defaults = [s.strip() for s in (fallback_lines or ()) if isinstance(s, str) and s.strip()]
+    line = random.choice(choices or defaults or list(ACK_LINES))
     if MessageChain is not None and Plain is not None:
         await event.send(MessageChain([Plain(line)]))
     else:

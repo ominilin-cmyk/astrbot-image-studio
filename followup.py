@@ -1,6 +1,7 @@
 """A1「续改不重画」核心辅助模块（双轨强一致）：manifest 持久化、安全校验、确定性改字映射与 ParsedIntent 重建。"""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -10,6 +11,8 @@ from .intent import ParsedIntent
 from .planner_rules import SAFETY_POLICY_CLAUSE
 
 JOB_DIR_NAME_RE = re.compile(r"^job_\w+$")
+EDIT_STATE_SIDECAR_FILE = "edit_state.json"
+MAX_EDIT_STATE_SIDECAR_BYTES = 8 * 1024 * 1024
 _LABEL_ALT = r"(?:主标题|标题|副标题|眉标|亮点|落款|结论)"
 _FIELD_HEADER_RE = re.compile(
     rf"(?:^|(?P<sep>[\s,，;；\n]+))(?:[Pp](?P<page>\d{{1,2}})\s*)?(?P<label>{_LABEL_ALT})\s*(?P<op>[=＝:：])"
@@ -51,6 +54,70 @@ def _safe_resolve_under(job_dir: Path, rel_name: str) -> Path | None:
     except ValueError:
         return None
     return cand if cand.is_file() else None
+
+
+def _is_valid_edit_state_obj(val: Any) -> bool:
+    if isinstance(val, dict) and bool(val):
+        return True
+    if isinstance(val, list) and bool(val) and all(isinstance(x, dict) for x in val):
+        return True
+    return False
+
+
+def write_edit_state_sidecar(
+    job_dir: Path,
+    edit_state: Any,
+    file_name: str = EDIT_STATE_SIDECAR_FILE,
+) -> tuple[str, int] | None:
+    """将大体积 edit_state 加密状态单独落盘至任务目录侧车文件，避免膨胀 resume_manifest.json。"""
+    if not _is_valid_edit_state_obj(edit_state):
+        return None
+    name = (file_name or "").strip()
+    if not name or "/" in name or "\\" in name or ".." in name:
+        return None
+    try:
+        raw_bytes = json.dumps(edit_state, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    except (TypeError, ValueError):
+        return None
+    if len(raw_bytes) > MAX_EDIT_STATE_SIDECAR_BYTES:
+        return None
+    root = job_dir.resolve()
+    cand_raw = root / name
+    if cand_raw.is_symlink():
+        return None
+    cand = cand_raw.resolve()
+    try:
+        cand.relative_to(root)
+    except ValueError:
+        return None
+    try:
+        cand.write_bytes(raw_bytes)
+    except OSError:
+        return None
+    return name, len(raw_bytes)
+
+
+def load_edit_state_sidecar(
+    job_dir: Path,
+    rel_name: str,
+) -> dict[str, Any] | list[dict[str, Any]] | None:
+    """安全读取任务目录下的 edit_state 侧车文件（防路径穿越、防 symlink、限 8 MiB）。"""
+    name = (rel_name or "").strip()
+    if not name or "/" in name or "\\" in name or ".." in name:
+        return None
+    cand_raw = job_dir.resolve() / name
+    if cand_raw.is_symlink():
+        return None
+    p = _safe_resolve_under(job_dir, name)
+    if p is None:
+        return None
+    try:
+        if p.stat().st_size > MAX_EDIT_STATE_SIDECAR_BYTES:
+            return None
+        parsed = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return parsed if _is_valid_edit_state_obj(parsed) else None
 
 
 def load_resume_manifest(jobs_root: Path, job_dir_name: str) -> tuple[Path, dict[str, Any]] | None:
@@ -421,3 +488,154 @@ def rebuild_parsed_intent_from_manifest(manifest: dict[str, Any], tweak: str = "
         output_gif=bool(req_block.get("output_gif", False)),
         image_channel=req_block.get("image_channel") or manifest.get("image_channel"),
     )
+
+
+ACTION_KIND_LABELS: dict[str, str] = {
+    "generate": "新生成",
+    "edit": "改图",
+    "ppt": "PPT",
+    "gif": "动图",
+    "regen": "再来一张",
+    "edit_selected": "改这张",
+    "edit_text": "改字",
+    "recolor": "换色",
+    "motion_fx": "动效",
+    "legacy": "最近作品",
+}
+
+
+def compute_file_sha256(path: Path) -> str:
+    """计算本地文件 SHA-256 十六进制小写摘要。"""
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _guess_mime_from_file(path: Path) -> str:
+    try:
+        head = path.open("rb").read(16)
+    except OSError:
+        return "application/octet-stream"
+    if head.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if head.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if head.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if head.startswith(b"RIFF") and head[8:12] == b"WEBP":
+        return "image/webp"
+    return "application/octet-stream"
+
+
+def resolve_manifest_deliverable(job_dir: Path, manifest: dict[str, Any]) -> tuple[Path | None, str, str]:
+    """安全解析任务目录对应的最终可发送成品，返回 `(path, deliverable_kind, display_name)`。"""
+    render_track = str(manifest.get("render_track") or "")
+    files = manifest.get("files") if isinstance(manifest.get("files"), dict) else {}
+
+    if render_track in ("editable_poster_pptx", "editable_pptx", "visual_slide_pptx"):
+        pptx_path = _safe_resolve_under(job_dir, str(files.get("final_pptx_file") or ""))
+        if pptx_path is None:
+            # 向下兼容未记录 final_pptx_file 的旧 v1 manifest：仅在目录顶层安全查找唯一非链接 .pptx
+            root = job_dir.resolve()
+            candidates: list[Path] = []
+            try:
+                for p in root.iterdir():
+                    if p.suffix.lower() == ".pptx" and p.is_file() and not p.is_symlink():
+                        try:
+                            p.resolve().relative_to(root)
+                            candidates.append(p.resolve())
+                        except ValueError:
+                            continue
+            except OSError:
+                candidates = []
+            if len(candidates) == 1:
+                pptx_path = candidates[0]
+        if pptx_path is None:
+            return None, "pptx", ""
+        disp = str(files.get("final_pptx_name") or pptx_path.name)
+        return pptx_path, "pptx", disp
+
+    img_path = _safe_resolve_under(job_dir, str(files.get("final_image_file") or ""))
+    if img_path is None:
+        return None, ("gif" if render_track == "gif" else "image"), ""
+    kind = "gif" if render_track == "gif" else "image"
+    return img_path, kind, img_path.name
+
+
+def resolve_manifest_source_asset(job_dir: Path, manifest: dict[str, Any]) -> dict[str, Any] | None:
+    """解析用于续改的原始底图元信息（优先 v2 source_asset，向下兼容 v1 final_image_file）。"""
+    src = manifest.get("source_asset")
+    if isinstance(src, dict):
+        rel = str(src.get("file") or "").strip()
+        p = _safe_resolve_under(job_dir, rel)
+        if p is not None:
+            actual_sha = compute_file_sha256(p)
+            recorded_sha = str(src.get("sha256") or "").strip().lower()
+            is_orig = bool(src.get("is_original_provider_output") is True)
+            if recorded_sha and recorded_sha != actual_sha:
+                # 字节已被改动，严禁再当作原始输出用于 stateful 编辑
+                is_orig = False
+            sidecar_rel = str(src.get("edit_state_file") or "").strip()
+            sidecar_bytes = int(src.get("edit_state_bytes") or 0)
+            edit_state: dict[str, Any] | list[dict[str, Any]] | None
+            if sidecar_rel:
+                # 只要声明了侧车文件，只从安全侧车读取，若路径恶意或文件损坏则返回 None，绝不回退绕过
+                edit_state = load_edit_state_sidecar(job_dir, sidecar_rel)
+            else:
+                # 向下兼容旧版内联写入 resume_manifest.json 的 edit_state
+                raw_es = src.get("edit_state")
+                edit_state = raw_es if _is_valid_edit_state_obj(raw_es) else None
+            return {
+                "path": p,
+                "file": p.name,
+                "sha256": actual_sha,
+                "recorded_sha256": recorded_sha,
+                "mime_type": str(src.get("mime_type") or _guess_mime_from_file(p)),
+                "provider": str(src.get("provider") or ""),
+                "model": str(src.get("model") or manifest.get("image_model_used") or ""),
+                "is_original_provider_output": is_orig,
+                "edit_state": edit_state,
+                "edit_state_file": sidecar_rel,
+                "edit_state_bytes": sidecar_bytes,
+            }
+
+    files = manifest.get("files") if isinstance(manifest.get("files"), dict) else {}
+    p_v1 = _safe_resolve_under(job_dir, str(files.get("final_image_file") or ""))
+    if p_v1 is None:
+        return None
+    return {
+        "path": p_v1,
+        "file": p_v1.name,
+        "sha256": compute_file_sha256(p_v1),
+        "recorded_sha256": "",
+        "mime_type": _guess_mime_from_file(p_v1),
+        "provider": "",
+        "model": str(manifest.get("image_model_used") or ""),
+        "is_original_provider_output": False,
+        "edit_state": None,
+        "edit_state_file": "",
+        "edit_state_bytes": 0,
+    }
+
+
+def format_version_list_text(chain_info: dict[str, Any]) -> str:
+    """格式化会话版本列表（仅含版本号、动作类型、父版关系与当前标记，不暴露本地路径或账号 ID）。"""
+    versions = list(chain_info.get("versions") or [])
+    if not versions:
+        return "当前没有可查看的历史版本。"
+    active_no = int(chain_info.get("active_version_no") or 1)
+    lines = [f"当前作品共有 {len(versions)} 个版本（有效期内可免费切换/回退）："]
+    for v in versions:
+        vno = int(v.get("version_no") or 1)
+        ak = str(v.get("action_kind") or "generate")
+        label = ACTION_KIND_LABELS.get(ak, ak)
+        parent_no = int(v.get("parent_version_no") or 0)
+        parent_note = f"（基于第 {parent_no} 版）" if parent_no > 0 else ""
+        summary = str(v.get("summary") or "").strip()
+        summary_note = f"：{summary[:20]}" if summary else ""
+        cur_tag = " ← 当前已选" if vno == active_no else ""
+        lines.append(f"- 第 {vno} 版｜{label}{parent_note}{summary_note}{cur_tag}")
+    lines.append("回复「恢复上一版」「选第N版」可 0 费用切回，回复「改这张 <要求>」基于当前版继续改。")
+    return "\n".join(lines)

@@ -180,6 +180,21 @@
     "type": "bool",
     "default": true
   },
+  "enable_creative_single_shot": {
+    "description": "管理员试点开关（默认关闭）：启用单张创作规划试点。仅对新发起、无参考图、分类为 general 或 anime 且画师为 OpenRouter GPT Image 2.5/2.6 Sunburst 的普通静图生效；画师每任务最多提交 1 次（质检硬错不自动重画），其余任务类型沿用原预算与流程",
+    "type": "bool",
+    "default": false
+  },
+  "enable_selected_edit": {
+    "description": "管理员试点开关（默认关闭）：启用已选作品原地续改与版本回退（支持 改这张 / 恢复上一版 / 选第N版 / 查看版本）。关闭时新增口令全部放行普通聊天，现有生图、改图与 A1 续改行为保持不变",
+    "type": "bool",
+    "default": false
+  },
+  "enable_markup_edit": {
+    "description": "管理员试点开关（默认关闭）：启用 OpenRouter GPT Image 2.6 原生透明标注层（markup）引导编辑。仅在 enable_selected_edit 开启、画师为 openrouter_images 且模型为 openai/gpt-image-2.6* 并附带与原图同尺寸的透明 RGBA PNG 标注图时生效；与加密多轮状态互斥，不满足条件或未开放时显式拒绝或沿用普通参考图，绝不静默换厂商",
+    "type": "bool",
+    "default": false
+  },
   "max_refinements": {
     "description": "质检不通过时最多定点改图轮数（建议 1，防止重复扣费）",
     "type": "int",
